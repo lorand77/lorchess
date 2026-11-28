@@ -9,7 +9,7 @@ repo are in `docs/CLAUDE.md`.
 LorChess is a chess web app. Signed-in users play **LorFish** (the built-in
 engine) or **each other in real time**, with server-side clocks and Elo, in
 standard chess, Chess960, Atomic, Pawn Wars, Crazyhouse, Antichess, King of
-the Hill, Three-check, Horde, Gambling Madness, Fog of War, Shadow Chess, Duck Chess or infinite chess, on a board with no edges. Around the games: puzzles, an
+the Hill, Three-check, Horde, Racing Kings, Gambling Madness, Fog of War, Shadow Chess, Duck Chess or infinite chess, on a board with no edges. Around the games: puzzles, an
 analysis board, achievements, friends, a leaderboard, spectating, in-game chat
 and a promo-code membership. Node.js + SQLite on the server, vanilla JS in the
 browser, no build step.
@@ -30,7 +30,7 @@ browser, no build step.
 `src/shared/chess.js` is a framework-agnostic `Chess` class: move generation,
 legality, FEN, SAN, draw/mate detection, Chess960 castling from arbitrary
 squares, and the Atomic, Pawn Wars, Crazyhouse, Antichess, King of the Hill,
-Three-check, Horde, Gambling Madness, Fog of War, Shadow Chess, Duck Chess and Bughouse rule sets.
+Three-check, Horde, Racing Kings, Gambling Madness, Fog of War, Shadow Chess, Duck Chess and Bughouse rule sets.
 Infinite chess, whose board has no edges, has an engine of its own,
 `src/shared/infiniteChess.js`; `src/shared/engines.js` gives each game the one
 its variant needs. Four-player chess has a third, `src/shared/fourPlayer.js`. `src/shared/lorfish.js` is **LorFish**, a synchronous search
@@ -211,6 +211,23 @@ flag always loses, leaving those endings to the fifty-move rule. The sides
 are unequal by design, so no material badges; casual while new, no review,
 and no handicap (`standardSetup` is false). The game page says "Black wins:
 the horde is captured!", the replay "Black wins by capturing the horde".
+
+**Racing Kings** follows Lichess's rules: no pawns, both armies on the first
+two ranks (`RACING_KINGS_START`, its own fixed start, which `reset` builds),
+and the first king to the eighth rank wins, recorded as `"race won"`. No move
+may give check, so the legality test also asks whether the move attacks the
+other king; no king is ever in check and nothing is mate. White moves first,
+so a white king there first leaves Black one move: the game goes on only if
+Black's king has a legal move onto the eighth rank, and ends drawn
+(`"race drawn"`) if it takes one. `raceOutcome` decides all of it, and while
+it asks for Black's moves it sets `ignoreRace` so `legalMoves` doesn't ask
+it back; once the race is decided the move list is empty. The perft counts
+match python-chess's `racingkings.perft`. A FEN with a pawn is refused, and
+castling rights are ignored. A side with no move is stalemated; material
+never runs out, as a bare king can still race, so a flag always loses. It is
+casual while new and can't be reviewed. The game page rings the eighth rank
+as King of the Hill rings its centre (`hill`) and says "White wins the
+race!"; the replay "White wins the race".
 
 **Gambling Madness** is ours: ordinary chess, but each turn the side to move is
 dealt a piece type at random and may move only a piece of that type (castling
@@ -1781,7 +1798,15 @@ with two changes: no lone-king mating drive (White has no king to drive with,
 or to be driven), and a horde down to its last three pieces is in growing
 danger (`hordeTerm`, Pawn Wars's 300/120/40 for one, two and three left), as
 Black wins by taking the last. At depth 3 a self-play game runs about 0.7 s
-a move. The levels'
+a move. Racing Kings leaves out the king's piece-square table and the
+lone-king drive, and adds a bonus for each rank a king has climbed
+(`raceTerm`: 180, 390, 660, 1020, 1500 for ranks 3 to 7). At depth 2, against
+itself with a third of these values, it lost 12 of 12 with no bonus and
+scored 3.5 of 12 with half, 8 of 12 with twice, and 12.5 of 16 with three
+and four times as much; against these values, two thirds of them scored 8.5
+of 16 and half again more 25 of 48. Beginner beat
+Novice 10/10, Casual Beginner 7/10, Intermediate Casual 6.5/10 and Advanced
+Intermediate 5/6, at about 1.7 s a move. The levels'
 ratings were measured against Stockfish in standard chess, which plays no
 variant but Chess960 and wasn't measured there, so everywhere but standard
 chess a level goes by its name alone ("Casual", not "Casual (~1000)":
@@ -1861,7 +1886,7 @@ in the member's browser, so reviews cost the server nothing.
 
 Only Standard and Chess960 are reviewable (`reviewable` in `variants.js`);
 Stockfish does not know the Atomic, Pawn Wars, Crazyhouse, Antichess, King of
-the Hill, Three-check, Horde or infinite-chess rules.
+the Hill, Three-check, Horde, Racing Kings or infinite-chess rules.
 
 ## Analysis board
 

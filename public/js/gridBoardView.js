@@ -21,7 +21,8 @@
 //     selected     the selected square, or null
 //     check        the square of a king in check, or null
 //     mustCapture  squares to ring (Antichess), or null
-//     hill         the centre squares to mark (King of the Hill), or null
+//     hill         the squares a king wins on, to mark: the centre (King of
+//                  the Hill) or the eighth rank (Racing Kings), or null
 //     fog          the squares seen (Fog of War): every other one is fogged,
 //                  or null for none
 //     shadows      Shadow Chess's shadows, [{ sq, piece, left }]: a faded copy

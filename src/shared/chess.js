@@ -32,7 +32,8 @@ class Chess {
     // 'crazyhouse' keeps what you capture in a pocket; 'antichess' makes you
     // try to lose everything; 'kingofthehill' adds a win in the centre;
     // 'threecheck' a win by giving check three times; 'horde' pits 36 white
-    // pawns, and no white king, against an army; 'gambling' deals each
+    // pawns, and no white king, against an army; 'racingkings' is a race of
+    // the kings to the eighth rank, with no check allowed; 'gambling' deals each
     // turn the piece type to move; 'fog' hides what your pieces can't reach
     // and is won by taking the king; 'shadow' leaves a shadow where a piece
     // stood, which nothing may land on for a while; 'duck' adds a duck each
@@ -46,7 +47,7 @@ class Chess {
   }
 
   setVariant(name) {
-    this.variant = ['atomic', 'pawnwars', 'crazyhouse', 'antichess', 'kingofthehill', 'threecheck', 'horde', 'gambling', 'fog', 'shadow', 'duck', 'bughouse'].includes(name) ? name : 'standard';
+    this.variant = ['atomic', 'pawnwars', 'crazyhouse', 'antichess', 'kingofthehill', 'threecheck', 'horde', 'racingkings', 'gambling', 'fog', 'shadow', 'duck', 'bughouse'].includes(name) ? name : 'standard';
     return this;
   }
 
@@ -404,6 +405,33 @@ class Chess {
   // Horde: Black has won once White has nothing left on the board.
   hordeCaptured() { return this.isHorde && this.pieceCount(W) === 0; }
 
+  // Racing Kings (Lichess's rules): no pawns, both armies on the first two
+  // ranks, and the first king to reach the eighth rank wins. No move may
+  // give check, so no king is ever in check. White moves first, so a white
+  // king that gets there first leaves Black one move: a black king that
+  // reaches the eighth rank with it draws. No castling; material never runs
+  // out, as a bare king can still race.
+  get isRacingKings() { return this.variant === 'racingkings'; }
+
+  // Racing Kings: the colour that has won the race, 'draw' with both kings
+  // there, or null while it goes on, Black's one move to draw included.
+  raceOutcome() {
+    if (!this.isRacingKings) return null;
+    const home = (c) => rankOf(this.findKing(c)) === 7;
+    const w = home(W), b = home(B);
+    if (w && b) return 'draw';
+    if (b) return B;
+    if (!w) return null;
+    if (this.turn === W) return W;
+    const king = this.findKing(B);
+    this.ignoreRace = true;
+    try {
+      return this.legalMoves(B).some((m) => m.from === king && rankOf(m.to) === 7) ? null : W;
+    } finally {
+      this.ignoreRace = false;
+    }
+  }
+
   pawnCount(c) {
     let n = 0;
     for (const p of this.squares) if (p && p.c === c && p.t === 'p') n++;
@@ -438,6 +466,13 @@ class Chess {
         this.squares[sqIdx(f, 0)] = { t: 'p', c: W };
         this.squares[sqIdx(f, 7)] = { t: 'p', c: B };
       }
+    } else if (this.isRacingKings) {
+      // Black on the left, White on the right, the kings on the second rank:
+      // krbnNBRK over qrbnNBRQ.
+      const ranks = ['qrbnNBRQ', 'krbnNBRK'];
+      ranks.forEach((row, r) => [...row].forEach((ch, f) => {
+        this.squares[sqIdx(f, r)] = { t: ch.toLowerCase(), c: ch === ch.toLowerCase() ? B : W };
+      }));
     } else if (this.isHorde) {
       // Black's army as usual; White's pawns fill the first four ranks, and
       // four more stand on the fifth, on b, c, f and g.
@@ -466,8 +501,8 @@ class Chess {
     this.turn = W;
     // Nothing to castle with in Pawn Wars, and claiming rights would put a
     // meaningless "KQkq" in every FEN it produces. Antichess forbids it.
-    // In Horde only Black has a king to castle with.
-    this.castling = this.isPawnWars || this.isAntichess
+    // In Horde only Black has a king to castle with; Racing Kings has none.
+    this.castling = this.isPawnWars || this.isAntichess || this.isRacingKings
       ? { K: false, Q: false, k: false, q: false }
       : { K: !this.isHorde, Q: !this.isHorde, k: true, q: true };
     // Standard chess fixes the king on e1/e8 and the castling rooks in the
@@ -564,6 +599,10 @@ class Chess {
           : 'FEN must have exactly one king per side');
     }
 
+    if (this.isRacingKings && newSquares.some((p) => p && p.t === 'p')) {
+      throw new Error('Racing Kings positions have no pawns');
+    }
+
     if (parts[1] !== 'w' && parts[1] !== 'b') {
       throw new Error(`FEN: side to move must be "w" or "b", not "${parts[1]}"`);
     }
@@ -618,8 +657,8 @@ class Chess {
     this.pockets = pockets;
     this.checks = checks;
     this.turn = turn;
-    // Antichess has no castling, whatever the FEN claims.
-    const cr = this.isAntichess ? '-' : parts[2] || '-';
+    // Antichess and Racing Kings have no castling, whatever the FEN claims.
+    const cr = this.isAntichess || this.isRacingKings ? '-' : parts[2] || '-';
     this.castling = {
       K: cr.includes('K'),
       Q: cr.includes('Q'),
@@ -1051,6 +1090,8 @@ class Chess {
     if (this.isKingOfTheHill && this.kingOnHill()) return [];
     // Same in Three-check once the third check is given.
     if (this.isThreeCheck && !this.ignoreCheckLimit && this.threeCheckWinner()) return [];
+    // Same in Racing Kings once the race is decided.
+    if (this.isRacingKings && !this.ignoreRace && this.raceOutcome()) return [];
     // Same in Pawn Wars once a side has been wiped out.
     if (this.isPawnWars && (this.pawnCount(W) === 0 || this.pawnCount(B) === 0)) return [];
     if (this.isAntichess) return this.antichessMoves(c);
@@ -1082,8 +1123,10 @@ class Chess {
           continue;
         }
         // Validation make/undo — skip repetition tracking for performance.
+        // Racing Kings: nor may a move give check.
         this.makeMove(m, false);
-        if (!this.isAttacked(this.findKing(c), opp(c))) moves.push(m);
+        if (!this.isAttacked(this.findKing(c), opp(c)) &&
+            !(this.isRacingKings && this.isAttacked(this.findKing(opp(c)), c))) moves.push(m);
         this.undoMove();
       }
     }
@@ -1132,7 +1175,7 @@ class Chess {
   // legalMoves' own list, filtered.
   legalCaptures() {
     const c = this.turn;
-    if (this.isAtomic || this.isAntichess || this.isPawnWars || this.isFog) {
+    if (this.isAtomic || this.isAntichess || this.isPawnWars || this.isFog || this.isRacingKings) {
       return this.legalMoves(c).filter((m) => m.capture || m.enpassant);
     }
     const out = [];
@@ -1382,7 +1425,9 @@ class Chess {
     // Fog of War: a bare king can still take a king that blunders into it.
     // Horde: Black can always take what is left, and the fifty-move rule
     // ends the rest. (Lichess also draws some thin endings here.)
-    if (this.isPawnWars || this.isKingOfTheHill || this.isBughouse || this.isFog || this.isDuck || this.isHorde) return false;
+    // Racing Kings: a bare king can still race.
+    if (this.isPawnWars || this.isKingOfTheHill || this.isBughouse || this.isFog || this.isDuck || this.isHorde ||
+        this.isRacingKings) return false;
     // Three-check: any piece but a king can give check, so only bare kings.
     if (this.isThreeCheck) return this.squares.every((p) => !p || p.t === 'k');
     if (this.pockets) return this.crazyhouseMaterialDead();
@@ -1444,7 +1489,9 @@ class Chess {
     // So can a Fog of War king, by taking one that blunders into it.
     // In Horde Black can always take everything, and White, here, is never
     // ruled unable to mate: a flag loses (Lichess spares some thin endings).
-    if (this.isAtomic || this.isPawnWars || this.isKingOfTheHill || this.isBughouse || this.isFog || this.isDuck || this.isHorde) return true;
+    // A Racing Kings king can always race.
+    if (this.isAtomic || this.isPawnWars || this.isKingOfTheHill || this.isBughouse || this.isFog || this.isDuck || this.isHorde ||
+        this.isRacingKings) return true;
     // Three-check: a side that can still give check can still win.
     if (this.isThreeCheck) return this.squares.some((p) => p && p.c === c && p.t !== 'k');
     // Antichess has no mate: a flag loses unless the game could no longer be
@@ -1535,6 +1582,7 @@ class Chess {
     if (this.isKingOfTheHill && this.kingOnHill()) return false;
     // Horde: a White with nothing left has lost, not been stalemated.
     if (this.hordeCaptured()) return false;
+    if (this.raceOutcome()) return false;
     if (this.isThreeCheck && this.threeCheckWinner()) return false;
     if (this.isPawnWars) {
       if (this.pawnCount(W) === 0 || this.pawnCount(B) === 0) return false;
@@ -1576,6 +1624,7 @@ class Chess {
     if (this.isAtomic && (this.kingMissing(W) || this.kingMissing(B))) return true;
     if (this.isKingOfTheHill && this.kingOnHill()) return true;
     if (this.isThreeCheck && this.threeCheckWinner()) return true;
+    if (this.raceOutcome()) return true;
     // A Bughouse board ends only in mate; anything else is the match's.
     if (this.isBughouse) return this.isCheckmate();
     // In Antichess an empty move list includes having no pieces left.
@@ -1611,6 +1660,8 @@ class Chess {
       return this.pieceCount(this.turn) === 0 ? 'all pieces lost' : 'no moves';
     }
     if (this.hordeCaptured()) return 'horde captured';
+    const race = this.raceOutcome();
+    if (race) return race === 'draw' ? 'race drawn' : 'race won';
     if (this.isCheckmate()) return 'checkmate';
     if (this.isThreeCheck && this.threeCheckWinner()) return 'three checks';
     if (this.isStalemate()) return 'stalemate';
@@ -1664,6 +1715,8 @@ class Chess {
     }
     // Horde: every white piece taken.
     if (this.hordeCaptured()) return '0-1';
+    const race = this.raceOutcome();
+    if (race) return race === 'draw' ? '1/2-1/2' : race === W ? '1-0' : '0-1';
     if (this.isCheckmate()) return this.turn === W ? '0-1' : '1-0';
     if (this.isThreeCheck && this.threeCheckWinner()) return this.threeCheckWinner() === W ? '1-0' : '0-1';
     if (this.isGameOver()) return '1/2-1/2';
@@ -1725,12 +1778,14 @@ const STANDARD_START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1
 const PAWN_WARS_START = 'pppppppp/8/8/8/8/8/8/PPPPPPPP w - - 0 1';
 // Antichess opens from the ordinary setup, with no castling rights.
 const ANTICHESS_START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w - - 0 1';
+// Racing Kings: both armies on the first two ranks, no pawns.
+const RACING_KINGS_START = '8/8/8/8/8/8/krbnNBRK/qrbnNBRQ w - - 0 1';
 // Horde: Black's army against 36 white pawns.
 const HORDE_START = 'rnbqkbnr/pppppppp/8/1PP2PP1/PPPPPPPP/PPPPPPPP/PPPPPPPP/PPPPPPPP w kq - 0 1';
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    Chess, W, B, PIECE_NAMES, STANDARD_START, PAWN_WARS_START, ANTICHESS_START, HORDE_START,
+    Chess, W, B, PIECE_NAMES, STANDARD_START, PAWN_WARS_START, ANTICHESS_START, HORDE_START, RACING_KINGS_START,
     sqIdx, fileOf, rankOf, algOf, opp, inBoard,
   };
 }

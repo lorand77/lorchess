@@ -637,6 +637,9 @@ function infiniteHints() {
   };
 }
 
+// Racing Kings: the eighth rank, where a king wins the race.
+const GOAL_SQUARES = new Set([56, 57, 58, 59, 60, 61, 62, 63]);
+
 function render() {
   // Duck Chess: a move waiting for its duck lapses once the game is over (a
   // flag, a resignation) or a new board is up.
@@ -661,7 +664,7 @@ function render() {
     // Antichess: where the compulsory captures can be made from.
     mustCapture: captureHint ? new Set(chess.legalMoves().map(m => m.from)) : null,
     // King of the Hill: the four squares a king wins on.
-    hill: !infinite && chess.isKingOfTheHill ? new Set(HILL_SQUARES) : null,
+    hill: infinite ? null : chess.isKingOfTheHill ? new Set(HILL_SQUARES) : chess.isRacingKings ? GOAL_SQUARES : null,
     // Fog of War: the squares this side sees.
     fog: infinite ? null : seen || chess.fogVisible || null,
     // Shadow Chess: the squares no piece may land on, for now.
@@ -727,6 +730,10 @@ function render() {
       s += ` — ${chess.turn === W ? 'White' : 'Black'} wins: no moves left!`;
     } else if (chess.hordeCaptured()) {
       s += ' — Black wins: the horde is captured!';
+    } else if (chess.raceOutcome()) {
+      // Racing Kings: a king on the eighth rank, or both.
+      const race = chess.raceOutcome();
+      s += race === 'draw' ? ' — Both kings reached the eighth rank' : ` — ${race === W ? 'White' : 'Black'} wins the race!`;
     } else if (chess.isCheckmate()) {
       s += ` — ${chess.turn === W ? 'Black' : 'White'} wins!`;
     } else if (chess.isStalemate()) {

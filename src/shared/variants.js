@@ -72,6 +72,12 @@ const VARIANTS = [
   { key: 'horde', label: 'Horde', standardSetup: false, reviewable: false, rateable: false,
     materialBadges: false, moveBadges: true, bot: true,
     startFen: 'rnbqkbnr/pppppppp/8/1PP2PP1/PPPPPPPP/PPPPPPPP/PPPPPPPP/PPPPPPPP w kq - 0 1' },
+  // No pawns, both armies on the first two ranks, and the first king to the
+  // eighth rank wins; no move may give check (chess.js isRacingKings,
+  // Lichess's rules). Its own fixed start, RACING_KINGS_START in chess.js (a
+  // test holds them together). Material counts as usual. Casual while new.
+  { key: 'racingkings', label: 'Racing Kings', standardSetup: false, reviewable: false, rateable: false,
+    materialBadges: true, moveBadges: true, bot: true, startFen: '8/8/8/8/8/8/krbnNBRK/qrbnNBRQ w - - 0 1' },
   // Ordinary chess, but each turn a piece type is dealt at random, from the
   // types that can move, and only that type may move (chess.js isGambling).
   // The server deals in a game between people, the page against LorFish.

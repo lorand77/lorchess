@@ -7,7 +7,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { createEngine } = require("../../src/shared/engines");
-const { Chess, STANDARD_START, PAWN_WARS_START, ANTICHESS_START, HORDE_START } = require("../../src/shared/chess");
+const { Chess, STANDARD_START, PAWN_WARS_START, ANTICHESS_START, HORDE_START, RACING_KINGS_START } = require("../../src/shared/chess");
 const { InfiniteChess } = require("../../src/shared/infiniteChess");
 const { FourPlayer } = require("../../src/shared/fourPlayer");
 
@@ -30,7 +30,7 @@ test("every other variant gets chess.js with its rules, at its own start", () =>
     ["pawnwars", PAWN_WARS_START], ["antichess", ANTICHESS_START], ["kingofthehill", STANDARD_START],
     ["threecheck", "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 3+3 0 1"],
     ["gambling", STANDARD_START], ["fog", STANDARD_START], ["shadow", STANDARD_START], ["duck", STANDARD_START],
-    ["horde", HORDE_START],
+    ["horde", HORDE_START], ["racingkings", RACING_KINGS_START],
     ["crazyhouse", "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR[] w KQkq - 0 1"],
   ]) {
     const engine = createEngine(variant);

@@ -503,6 +503,7 @@ function wireControls() {
 // Horde reads better as what the winner did.
 const ANTICHESS_WINS = {
   "all pieces lost": "with no pieces left", "no moves": "with no moves left", "horde captured": "by capturing the horde",
+  "race won": "the race",
 };
 
 function outcomeText(g) {
