@@ -9,7 +9,7 @@ const {
   VARIANTS, VARIANTS_BY_KEY, resolveVariant, variantLabel, usesStandardSetup, isReviewable, isRateable,
   hasMaterialBadges, hasMoveBadges, hasBot, isTeamGame, isFreeForAll, isFourPlayer, hasSeatBots, startOf,
 } = require("../../src/shared/variants");
-const { PAWN_WARS_START, ANTICHESS_START } = require("../../src/shared/chess");
+const { PAWN_WARS_START, ANTICHESS_START, HORDE_START } = require("../../src/shared/chess");
 const { InfiniteChess } = require("../../src/shared/infiniteChess");
 const { createEngine } = require("../../src/shared/engines");
 const { FourPlayer } = require("../../src/shared/fourPlayer");
@@ -43,7 +43,7 @@ describe("variant catalogue", () => {
         continue;
       }
       const rules = new Chess().setVariant(v.key).variant;
-      const expected = ["atomic", "pawnwars", "crazyhouse", "antichess", "kingofthehill", "threecheck", "gambling", "fog", "shadow", "duck", "bughouse"].includes(v.key) ? v.key : "standard";
+      const expected = ["atomic", "pawnwars", "crazyhouse", "antichess", "kingofthehill", "threecheck", "horde", "gambling", "fog", "shadow", "duck", "bughouse"].includes(v.key) ? v.key : "standard";
       assert.equal(rules, expected, v.key);
     }
   });
@@ -87,7 +87,7 @@ describe("variant catalogue", () => {
     assert.equal(usesStandardSetup("nope"), true, "unknown means standard");
   });
 
-  test("says where each variant opens, and Pawn Wars, Antichess and Infinite Chess agree with their engines", () => {
+  test("says where each variant opens, and Pawn Wars, Antichess, Horde and Infinite Chess agree with their engines", () => {
     assert.equal(startOf("standard"), null);
     assert.equal(startOf("atomic"), null);
     assert.equal(startOf("chess960"), "shuffled");
@@ -96,6 +96,7 @@ describe("variant catalogue", () => {
     assert.equal(startOf("antichess"), ANTICHESS_START);
     assert.equal(startOf("kingofthehill"), null);
     assert.equal(startOf("threecheck"), null, "the ordinary setup, no checks given");
+    assert.equal(startOf("horde"), HORDE_START);
     assert.equal(startOf("infinite"), new InfiniteChess().fen(), "the Classical setup, in ICN");
     assert.equal(startOf("fourplayer"), new FourPlayer().fen(), "the engine's, in FEN4");
     assert.equal(startOf("nope"), null, "unknown means standard");
@@ -119,14 +120,14 @@ describe("variant catalogue", () => {
   });
 
   test("only the variants still new are casual-only", () => {
-    const casual = ["crazyhouse", "antichess", "kingofthehill", "threecheck", "gambling", "fog", "shadow", "duck", "bughouse", "fourplayer", "fourplayer_ffa", "infinite"];
+    const casual = ["crazyhouse", "antichess", "kingofthehill", "threecheck", "horde", "gambling", "fog", "shadow", "duck", "bughouse", "fourplayer", "fourplayer_ffa", "infinite"];
     for (const v of VARIANTS) assert.equal(isRateable(v.key), !casual.includes(v.key), v.key);
     assert.equal(isRateable("nope"), true, "unknown means standard");
   });
 
   test("material badges are off where material doesn't mean what it usually does", () => {
     for (const v of VARIANTS) {
-      assert.equal(hasMaterialBadges(v.key), !["crazyhouse", "antichess", "bughouse", "fourplayer", "fourplayer_ffa", "infinite"].includes(v.key), v.key);
+      assert.equal(hasMaterialBadges(v.key), !["crazyhouse", "antichess", "horde", "bughouse", "fourplayer", "fourplayer_ffa", "infinite"].includes(v.key), v.key);
     }
     assert.equal(hasMaterialBadges("nope"), true, "unknown means standard");
   });

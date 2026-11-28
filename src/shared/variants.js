@@ -65,6 +65,13 @@ const VARIANTS = [
   // handicap leaves the rule alone. Casual while it is new.
   { key: 'threecheck', label: 'Three-check', standardSetup: true, reviewable: false, rateable: false,
     materialBadges: true, moveBadges: true, bot: true },
+  // 36 white pawns and no white king against Black's army: Black wins by
+  // taking them all, White by mating (chess.js isHorde, Lichess's rules). Its
+  // own fixed start, HORDE_START in chess.js (a test holds them together). The
+  // sides are unequal by design, so no material badges. Casual while new.
+  { key: 'horde', label: 'Horde', standardSetup: false, reviewable: false, rateable: false,
+    materialBadges: false, moveBadges: true, bot: true,
+    startFen: 'rnbqkbnr/pppppppp/8/1PP2PP1/PPPPPPPP/PPPPPPPP/PPPPPPPP/PPPPPPPP w kq - 0 1' },
   // Ordinary chess, but each turn a piece type is dealt at random, from the
   // types that can move, and only that type may move (chess.js isGambling).
   // The server deals in a game between people, the page against LorFish.

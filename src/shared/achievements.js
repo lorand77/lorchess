@@ -69,6 +69,8 @@ const ACHIEVEMENTS = [
     desc: "Win {n} King of the Hill games.", tiers: [1, 10, 50] },
   { key: "threecheck_wins", name: "Hat Trick", icon: "🎩", group: "formats",
     desc: "Win {n} Three-check games.", tiers: [1, 10, 50] },
+  { key: "horde_wins", name: "Sea of Pawns", icon: "🌊", group: "formats",
+    desc: "Win {n} Horde games.", tiers: [1, 10, 50] },
   { key: "gambling_wins", name: "High Roller", icon: "🎲", group: "formats",
     desc: "Win {n} Gambling Madness games.", tiers: [1, 10, 50] },
   { key: "fog_wins", name: "Into the Fog", icon: "🌫️", group: "formats",

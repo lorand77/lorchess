@@ -717,11 +717,16 @@ function render() {
       // Antichess is won by running out: the side to move has won.
       const how = chess.pieceCount(chess.turn) === 0 ? 'no pieces' : 'no moves';
       s += ` — ${chess.turn === W ? 'White' : 'Black'} wins with ${how} left!`;
-    } else if (chess.isFog && (chess.kingMissing(W) || chess.kingMissing(B))) {
-      // Fog of War is won by taking the king.
+    } else if ((chess.isFog || chess.isDuck) && (chess.kingMissing(W) || chess.kingMissing(B))) {
+      // Fog of War and Duck Chess are won by taking the king.
       s += ` — ${chess.kingMissing(B) ? 'White' : 'Black'} wins: king captured!`;
     } else if (chess.isFog && chess.legalMoves().length === 0) {
       s += ' — no moves left';
+    } else if (chess.isDuck && chess.legalMoves().length === 0) {
+      // Duck Chess: the side with no move has won.
+      s += ` — ${chess.turn === W ? 'White' : 'Black'} wins: no moves left!`;
+    } else if (chess.hordeCaptured()) {
+      s += ' — Black wins: the horde is captured!';
     } else if (chess.isCheckmate()) {
       s += ` — ${chess.turn === W ? 'Black' : 'White'} wins!`;
     } else if (chess.isStalemate()) {
@@ -902,9 +907,10 @@ function premoveTargets(sq) {
     case 'p': {
       const dir = piece.c === W ? 1 : -1;
       add(f, r + dir);
-      // A double step from the starting rank — the outermost rank in Pawn Wars.
+      // A double step from the starting rank — the outermost rank in Pawn Wars,
+      // and in Horde White's first rank as well as its second.
       const startRank = chess.isPawnWars ? (piece.c === W ? 0 : 7) : (piece.c === W ? 1 : 6);
-      if (r === startRank) add(f, r + 2 * dir);
+      if (r === startRank || (chess.isHorde && piece.c === W && r === 0)) add(f, r + 2 * dir);
       add(f - 1, r + dir);
       add(f + 1, r + dir);
       break;

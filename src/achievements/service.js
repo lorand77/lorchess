@@ -495,6 +495,7 @@ function evaluateStats(userId, ref) {
     ["antichess_wins", tierFor("antichess_wins", byVariant.antichess || 0)],
     ["kingofthehill_wins", tierFor("kingofthehill_wins", byVariant.kingofthehill || 0)],
     ["threecheck_wins", tierFor("threecheck_wins", byVariant.threecheck || 0)],
+    ["horde_wins", tierFor("horde_wins", byVariant.horde || 0)],
     ["gambling_wins", tierFor("gambling_wins", byVariant.gambling || 0)],
     ["fog_wins", tierFor("fog_wins", byVariant.fog || 0)],
     ["shadow_wins", tierFor("shadow_wins", byVariant.shadow || 0)],

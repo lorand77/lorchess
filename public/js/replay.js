@@ -500,7 +500,10 @@ function wireControls() {
 }
 
 // Antichess is won by running out, which "by all pieces lost" says backwards.
-const ANTICHESS_WINS = { "all pieces lost": "with no pieces left", "no moves": "with no moves left" };
+// Horde reads better as what the winner did.
+const ANTICHESS_WINS = {
+  "all pieces lost": "with no pieces left", "no moves": "with no moves left", "horde captured": "by capturing the horde",
+};
 
 function outcomeText(g) {
   if (g.status === "active") return "In progress";

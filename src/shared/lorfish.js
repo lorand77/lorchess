@@ -140,6 +140,8 @@ const LorFish = {
   // Returns { winner, loser } colors or null. Gates the lone-king eval term
   // and the depth bump below — by construction, never fires in the middlegame.
   isLoneKingMate(chess) {
+    // Horde: White has no king to herd with, or to herd.
+    if (chess.isHorde) return null;
     let wPieces = 0, bPieces = 0;
     let wMajor = 0, bMajor = 0;
     let wPawns = 0, bPawns = 0;
@@ -361,6 +363,12 @@ const LorFish = {
     return score;
   },
 
+  // Horde: Black wins by taking White's last piece, so a horde down to its
+  // last few is in growing danger, as in Pawn Wars. White-positive.
+  hordeTerm(chess) {
+    return -(this.pawnWarsLives[chess.pieceCount(W)] || 0);
+  },
+
   // Three-check: each check given is a step towards winning, the second most
   // of all — one more and the game is over. White-positive.
   CHECKS_BONUS: [0, 240, 700],
@@ -412,6 +420,7 @@ const LorFish = {
     if (lk) score += this.loneKingMateTerm(chess, lk);
     if (chess.isKingOfTheHill) score += this.hillTerm(chess, eg);
     if (chess.isThreeCheck) score += this.checksTerm(chess);
+    if (chess.isHorde) score += this.hordeTerm(chess);
     // Crazyhouse: a piece in hand is material like any other, and a king
     // with ways in around it is in danger.
     if (chess.pockets) {

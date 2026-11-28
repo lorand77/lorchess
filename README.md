@@ -15,8 +15,9 @@ time.
   Elo ratings
 - Games against LorFish, which runs in the browser in a Web Worker
 - Variants: standard chess, Chess960, Atomic, Pawn Wars, Crazyhouse, Antichess,
-  King of the Hill, Three-check, Gambling Madness (a wheel spins for
-  the piece type to move each turn), Fog of War (you see only what your
+  King of the Hill, Three-check, Horde (36 pawns against an army),
+  Gambling Madness (a wheel spins for the piece type to move each turn),
+  Fog of War (you see only what your
   pieces reach), Shadow Chess (a moved piece leaves a square no one may land
   on for a while), Duck Chess (a duck both sides move, blocking everything)
   and Infinite Chess (a board with no edges), and

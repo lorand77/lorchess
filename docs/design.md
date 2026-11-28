@@ -9,7 +9,7 @@ repo are in `docs/CLAUDE.md`.
 LorChess is a chess web app. Signed-in users play **LorFish** (the built-in
 engine) or **each other in real time**, with server-side clocks and Elo, in
 standard chess, Chess960, Atomic, Pawn Wars, Crazyhouse, Antichess, King of
-the Hill, Three-check, Gambling Madness, Fog of War, Shadow Chess, Duck Chess or infinite chess, on a board with no edges. Around the games: puzzles, an
+the Hill, Three-check, Horde, Gambling Madness, Fog of War, Shadow Chess, Duck Chess or infinite chess, on a board with no edges. Around the games: puzzles, an
 analysis board, achievements, friends, a leaderboard, spectating, in-game chat
 and a promo-code membership. Node.js + SQLite on the server, vanilla JS in the
 browser, no build step.
@@ -30,7 +30,7 @@ browser, no build step.
 `src/shared/chess.js` is a framework-agnostic `Chess` class: move generation,
 legality, FEN, SAN, draw/mate detection, Chess960 castling from arbitrary
 squares, and the Atomic, Pawn Wars, Crazyhouse, Antichess, King of the Hill,
-Three-check, Gambling Madness, Fog of War, Shadow Chess, Duck Chess and Bughouse rule sets.
+Three-check, Horde, Gambling Madness, Fog of War, Shadow Chess, Duck Chess and Bughouse rule sets.
 Infinite chess, whose board has no edges, has an engine of its own,
 `src/shared/infiniteChess.js`; `src/shared/engines.js` gives each game the one
 its variant needs. Four-player chess has a third, `src/shared/fourPlayer.js`. `src/shared/lorfish.js` is **LorFish**, a synchronous search
@@ -196,6 +196,21 @@ kings are dead material, and a side with one can still win on a flag. It
 opens from the standard setup and takes a handicap, is casual while new, and
 can't be reviewed. The game page shows "Checks: White 1 of 3 · Black 0 of 3"
 under the turn line.
+
+**Horde** follows Lichess's rules: Black's usual army against 36 white pawns
+and no white king (`HORDE_START`, its own fixed start). Black wins by taking
+every white piece, promoted ones included, recorded as `"horde captured"`
+(`hordeCaptured`); White wins by mate. White has no king, so it is never in
+check and every one of its pseudo-legal moves is legal; only Black castles. A
+white pawn on the first rank may step two, as on the second, but sets no en
+passant square, which is what Lichess (and python-chess, whose `horde.perft`
+counts the tests match) does. A side with no move is stalemated, White as well
+as Black. Lichess also draws some thin endings as insufficient material, and
+spares a flagging side's opponent there; here material never runs out and a
+flag always loses, leaving those endings to the fifty-move rule. The sides
+are unequal by design, so no material badges; casual while new, no review,
+and no handicap (`standardSetup` is false). The game page says "Black wins:
+the horde is captured!", the replay "Black wins by capturing the horde".
 
 **Gambling Madness** is ours: ordinary chess, but each turn the side to move is
 dealt a piece type at random and may move only a piece of that type (castling
@@ -1761,7 +1776,12 @@ half that bonus scored 16, these values 19, half again more 13, twice 15.
 And with two checks given, any check wins on the spot, quiet or not, so the
 capture search, which otherwise looks only at captures, first tries every
 move for one (15 of 24 against LorFish without that rule). Each level beat
-the one below in every game tried. The levels'
+the one below in every game tried. Horde plays on the ordinary evaluation,
+with two changes: no lone-king mating drive (White has no king to drive with,
+or to be driven), and a horde down to its last three pieces is in growing
+danger (`hordeTerm`, Pawn Wars's 300/120/40 for one, two and three left), as
+Black wins by taking the last. At depth 3 a self-play game runs about 0.7 s
+a move. The levels'
 ratings were measured against Stockfish in standard chess, which plays no
 variant but Chess960 and wasn't measured there, so everywhere but standard
 chess a level goes by its name alone ("Casual", not "Casual (~1000)":
@@ -1841,7 +1861,7 @@ in the member's browser, so reviews cost the server nothing.
 
 Only Standard and Chess960 are reviewable (`reviewable` in `variants.js`);
 Stockfish does not know the Atomic, Pawn Wars, Crazyhouse, Antichess, King of
-the Hill, Three-check or infinite-chess rules.
+the Hill, Three-check, Horde or infinite-chess rules.
 
 ## Analysis board
 
