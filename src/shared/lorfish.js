@@ -698,7 +698,7 @@ const LorFish = {
       if (!(target && target.t === 'k')) return { ...best.move, duck: this.placeDuck(chess, best.move) };
     }
     // Hand and Brain Duel: the move, then the type the other side must move.
-    if (chess.isHandBrainDuel) return chess.withName(best.move, this.pickName(chess, best.move));
+    if (chess.isHandBrainDuel) return chess.withName(best.move, this.pickName(chess, best.move, opts));
     return best.move;
   },
 
@@ -710,14 +710,17 @@ const LorFish = {
   // fewest moves. A reply that repeats the position counts a little in their
   // favour (NAME_CONTEMPT): naming a piece with a single move back and forth
   // would otherwise freeze both sides into a threefold draw from an even
-  // position. Null when there is nothing to name (withName fills in a single
-  // type).
+  // position. A level that plays with a temperature names with it too
+  // (`opts.temperature`, `opts.rng`, as `sample` picks moves), so the weaker
+  // levels name less well as well as move less well. Null when there is
+  // nothing to name (withName fills in a single type).
   NAME_CONTEMPT: 150,
-  pickName(chess, move) {
+  pickName(chess, move, opts) {
     const types = chess.nameTypes(move);
     if (types.length < 2) return null;
     chess.makeMove(move);
     let best = types[0], bestScore = Infinity;
+    const scored = [];
     try {
       for (const t of types) {
         chess.dealt = t;
@@ -731,11 +734,13 @@ const LorFish = {
           if (v > theirs) theirs = v;
         }
         const score = theirs * 100 + replies.length;
+        scored.push({ t, raw: -theirs });
         if (score < bestScore) { bestScore = score; best = t; }
       }
     } finally {
       chess.undoMove();   // the name goes back with the move
     }
+    if (opts && opts.temperature > 0) return this.sample(scored, opts.temperature, opts.rng || Math.random).t;
     return best;
   },
 

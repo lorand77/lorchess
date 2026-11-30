@@ -43,10 +43,12 @@ describe("Hand and Brain Duel: naming", () => {
   });
 
   test("a single type is named for you, and in check only a type that can answer it", () => {
-    // Qe7+ checks the king on e8: only the bishop (Bxe7) and the king answer it.
+    // Qe7+ checks the king on e8: only the bishop (Bxe7) and the king answer
+    // it, and the king may not be named while the bishop can move.
     const c = duel("4kb2/8/8/8/8/8/4Q3/K7 w - - 0 1");
     const check = move(c, "e2e7");
-    assert.deepEqual(c.nameTypes(check), ["b", "k"]);
+    assert.deepEqual(c.nameTypes(check), ["b"]);
+    assert.equal(c.withName(check, "k").name, "b");
     const lone = duel("4k3/8/8/8/8/8/3Q4/K7 w - - 0 1");
     const qd3 = move(lone, "d2d3");
     assert.deepEqual(lone.nameTypes(qd3), ["k"]);
@@ -61,6 +63,20 @@ describe("Hand and Brain Duel: naming", () => {
     assert.equal(turn.name, undefined);
     c.makeMove(turn);
     assert.equal(c.isCheckmate(), true);
+  });
+
+  test("never the king, unless it is all they can move", () => {
+    const c = play(duel(), "e2e4", "e7e5");
+    const ke2 = move(c, "d2d4");
+    assert.equal(c.nameTypes(ke2).includes("k"), false, "Black's king could go to e7");
+    const bare = duel("7k/8/8/8/8/8/8/K6R w - - 0 1");
+    assert.deepEqual(bare.nameTypes(move(bare, "h1h2")), ["k"]);
+    // The king rule before the other: king and rook left, the rook named last
+    // time — the rook again.
+    const two = duel("1r5k/8/8/8/8/8/8/K1R5 w - - 0 1");
+    two.makeMove(two.withName(move(two, "c1c2"), "r"));
+    two.makeMove(two.withName(move(two, "b8b7"), "r"));
+    assert.deepEqual(two.nameTypes(move(two, "c2c3")), ["r"]);
   });
 
   test("the type named last time can't be named again, unless nothing else can move", () => {
@@ -96,10 +112,11 @@ describe("LorFish in Hand and Brain Duel", () => {
   });
 
   test("names the type that leaves the other side worst off", () => {
-    // White's queen can take the rook on a8 unless named away from it: Black
-    // (LorFish) moves and names a type that can't.
-    const c = duel("r3k3/8/8/8/8/8/P7/Q3K3 b - - 0 1");
-    const m = quiet(() => LorFish.getBestMove(c, 1, { rng: () => 0.5 }));
-    assert.notEqual(m.name, "q", "not the queen, which would take the rook");
+    // White's queen on a1 eyes the rook on a8. After Black's Ng6 it names
+    // White's pawn, not the queen (the king may not be named).
+    const c = duel("r3k2n/8/8/8/8/8/1P6/Q3K3 b - - 0 1");
+    const ng6 = move(c, "h8g6");
+    assert.deepEqual(c.nameTypes(ng6), ["p", "q"]);
+    assert.equal(quiet(() => LorFish.pickName(c, ng6)), "p");
   });
 });

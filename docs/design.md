@@ -427,8 +427,9 @@ can help mate.
 other's Brain. A turn is a move and then the type the opponent must move
 next, sent and checked as one (`move:make` with `name`; `withName`). The
 types offered are those the opponent can move then (`nameTypes`), never the
-one you named last time (the type they just moved, `piece` on the history
-entry) unless nothing else can move; a single type is named for you, and
+king unless it is all they can move, and never the one you named last time
+(the type they just moved, `piece` on the history entry) unless nothing else
+is left, the king rule coming first; a single type is named for you, and
 nothing after a move that ends the game. White's first move is free. The
 type named is Gambling Madness's deal, so the FEN's seventh field carries it
 and a restart keeps it; stored moves don't carry it, since the piece moved
@@ -437,16 +438,21 @@ Chess's for its duck (the same `duckPick`, kind `name`), the types offered in
 the Brain's picker row. LorFish plays the type named and names one a ply
 deep (`pickName`): the type whose best reply, answered by the capture
 search, is worst for the other side, a repeated position counting 150 in
-their favour (`NAME_CONTEMPT`). Casual, not reviewable (Stockfish's best may
-not have been allowed). Win badge: `handbrainduel_wins`, "Mind Games".
+their favour (`NAME_CONTEMPT`); a level with a temperature names with it too,
+as it moves. Casual, not reviewable (Stockfish's best may not have been
+allowed). Win badge: `handbrainduel_wins`, "Mind Games".
 
-Known weakness: the namer can always pick a harmless type, so in self-play at
-depth 2 LorFish freezes the other side by naming its king and a boxed-in
-rook in turn, and most games reach the fifty-move rule or 100 moves (0
-checkmates in 6). Also barring the king unless it is the only type that can
-move gave 3 checkmates in 6, and barring either of the last two names 3 in 6;
-neither is in the rules yet. The levels' order is unmeasured for the same
-reason.
+Why the two naming rules: the namer can always pick a harmless type. With no
+rule, LorFish against itself named the other side's rook with its one move
+back and forth, to threefold repetition within 12 to 25 moves. Barring the
+type named last time alone, it named the king and a boxed-in rook in turn,
+and 0 of 6 games ended in mate (most reached the fifty-move rule or 100
+moves). Barring the king too, 3 of 6 did in a trial, and with the rule in
+place most games against each other end in mate. With it, Beginner beat
+Novice 8/10, Casual Beginner 7.5/10, Intermediate Casual 15.5/24 and
+Advanced Intermediate 4.5/8 (about 0.7 s a move). Naming alike at every
+level kept the levels together until the weaker ones named with their
+temperature: Beginner scored 5.5/10 against Novice before.
 
 **Capture the Flag** is ours: each king is a flag that never moves,
 captures or castles, and taking it wins, recorded as `"flag captured"`. There

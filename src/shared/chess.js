@@ -116,9 +116,10 @@ class Chess {
   // Hand and Brain Duel (ours): Hand and Brain for two, each the other's
   // Brain. A turn is a move and then the type of piece the opponent must move
   // next (`name` on the move, which makeMove deals), from the types they can
-  // move then (nameTypes), but never the one you named last time — the type
-  // they have just moved — unless nothing else can move: otherwise naming a
-  // piece with one move back and forth freezes the game. With only one type
+  // move then (nameTypes), but never the king unless it is all they can move,
+  // and never the one you named last time — the type they have just moved —
+  // unless nothing else can: otherwise naming the king, or a piece with one
+  // move, back and forth freezes the game. With only one type
   // to name, it is named for you (withName); after a move that ends the game,
   // nothing is. White's first move is free, and names nothing it can't repeat.
   // FEN carries the type named as Gambling Madness's deal; a stored move
@@ -130,17 +131,17 @@ class Chess {
   get hasDeal() { return this.isGambling || this.isHandBrain || this.isHandBrainDuel; }
 
   // Hand and Brain Duel: the types the opponent could be named after move
-  // `m`, in the order p n b r q k; none once the game is over. Not the type
-  // named last time, which is what they moved last, unless it is all they
-  // can move; the game's first move was named by nobody.
+  // `m`, in the order p n b r q k; none once the game is over. Not the king,
+  // unless it is all they can move; then not the type named last time, which
+  // is what they moved last, unless nothing else is left (the king rule
+  // comes first). The game's first move was named by nobody.
   nameTypes(m) {
     this.makeMove(m);
     try {
       if (this.isGameOver()) return [];
-      const types = this.movableTypes();
+      const keep = (list, t) => (list.some((x) => x !== t) ? list.filter((x) => x !== t) : list);
       const theirs = this.history.length >= 3 ? this.history[this.history.length - 2].piece : null;
-      const fresh = types.filter((t) => t !== theirs);
-      return fresh.length ? fresh : types;
+      return keep(keep(this.movableTypes(), 'k'), theirs);
     } finally {
       this.undoMove();
     }
