@@ -8,7 +8,10 @@
 // ended together (socket.js concludeMatch). A four-player game, Teams or
 // free-for-all (`ffa`), is one room with four seats (`seats`), its colours r,
 // b, y and g in place of w and b: everything kept per colour is kept for each
-// of `room.colors`.
+// of `room.colors`. A Hand and Brain game (`handBrain`) is one room with four
+// seats too, but on an ordinary board: the Hands 'w' and 'b', the Brains 'W'
+// and 'B' (handBrain.js). Presence, absence and LorFish are per seat; the
+// clocks, like the board, are per side.
 
 const { randomInt } = require("crypto");
 const { STANDARD_START, Chess } = require("../shared/chess");
@@ -24,6 +27,7 @@ const { Bughouse } = require("../shared/bughouse");
 const { resolveBotPace } = require("../shared/aiLevels");
 const matches = require("./matches");
 const fourGames = require("./fourGames");
+const handBrain = require("./handBrain");
 const { FourPlayer } = require("../shared/fourPlayer");
 
 const rooms = new Map(); // gameId -> room
@@ -56,9 +60,12 @@ function createRoom(
   // The seats: White and Black, or a four-player game's four colours, whose
   // players (`seats`), names and clocks come keyed by colour.
   const four = isFourPlayer(variant);
-  const colors = four ? FourPlayer.COLORS : ["w", "b"];
+  // Hand and Brain: `seats` and `seatNames` are keyed by its four seats.
+  const hb = variant === handBrain.VARIANT;
+  const colors = four ? FourPlayer.COLORS : hb ? handBrain.SEATS : ["w", "b"];
   const each = (fn) => Object.fromEntries(colors.map((c) => [c, fn(c)]));
   const startClocks = four ? clocks || {} : { w: clockW, b: clockB };
+  const clockSides = four ? colors : ["w", "b"];
 
   const room = {
     gameId,
@@ -68,8 +75,9 @@ function createRoom(
     // Free-for-all: everyone for themselves, players going out one by one
     // (room.chess.out) while the others play on.
     ffa: variant === fourGames.FFA,
-    players: four ? { ...seats } : { w: whiteId, b: blackId },
-    names: four ? { ...seatNames } : { w: whiteName, b: blackName },
+    handBrain: hb,
+    players: four || hb ? { ...seats } : { w: whiteId, b: blackId },
+    names: four || hb ? { ...seatNames } : { w: whiteName, b: blackName },
     sans: [],
     status: "active",
     result: null,
@@ -89,7 +97,7 @@ function createRoom(
     // began consuming time. flagTimer fires when the side to move runs out.
     // A game rebuilt after a restart resumes on its stored clocks; a new one
     // starts both sides at the full allowance.
-    clock: each((c) => (startClocks[c] == null ? initial : startClocks[c])),
+    clock: Object.fromEntries(clockSides.map((c) => [c, startClocks[c] == null ? initial : startClocks[c]])),
     initialMs: initial,
     incrementMs: increment,
     timeControl: describeTimeControl(initial, increment),
@@ -120,7 +128,7 @@ function createRoom(
     matchId: matchId || null,
     board: matchId ? board : null,
     boardIds: matchId ? boardIds : null,
-    // The Bughouse or four-player seats LorFish holds, played by the server (socket.js botTurn),
+    // The Bughouse, four-player or Hand and Brain seats LorFish holds, played by the server (socket.js botTurn),
     // at its level and pace (aiLevels.js BOT_PACES); null when it holds none.
     // A bot is always there: seated from the start, and online, so no absence
     // clock ever runs against it.
@@ -132,8 +140,9 @@ function createRoom(
     // Plays a move LorFish is holding (botTimer) at once (socket.js botTurn).
     botHurry: null,
   };
-  // LorFish's seats: a Bughouse board's, or a four-player game's.
-  if (matchId || four) {
+  // LorFish's seats: a Bughouse board's, a four-player game's, or a Hand and
+  // Brain game's.
+  if (matchId || four || hb) {
     const ai = aiUserId();
     const held = each((c) => room.players[c] === ai);
     if (colors.some((c) => held[c])) {
@@ -257,6 +266,8 @@ function loadRoomFromDb(gameId) {
     return both ? both[game.board] : null;
   }
   if (isFourPlayer(game.variant)) return loadFourRoomFromDb(game);
+  const hb = game.variant === handBrain.VARIANT;
+  const brains = hb ? handBrain.brainsOf(gameId) : null;
 
   const room = createRoom(gameId, {
     whiteId: game.white_id,
@@ -271,6 +282,12 @@ function loadRoomFromDb(gameId) {
     clockW: game.clock_w_ms,
     clockB: game.clock_b_ms,
     rehydrated: true,
+    ...(hb ? {
+      seats: { w: game.white_id, b: game.black_id, W: brains.w, B: brains.b },
+      seatNames: { w: nameOf(game.white_id), b: nameOf(game.black_id), W: nameOf(brains.w), B: nameOf(brains.b) },
+      botLevel: game.ai_level,
+      botPace: game.bot_pace,
+    } : {}),
   });
 
   for (const m of queries.getMovesForGame.all(gameId)) {
@@ -302,6 +319,12 @@ function loadRoomFromDb(gameId) {
       dealTurn(room);
       queries.updateGamePosition.run(room.chess.fen(), room.chess.turn, gameId);
     }
+  }
+  // Hand and Brain: a piece the Brain had named still stands; none, and the
+  // Brain names one.
+  if (room.chess.isHandBrain && room.status === "active") {
+    const kept = Chess.dealtIn(game.current_fen);
+    if (kept) room.chess.deal(kept);
   }
   return room;
 }

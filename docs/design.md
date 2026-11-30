@@ -9,7 +9,8 @@ repo are in `docs/CLAUDE.md`.
 LorChess is a chess web app. Signed-in users play **LorFish** (the built-in
 engine) or **each other in real time**, with server-side clocks and Elo, in
 standard chess, Chess960, Atomic, Pawn Wars, Crazyhouse, Antichess, King of
-the Hill, Three-check, Horde, Racing Kings, Gambling Madness, Fog of War, Shadow Chess, Duck Chess or infinite chess, on a board with no edges. Around the games: puzzles, an
+the Hill, Three-check, Horde, Racing Kings, Gambling Madness, Fog of War, Shadow Chess, Duck Chess or infinite chess, on a board with no edges, and in
+teams of two: Hand and Brain, Bughouse and four-player chess. Around the games: puzzles, an
 analysis board, achievements, friends, a leaderboard, spectating, in-game chat
 and a promo-code membership. Node.js + SQLite on the server, vanilla JS in the
 browser, no build step.
@@ -30,7 +31,7 @@ browser, no build step.
 `src/shared/chess.js` is a framework-agnostic `Chess` class: move generation,
 legality, FEN, SAN, draw/mate detection, Chess960 castling from arbitrary
 squares, and the Atomic, Pawn Wars, Crazyhouse, Antichess, King of the Hill,
-Three-check, Horde, Racing Kings, Gambling Madness, Fog of War, Shadow Chess, Duck Chess and Bughouse rule sets.
+Three-check, Horde, Racing Kings, Gambling Madness, Hand and Brain, Fog of War, Shadow Chess, Duck Chess and Bughouse rule sets.
 Infinite chess, whose board has no edges, has an engine of its own,
 `src/shared/infiniteChess.js`; `src/shared/engines.js` gives each game the one
 its variant needs. Four-player chess has a third, `src/shared/fourPlayer.js`. `src/shared/lorfish.js` is **LorFish**, a synchronous search
@@ -515,12 +516,14 @@ both from a match's moves in the order they were made, and refuses a drop
 that comes before the capture that supplied it. How a match is stored is
 under "Database".
 
-**Tables** (`src/game/lobby.js`) seat four people for a team game (Bughouse
-or four-player chess, the table's `variant`), the way seeks offer a
+**Tables** (`src/game/lobby.js`) seat four people for a team game (Bughouse,
+four-player chess or Hand and Brain, the table's `variant`), the way seeks offer a
 two-player game: in memory, in every lobby's `lobby:state`, dying with their
 owners' sockets. A Bughouse table's seats are named by team and board — A0 is
 White on board 1 and A1 Black on board 2 (team A), B0 and B1 the other two —
-and a four-player table's are the colours, `r`, `b`, `y` and `g`. Whoever
+and a four-player table's are the colours, `r`, `b`, `y` and `g`; a Hand
+and Brain table's are `w` and `W`, White's Hand and Brain, and `b` and `B`,
+Black's. Whoever
 opens a table sits in its first seat (A0, or Red) and hosts it, choosing the
 clock and the level and pace LorFish plays any empty seat at. Anyone else picks a seat; sitting in the
 host's team is how a friend partners you. A player holds one seat anywhere,
@@ -658,6 +661,58 @@ replay it; the last step shows the end of the match. Before this board's first
 move it may already hold pieces the other board passed. A board decided on the
 other one reads "White wins on the other board", followed by the match's
 outcome.
+
+**Hand and Brain** is ordinary chess for two teams of two: each turn the
+side's Brain names a piece type and its Hand must move a piece of that type.
+It has no official rule book; these are the usual rules. The engine's part is Gambling Madness's
+deal, named rather than drawn (`isHandBrain`, `hasDeal`: `deal` but never
+`dealRandom`), so mate, stalemate, the FEN's seventh field and undo all work
+as they do there.
+
+- **One board, four seats.** A game is one ordinary PvP games row whose
+  White and Black are the Hands, since they make the moves: the moves are
+  theirs (`by_user`), and the history, the replay, Stockfish's review (it is
+  `reviewable`: the moves are ordinary chess) and the move and material
+  badges read it as any game. The Brains are `game_brains` rows
+  (`src/game/handBrain.js`). The room has four seats, `w` and `b` for the
+  Hands and `W` and `B` for the Brains (`room.handBrain`): presence, the
+  absence clock and LorFish are per seat, while the clocks, like the board,
+  are per side. All four must join before the clocks start, and a seat
+  absent past the grace loses the game for its side.
+- **A turn has two parts.** The Brain of the side to move sends `brain:pick`
+  with a type that can move. The server deals it, writes the position (whose
+  seventh field carries it, so a restart keeps it), and tells the whole game
+  room, `brain:picked`, as the other side would hear it said over the board.
+  Only then may the Hand move, and only that type. `move:make` refuses a
+  Brain, a move before the pick, and another type ("This turn you must move
+  a knight."). What was named is never stored apart: the piece moved says
+  it. The side's clock runs through both parts.
+- **Nothing else between partners.** Player chat is refused while the game
+  is on and opens when it ends; spectators chat as usual. No premoves, since
+  nobody knows what will be named; no draw offers and no rematch, as in the
+  other team games. Either partner may resign for the side.
+- **LorFish** can hold any seats but all four, on the server as in the other
+  team games. As a Brain it searches the position as LorFish always does and
+  names the type of the move it would play; as a Hand it searches only the
+  moves of the type named, which the position it is sent carries. Each part
+  takes its own think time at the normal pace. "Play the computer" seats you
+  as White's Hand or Brain (`handbrain:bots`, with `role`), LorFish your
+  partner and both of Black's seats; a table's empty seats go to it too.
+- **Pages.** The lobby lists a live game as "Hand & Brain vs Hand & Brain"
+  and offers a table of the four seats. On the game page the Brain gets a
+  row of the six piece types under the turn line, those that can't move
+  greyed out, and can't pick up a piece; the Hand sees "Your Brain is
+  choosing a piece…", then the Gambling Madness badge with 🧠 ("Your Brain
+  says: a knight") and can pick up only that type. The labels name both of
+  each side ("alice (Hand) & bob (Brain)"), and so do the replay and the
+  history, where a Brain's row says "White (Brain)".
+- **Badges.** A win is both partners': `handbrain_wins`, "Mind Meld", counts
+  a Brain's from `game_brains`. A Brain made no move, so it earns no feats,
+  only the stats. As a team game it isn't part of "Jack of All Trades".
+- **Tests.** The engine (`test/unit/handbrain.test.js`); the server's game,
+  LorFish in either role and the tables (`test/integration/handbrain.games.test.js`,
+  `handbrain.tables.test.js`); in Chromium, playing the computer as each
+  role (`test/browser/handbrain.test.cjs`).
 
 **Infinite chess** follows infinitechess.org's "Classical" variant, checked
 against its source (`variantdictionary.ts`, `variant.ts`, `specialdetect.ts`,
@@ -1613,6 +1668,14 @@ Design notes:
   happens) and, at the end, its `points` and `place`; a player leaving is a
   `moves` row, the engine's event in `uci` (`resign:b`) with `by_user`
   NULL.
+- **A Hand and Brain game is one `games` row and two Brains.** The row is an
+  ordinary PvP game (variant `handbrain`, unrated) whose White and Black are
+  the Hands; `game_brains` (game, `w` or `b`, user) holds each side's Brain
+  (`src/game/handBrain.js`). A new table, so it needs no
+  `addColumnIfMissing`. Everything that asks which games a user is in asks
+  it too: their game list (`brain`, the side they were Brain of), the one
+  live game they may be in, the lobby's busy players, the variant wins and
+  account deletion's count.
 - **The AI side is a real user.** A reserved `LorFish` account
   (`config.AI_USERNAME`, `password_hash NULL` so it can never log in) owns the
   AI side of games, so foreign keys and queries stay uniform.

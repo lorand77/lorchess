@@ -309,6 +309,13 @@ html[data-board-style="slate"] :is(.square, .mini-square).dark   { background: v
 .deal-badge[hidden] { display: none; }
 .deal-die { font-size: 20px; }
 .deal-badge img { width: 32px; height: 32px; }
+/* Hand and Brain: the Brain's piece picker (ui.js renderBrainPicker). */
+.brain-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
+.brain-picker[hidden] { display: none; }
+.brain-pieces { display: flex; gap: 4px; }
+.brain-pieces button { padding: 2px; line-height: 0; }
+.brain-pieces button img { width: 36px; height: 36px; }
+.brain-pieces button:disabled { opacity: 0.3; }
 /* Gambling Madness: the wheel over the middle of the board (dealWheel.js), one
    slice per type that could be dealt, a pointer at the top. Clicks go through
    it to the board. */

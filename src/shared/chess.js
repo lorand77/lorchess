@@ -35,7 +35,9 @@ class Chess {
     // pawns, and no white king, against an army; 'racingkings' is a race of
     // the kings to the eighth rank, with no check allowed; 'gambling' deals each
     // turn the piece type to move; 'fog' hides what your pieces can't reach
-    // and is won by taking the king; 'shadow' leaves a shadow where a piece
+    // and is won by taking the king; 'handbrain' is ordinary chess played by
+    // two a side, one naming the piece type the other must move (the deal, as
+    // in Gambling Madness); 'shadow' leaves a shadow where a piece
     // stood, which nothing may land on for a while; 'duck' adds a duck each
     // side must move after its move, blocking every piece; 'bughouse' is one board
     // of a two-board team game, its captures passed to a partner. Set it with
@@ -47,7 +49,7 @@ class Chess {
   }
 
   setVariant(name) {
-    this.variant = ['atomic', 'pawnwars', 'crazyhouse', 'antichess', 'kingofthehill', 'threecheck', 'horde', 'racingkings', 'gambling', 'fog', 'shadow', 'duck', 'bughouse'].includes(name) ? name : 'standard';
+    this.variant = ['atomic', 'pawnwars', 'crazyhouse', 'antichess', 'kingofthehill', 'threecheck', 'horde', 'racingkings', 'gambling', 'handbrain', 'fog', 'shadow', 'duck', 'bughouse'].includes(name) ? name : 'standard';
     return this;
   }
 
@@ -103,6 +105,15 @@ class Chess {
   // at its root only. FEN writes it as a seventh field ("… 0 1 n").
   get isGambling() { return this.variant === 'gambling'; }
 
+  // Hand and Brain: ordinary chess for two teams of two. Each turn the side's
+  // Brain names a piece type and its Hand must move a piece of that type: the
+  // deal, as above, named rather than drawn (deal, never dealRandom). The
+  // server holds who plays which seat; the rules are only the deal's.
+  get isHandBrain() { return this.variant === 'handbrain'; }
+
+  // Is a turn dealt a type to move: Gambling Madness, or Hand and Brain?
+  get hasDeal() { return this.isGambling || this.isHandBrain; }
+
   // The legal moves whatever was dealt: what mate, stalemate, the deal itself
   // and the repetition key ask about.
   movesIgnoringDeal(forColor) {
@@ -120,7 +131,7 @@ class Chess {
 
   // Deal `t` to the side to move: true if it is one of the movable types.
   deal(t) {
-    if (!this.isGambling || !this.movableTypes().includes(t)) return false;
+    if (!this.hasDeal || !this.movableTypes().includes(t)) return false;
     this.dealt = t;
     return true;
   }
@@ -136,7 +147,8 @@ class Chess {
     return this.dealt;
   }
 
-  // The dealt type a Gambling Madness FEN carries (its seventh field), or null.
+  // The dealt type a Gambling Madness or Hand and Brain FEN carries (its
+  // seventh field), or null.
   static dealtIn(fen) {
     const m = /^\S+ [wb] \S+ \S+ \d+ \d+ ([pnbrqk])$/.exec(String(fen || '').trim());
     return m ? m[1] : null;
@@ -676,9 +688,9 @@ class Chess {
     this.history = [];
     this.positionCounts = new Map();
     this.positionCounts.set(this.positionKey(), 1);
-    // Gambling Madness: the type dealt, if the FEN has one that can move here;
-    // anything else leaves the turn undealt.
-    if (this.isGambling && /^[pnbrqk]$/.test(counters[2] || '')) this.deal(counters[2]);
+    // Gambling Madness and Hand and Brain: the type dealt, if the FEN has one
+    // that can move here; anything else leaves the turn undealt.
+    if (this.hasDeal && /^[pnbrqk]$/.test(counters[2] || '')) this.deal(counters[2]);
   }
 
   // Work out which rook each castling right refers to and where each king

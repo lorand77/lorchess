@@ -24,6 +24,7 @@ const config = require("../config");
 const { resolveAiLevel, resolveBotPace } = require("../shared/aiLevels");
 const matchmaking = require("./matchmaking");
 const rooms = require("./rooms");
+const handBrain = require("./handBrain");
 const { resolveTimeControl } = require("../shared/timeControls");
 const { Chess } = require("../shared/chess");
 const handicap = require("../shared/handicap");
@@ -222,6 +223,11 @@ function snapshot() {
       variant: r.variant,
       // Bughouse: which of its match's two boards this is.
       board: r.matchId ? r.board : null,
+      // Hand and Brain: each side's Brain (White and Black are the Hands).
+      brains: r.handBrain ? {
+        w: { userId: r.players.W, username: r.names.W, member: members.has(r.players.W) },
+        b: { userId: r.players.B, username: r.names.B, member: members.has(r.players.B) },
+      } : null,
       spectators: r.spectators.size,
       // For the lobby's board previews. Kept fresh by nudge() below rather
       // than by a broadcast on every single move. A Fog of War game has none:
@@ -521,7 +527,8 @@ function cancelChallenge(io, socket, payload) {
 // White on board 0 and A1 Black on board 1 (team A); B0 is Black on board 0
 // and B1 White on board 1 (team B) — Bughouse.teamOf. Four-player seats are
 // the colours, r, b, y and g, Red and Yellow one team in Teams and nobody's
-// in free-for-all. Whoever opens a table sits in its first seat
+// in free-for-all. Hand and Brain seats are handBrain.js's: w and W White's
+// Hand and Brain, b and B Black's. Whoever opens a table sits in its first seat
 // and hosts it; anyone else picks a seat, and sitting in the host's team is
 // how a friend partners you. The fourth person to sit starts the game. Where
 // LorFish can take a seat (hasSeatBots: every team game), the host may start
@@ -530,7 +537,10 @@ function cancelChallenge(io, socket, payload) {
 // gives up the old one), loses it on going offline or starting another game,
 // and a table closes when its host leaves it. Like seeks, nothing here
 // outlives a restart.
-const SEATS = { bughouse: ["A0", "A1", "B0", "B1"], fourplayer: ["r", "b", "y", "g"], fourplayer_ffa: ["r", "b", "y", "g"] };
+const SEATS = {
+  bughouse: ["A0", "A1", "B0", "B1"], fourplayer: ["r", "b", "y", "g"], fourplayer_ffa: ["r", "b", "y", "g"],
+  handbrain: handBrain.SEATS,
+};
 const seatsAt = (table) => SEATS[table.variant];
 
 function seatOf(userId) {
@@ -628,6 +638,13 @@ function startTable(io, table) {
     ? { userId: table.seats[s].userId, username: table.seats[s].username }
     : { userId: ai.id, username: ai.username });
   const tc = resolveTimeControl(table.tc);
+  if (table.variant === handBrain.VARIANT) {
+    const seats = Object.fromEntries(seatsAt(table).map((s) => [s, sit(s)]));
+    matchmaking.startHandBrain(io, seats, {
+      initialMs: tc.initialMs, incrementMs: tc.incrementMs, botLevel: table.level, botPace: table.pace,
+    });
+    return;
+  }
   if (isFourPlayer(table.variant)) {
     const seats = Object.fromEntries(seatsAt(table).map((s) => [s, sit(s)]));
     matchmaking.startFourPlayer(io, seats, {

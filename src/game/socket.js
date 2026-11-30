@@ -3,7 +3,9 @@
 // Socket.IO infrastructure and the authoritative PvP handlers: joining,
 // moving, clocks and flags, draws, resignation, rematches, chat, spectating,
 // disconnects and Elo. In Fog of War each player, and each spectator, is sent
-// only one side's view of the board while the game is on (fogRoom, below).
+// only one side's view of the board while the game is on (fogRoom, below). In
+// Hand and Brain a side is two people: its Brain names a piece type
+// (brain:pick) and its Hand moves a piece of that type (move:make).
 //
 // The handshake reuses the SAME Express session (io.engine.use). The server
 // holds the authoritative Chess state AND the authoritative clocks per game
@@ -25,10 +27,11 @@ const handicap = require("../shared/handicap");
 const { formatUci } = require("../shared/uci");
 const { InfiniteChess } = require("../shared/infiniteChess");
 const { PIECE_NAMES } = require("../shared/chess");
-const { usesStandardSetup, resolveVariant, isFourPlayer } = require("../shared/variants");
+const { usesStandardSetup, resolveVariant, isFourPlayer, isTeamGame } = require("../shared/variants");
 const { Bughouse } = require("../shared/bughouse");
 const matches = require("./matches");
 const fourGames = require("./fourGames");
+const handBrain = require("./handBrain");
 const { FourPlayer } = require("../shared/fourPlayer");
 const bots = require("./bots");
 const { thinkTime } = require("./botPace");
@@ -68,9 +71,13 @@ const fogRoom = (gameId, side) => `game:${gameId}:sees:${side}`;
 // game is created with the colours swapped.
 const rematches = new Map();
 const winResult = (winnerColor) => (winnerColor === "w" ? "1-0" : "0-1");
+// The side a seat plays for: itself, except a Hand and Brain seat ('W' is
+// White's Brain).
+const sideOf = (room, seat) => (room.handBrain ? handBrain.sideOf(seat) : seat);
 // The result when `color` loses (resigns, flags, is forfeited): the other
-// player wins, or in a four-player game the other team.
-const lossFor = (room, color) => (room.four ? FourPlayer.lossFor(color) : winResult(other(color)));
+// player wins, or in a four-player game the other team, or in Hand and Brain
+// the other side.
+const lossFor = (room, color) => (room.four ? FourPlayer.lossFor(color) : winResult(other(sideOf(room, color))));
 
 // Running out of time loses — unless the other side could never have delivered
 // mate, in which case it is a draw, as over the board (FIDE 6.9: the flag only
@@ -206,6 +213,7 @@ function attachSockets(httpServer) {
     on("challenge:cancel", (p) => lobby.cancelChallenge(io, socket, p));
     on("bughouse:bots", (payload, ack) => handleBughouseBots(io, socket, payload, ack));
     on("fourplayer:bots", (payload, ack) => handleFourPlayerBots(io, socket, payload, ack));
+    on("handbrain:bots", (payload, ack) => handleHandBrainBots(io, socket, payload, ack));
     on("table:create", (p) => lobby.createTable(io, socket, p));
     on("table:sit", (p) => lobby.sitAtTable(io, socket, p));
     on("table:leave", () => lobby.leaveTable(io, socket));
@@ -216,6 +224,7 @@ function attachSockets(httpServer) {
     on("game:watch", (payload, ack) => handleWatch(io, socket, payload, ack));
     on("chat:send", (payload, ack) => handleChat(io, socket, payload, ack));
     on("move:make", (payload, ack) => handleMove(io, socket, payload, ack));
+    on("brain:pick", (payload, ack) => handleBrainPick(io, socket, payload, ack));
     on("game:resign", (payload) => handleResign(io, socket, payload));
     on("four:claim", (payload, ack) => handleClaim(io, socket, payload, ack));
     on("draw:offer", (payload) => handleDrawOffer(io, socket, payload));
@@ -247,10 +256,11 @@ function colorOf(room, userId) {
   return room.colors.find((c) => room.players[c] === userId) || null;
 }
 
-// Whether a user plays in a game, by its row: White, Black, or one of a
-// four-player game's seats.
+// Whether a user plays in a game, by its row: White, Black, one of a
+// four-player game's seats, or a Hand and Brain game's Brain.
 function seatedIn(game, userId) {
   if (game.white_id === userId || game.black_id === userId) return true;
+  if (game.variant === handBrain.VARIANT) return !!handBrain.brainIn(game.id, userId);
   return isFourPlayer(game.variant) && !!fourGames.colorIn(game.id, userId);
 }
 
@@ -569,6 +579,10 @@ function handleGameJoin(io, socket, payload, ack) {
 // watches through `watchSide`'s eyes.
 function stateOf(room, color, watchSide) {
   const members = new Set(queries.listMemberIds.all().map((r) => r.id));
+  // Hand and Brain: `color` is the player's seat; they are told their side
+  // and their role.
+  const seat = color;
+  if (room.handBrain && color) color = handBrain.sideOf(color);
   const state = {
     gameId: room.gameId,
     fen: room.chess.fen(),
@@ -599,12 +613,22 @@ function stateOf(room, color, watchSide) {
         whiteMember: members.has(room.players.w),
         blackMember: members.has(room.players.b),
       }),
+    // Hand and Brain: the player's role, and every seat's { id, name, member,
+    // bot }, the Hands' as White and Black above too.
+    ...(room.handBrain ? {
+      role: seat ? (handBrain.isBrainSeat(seat) ? "brain" : "hand") : null,
+      seats: Object.fromEntries(room.colors.map((c) => [c, {
+        id: room.players[c], name: room.names[c], member: members.has(room.players[c]),
+        bot: !!(room.bots && room.bots[c]),
+      }])),
+    } : {}),
     // Free-for-all: each colour's points, and how each player out went
     // ({ how, by }, null while in).
     ...(room.ffa ? { points: { ...room.chess.points }, out: { ...room.chess.out } } : {}),
     clocks: rooms.clockSnapshot(room),
     running: room.started,
-    // Gambling Madness: the type the side to move must move.
+    // Gambling Madness: the type the side to move must move; Hand and Brain:
+    // the type its Brain named, null until it has.
     dealt: room.chess.dealt || null,
     drawOffer: room.drawOffer,
     initialMs: room.initialMs,
@@ -717,9 +741,15 @@ function handleChat(io, socket, payload, ack) {
   // A four-player game's players speak as their team's side, 'w' or 'b' (in
   // free-for-all, where there are no teams, it only marks them as players).
   const seat = isFourPlayer(game.variant) ? fourGames.colorIn(gameId, socket.userId) : null;
+  const brain = game.variant === handBrain.VARIANT ? handBrain.brainIn(gameId, socket.userId) : null;
   const role = game.white_id === socket.userId ? "w"
     : game.black_id === socket.userId ? "b"
-      : seat ? FourPlayer.sideOf(seat) : "s";
+      : seat ? FourPlayer.sideOf(seat) : brain || "s";
+  // Hand and Brain: all the Brain may tell its Hand is the piece it names, so
+  // the players talk only once the game is over. Spectators chat as ever.
+  if (game.variant === handBrain.VARIANT && role !== "s" && game.status === "active") {
+    return reply(ack, { ok: false, error: "No talking during Hand and Brain: the Brain names a piece, nothing more. Chat opens when the game ends." });
+  }
 
   // Store the message and bump the sender's lifetime tally together: the
   // messages get swept eventually, the tally is what "Chatty" counts.
@@ -811,8 +841,16 @@ function handleMove(io, socket, payload, ack) {
   // never start running against them.
   if (!room.everJoined[color]) return reply(ack, { ok: false, error: "Join the game first." });
 
-  // (2) Turn enforcement.
-  if (room.chess.turn !== color) return reply(ack, { ok: false, error: "Not your turn." });
+  // (2) Turn enforcement. Hand and Brain: only the Hand moves, and only once
+  // its Brain has named a piece.
+  const side = sideOf(room, color);
+  if (room.chess.turn !== side) return reply(ack, { ok: false, error: "Not your turn." });
+  if (room.handBrain && handBrain.isBrainSeat(color)) {
+    return reply(ack, { ok: false, error: "You're the Brain: name a piece, and your Hand moves it." });
+  }
+  if (room.handBrain && !room.chess.dealt) {
+    return reply(ack, { ok: false, error: "Wait for your Brain to name a piece." });
+  }
 
   // (3) Legality — match against the server's own legal moves. Never trust client.
   // A Crazyhouse drop comes as { drop, to } and has no square it leaves. An
@@ -831,9 +869,42 @@ function handleMove(io, socket, payload, ack) {
     if (!move) return reply(ack, { ok: false, error: "Put the duck on an empty square other than the one it is on." });
   }
 
-  playMove(io, room, color, move, {
+  playMove(io, room, side, move, {
     byUser: socket.userId, premove: !!(payload && payload.premove), from, to, ack,
   });
+}
+
+// Hand and Brain: the Brain of the side to move names the piece type its Hand
+// must move: one of the types that can move (Chess.deal), once a turn. The
+// position, which carries the type, is written so a restart keeps it, and
+// everyone in the game is told: the Hand, who now moves, and the other side
+// and the spectators, who would hear it said aloud over the board. A LorFish
+// Hand then plays.
+function handleBrainPick(io, socket, payload, ack) {
+  const room = rooms.getRoom(Number(payload && payload.gameId));
+  if (!room || !room.handBrain) return reply(ack, { ok: false, error: "Game not found." });
+  if (room.status !== "active") return reply(ack, { ok: false, error: "Game is not active." });
+  const seat = colorOf(room, socket.userId);
+  if (!seat || !handBrain.isBrainSeat(seat)) return reply(ack, { ok: false, error: "Only a Brain names the piece." });
+  if (!room.everJoined[seat]) return reply(ack, { ok: false, error: "Join the game first." });
+  if (room.chess.turn !== handBrain.sideOf(seat)) return reply(ack, { ok: false, error: "Not your turn." });
+  if (room.chess.dealt) return reply(ack, { ok: false, error: "You've named the piece for this move." });
+  const type = payload && payload.type;
+  if (!(typeof type === "string" && room.chess.deal(type))) {
+    return reply(ack, { ok: false, error: "Name a kind of piece that can move." });
+  }
+  namePiece(io, room);
+  reply(ack, { ok: true });
+}
+
+// The piece the side to move's Brain has just named (room.chess.dealt): store
+// it with the position, tell everyone, and let a LorFish Hand play.
+function namePiece(io, room) {
+  queries.updateGamePosition.run(room.chess.fen(), room.chess.turn, room.gameId);
+  io.to(`game:${room.gameId}`).emit("brain:picked", {
+    gameId: room.gameId, side: room.chess.turn, type: room.chess.dealt, ply: room.chess.history.length,
+  });
+  botTurn(io, room);
 }
 
 // Play a legal move for `color` — a player's (handleMove), or LorFish's in a
@@ -1060,7 +1131,25 @@ function handleFourPlayerBots(io, socket, payload, ack) {
   reply(ack, { ok: true, gameId });
 }
 
-// ---- LorFish in Bughouse and four-player seats ----
+// A Hand and Brain game against LorFish: the player as White's Hand (or its
+// Brain, `role` 'brain'), LorFish their partner, and two more LorFish as
+// Black's Hand and Brain, at a time control and a LorFish level and pace from
+// the allowlists.
+function handleHandBrainBots(io, socket, payload, ack) {
+  if (rooms.liveGameOf(socket.userId)) return reply(ack, { ok: false, error: "Finish your current game first." });
+  const tc = resolveTimeControl((payload && payload.tc) || DEFAULT_TC);
+  const level = resolveAiLevel(payload && payload.level);
+  const ai = queries.getUserByUsername.get(config.AI_USERNAME);
+  const bot = { userId: ai.id, username: ai.username };
+  const me = { userId: socket.userId, username: socket.username };
+  const brain = payload && payload.role === "brain";
+  const gameId = matchmaking.startHandBrain(io, { w: brain ? bot : me, W: brain ? me : bot, b: bot, B: bot }, {
+    initialMs: tc.initialMs, incrementMs: tc.incrementMs, botLevel: level, botPace: resolveBotPace(payload && payload.pace),
+  });
+  reply(ack, { ok: true, gameId });
+}
+
+// ---- LorFish in Bughouse, four-player and Hand and Brain seats ----
 // A seat held by the reserved LorFish account (room.bots) is played by the
 // server: whenever it is that seat's turn and the clock runs, the position goes
 // to a worker thread (bots.js) and the move that comes back is played through
@@ -1074,17 +1163,21 @@ function handleFourPlayerBots(io, socket, payload, ack) {
 // but the game can end, and then the move is dropped. In free-for-all it
 // claims the win the moment it may (FourPlayer.canClaimWin), and once no
 // person is still in, its seats play on at the quick pace: nobody is waiting
-// to see them think.
+// to see them think. In Hand and Brain the seat whose turn it is is the side's
+// Brain until it has named a piece, then its Hand. A LorFish Brain names the
+// type of the move it would play itself; a LorFish Hand searches only the
+// moves of the type named, which the position it is sent carries.
 function botTurn(io, room) {
   if (!room.bots || room.status !== "active" || !room.started) return;
-  const color = room.chess.turn;
+  const side = room.chess.turn;
+  const color = room.handBrain && !room.chess.dealt ? handBrain.brainSeat(side) : side;
   if (!room.bots[color] || room.botThinking) return;
   if (room.ffa && room.chess.canClaimWin(color)) return eliminateSeat(io, room, color, "claim");
   const choices = room.chess.legalMoves().length;
   if (choices === 0) return; // waiting for a piece
   room.botThinking = true;
   const began = Date.now();
-  const clockMs = room.clock[color] - (room.turnStartedAt != null ? began - room.turnStartedAt : 0);
+  const clockMs = room.clock[side] - (room.turnStartedAt != null ? began - room.turnStartedAt : 0);
   const last = room.chess.history[room.chess.history.length - 1];
   const level = aiLevelOf(room.botLevel);
   bots.think({
@@ -1095,7 +1188,9 @@ function botTurn(io, room) {
   }).then((answer) => safely("bot move", () => {
     // Still this seat's move in a live game? Asked when the answer comes, and
     // again when it is played: the game can end in between.
-    const current = () => rooms.getRoom(room.gameId) === room && room.status === "active" && room.chess.turn === color;
+    const naming = room.handBrain && handBrain.isBrainSeat(color);
+    const current = () => rooms.getRoom(room.gameId) === room && room.status === "active" && room.chess.turn === side &&
+      (!room.handBrain || !room.chess.dealt === naming);
     const play = () => {
       room.botTimer = null;
       room.botHurry = null;
@@ -1108,7 +1203,12 @@ function botTurn(io, room) {
         log.error("bot.bad_move", { game: room.gameId, move: JSON.stringify(answer), fen: room.chess.fen() });
         return;
       }
-      playMove(io, room, color, move, { byUser: null });
+      // A Brain names the moving piece's type; its Hand plays from there.
+      if (naming) {
+        room.chess.deal(room.chess.squares[move.from].t);
+        return namePiece(io, room);
+      }
+      playMove(io, room, side, move, { byUser: null });
     };
     if (!current() || !answer) return play();
     const recapture = !!(last && last.captured && last.move.to === answer.to);
@@ -1131,12 +1231,12 @@ function botTurn(io, room) {
 // ---- draw offers ----
 // An offer is stored on the room as the offering colour. Offering while the
 // opponent already has an offer outstanding counts as accepting it.
-// Not in Bughouse or four-player chess for now: a draw there would need all
-// four players' word.
+// Not in Bughouse, four-player chess or Hand and Brain for now: a draw there
+// would need all four players' word.
 function handleDrawOffer(io, socket, payload) {
   const gameId = Number(payload && payload.gameId) || socket.gameId;
   const room = rooms.getRoom(gameId);
-  if (!room || room.status !== "active" || room.matchId || room.four) return;
+  if (!room || room.status !== "active" || room.matchId || room.four || room.handBrain) return;
   const color = colorOf(room, socket.userId);
   if (!color) return;
 
@@ -1151,7 +1251,7 @@ function handleDrawOffer(io, socket, payload) {
 function handleDrawRespond(io, socket, payload) {
   const gameId = Number(payload && payload.gameId) || socket.gameId;
   const room = rooms.getRoom(gameId);
-  if (!room || room.status !== "active" || room.matchId || room.four) return;
+  if (!room || room.status !== "active" || room.matchId || room.four || room.handBrain) return;
   const color = colorOf(room, socket.userId);
   if (!color) return;
   // Only the side that did NOT offer can answer.
@@ -1172,10 +1272,10 @@ function handleRematchOffer(io, socket, payload) {
   const gameId = Number(payload && payload.gameId) || socket.gameId;
   if (!gameId) return;
   const game = queries.getGameById.get(gameId);
-  // A Bughouse or four-player rematch needs all four players, which this
-  // two-player offer can't ask: not yet.
+  // A team game's rematch (Bughouse, four-player chess, Hand and Brain) needs
+  // all four players, which this two-player offer can't ask: not yet.
   if (!game || game.mode !== "pvp" || game.status === "active" || game.match_id) return;
-  if (isFourPlayer(game.variant)) return;
+  if (isTeamGame(game.variant)) return;
   const uid = socket.userId;
   if (game.white_id !== uid && game.black_id !== uid) return;
   // One game at a time applies here too: a rematch accepted from another game
@@ -1264,7 +1364,7 @@ function handleResign(io, socket, payload) {
   // In free-for-all a resignation puts only that player out.
   if (room.ffa) return eliminateSeat(io, room, color, "resign");
   room.resignReactionMs =
-    room.started && room.turnStartedAt != null && room.chess.turn === color
+    room.started && room.turnStartedAt != null && room.chess.turn === sideOf(room, color)
       ? Date.now() - room.turnStartedAt
       : null;
   concludeGame(io, room, lossFor(room, color), "resign");
@@ -1401,11 +1501,11 @@ function isInfiniteMove(payload) {
 // A four-player move payload: two squares, each the engine's number (0-195)
 // or a name ("e2"), and a promotion that is a piece or nothing. No drop. The
 // engine's findMove decides the rest, a corner's number included.
-// Gambling Madness: why a move from `from` was refused, if the piece there is
-// not the type dealt. Null otherwise.
+// Gambling Madness and Hand and Brain: why a move from `from` was refused, if
+// the piece there is not the type dealt (or named). Null otherwise.
 function wrongPiece(room, from) {
   const { chess } = room;
-  if (!chess.isGambling || !chess.dealt || !Number.isInteger(from) || from < 0 || from > 63) return null;
+  if (!chess.hasDeal || !chess.dealt || !Number.isInteger(from) || from < 0 || from > 63) return null;
   const p = chess.squares[from];
   if (!p || p.c !== chess.turn || p.t === chess.dealt) return null;
   return `This turn you must move ${chess.dealt === "k" ? "your king" : "a " + PIECE_NAMES[chess.dealt]}.`;

@@ -104,6 +104,17 @@ CREATE TABLE IF NOT EXISTS game_seats (
 
 CREATE INDEX IF NOT EXISTS idx_game_seats_user ON game_seats (user_id);
 
+-- Hand and Brain: each side's Brain, who names the piece type its Hand (the
+-- games row's white_id or black_id) must move. See src/game/handBrain.js.
+CREATE TABLE IF NOT EXISTS game_brains (
+  game_id    INTEGER NOT NULL REFERENCES games(id),
+  color      TEXT    NOT NULL CHECK (color IN ('w', 'b')),
+  user_id    INTEGER NOT NULL REFERENCES users(id),
+  PRIMARY KEY (game_id, color)
+);
+
+CREATE INDEX IF NOT EXISTS idx_game_brains_user ON game_brains (user_id);
+
 CREATE TABLE IF NOT EXISTS moves (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
   game_id    INTEGER NOT NULL REFERENCES games(id),

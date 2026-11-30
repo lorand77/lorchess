@@ -20,6 +20,7 @@ const chess960 = require("../shared/chess960");
 const config = require("../config");
 const achievements = require("../achievements/service");
 const fourGames = require("./fourGames");
+const handBrain = require("./handBrain");
 
 const router = express.Router();
 
@@ -150,6 +151,7 @@ function withSeats(games) {
     ...g,
     starred: !!g.starred,
     ...(isFourPlayer(g.variant) ? { seats: seatsOf(g) } : {}),
+    ...(g.variant === handBrain.VARIANT ? { brains: brainsOf(g) } : {}),
     ...(g.variant === "fog" && g.mode === "pvp" && g.status === "active" ? { current_fen: null } : {}),
   }));
 }
@@ -186,7 +188,8 @@ router.get("/:id", (req, res) => {
   if (!game) return res.status(404).json({ error: "No such game." });
   const uid = req.session.userId;
   const four = isFourPlayer(game.variant);
-  const seated = game.white_id === uid || game.black_id === uid || (four && !!fourGames.colorIn(game.id, uid));
+  const seated = game.white_id === uid || game.black_id === uid || (four && !!fourGames.colorIn(game.id, uid)) ||
+    (game.variant === handBrain.VARIANT && !!handBrain.brainIn(game.id, uid));
   if (game.status === "active" && !seated) {
     return res.status(403).json({ error: "That game is still being played." });
   }
@@ -218,6 +221,7 @@ router.get("/:id", (req, res) => {
     moves: queries.getMovesForGame.all(game.id),
     match: game.match_id ? matchOf(game.match_id) : null,
     seats: four ? seatsOf(game) : null,
+    brains: game.variant === handBrain.VARIANT ? brainsOf(game) : null,
     starred: !!queries.isGameStarred.get(uid, game.id),
   });
 });
@@ -253,6 +257,17 @@ router.post("/:id/star", (req, res) => {
   queries.starGame.run(uid, game.id);
   res.json({ ok: true, starred: true });
 });
+
+// A Hand and Brain game's Brains for the pages: each side's { id, username,
+// bot } (White and Black are its Hands).
+function brainsOf(game) {
+  const out = {};
+  for (const [c, id] of Object.entries(handBrain.brainsOf(game.id))) {
+    const u = queries.getUserById.get(id);
+    out[c] = { id, username: u ? u.username : "?", bot: id === AI_ID };
+  }
+  return out;
+}
 
 // A four-player game's seats for the pages: each colour's { id, username,
 // bot }, `bot` for LorFish's, which has no profile to link to. Free-for-all's

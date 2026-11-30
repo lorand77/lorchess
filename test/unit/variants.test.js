@@ -43,7 +43,7 @@ describe("variant catalogue", () => {
         continue;
       }
       const rules = new Chess().setVariant(v.key).variant;
-      const expected = ["atomic", "pawnwars", "crazyhouse", "antichess", "kingofthehill", "threecheck", "horde", "racingkings", "gambling", "fog", "shadow", "duck", "bughouse"].includes(v.key) ? v.key : "standard";
+      const expected = ["atomic", "pawnwars", "crazyhouse", "antichess", "kingofthehill", "threecheck", "horde", "racingkings", "gambling", "handbrain", "fog", "shadow", "duck", "bughouse"].includes(v.key) ? v.key : "standard";
       assert.equal(rules, expected, v.key);
     }
   });
@@ -115,13 +115,14 @@ describe("variant catalogue", () => {
     assert.equal(isReviewable("crazyhouse"), false);
     assert.equal(isReviewable("antichess"), false);
     assert.equal(isReviewable("kingofthehill"), false, "Stockfish knows nothing of the centre win");
+    assert.equal(isReviewable("handbrain"), true, "ordinary chess, whoever chose the piece");
     assert.equal(isReviewable("threecheck"), false);
     assert.equal(isReviewable("infinite"), false);
     assert.equal(isReviewable("nope"), true, "unknown means standard");
   });
 
   test("only the variants still new are casual-only", () => {
-    const casual = ["crazyhouse", "antichess", "kingofthehill", "threecheck", "horde", "racingkings", "gambling", "fog", "shadow", "duck", "bughouse", "fourplayer", "fourplayer_ffa", "infinite"];
+    const casual = ["crazyhouse", "antichess", "kingofthehill", "threecheck", "horde", "racingkings", "gambling", "handbrain", "fog", "shadow", "duck", "bughouse", "fourplayer", "fourplayer_ffa", "infinite"];
     for (const v of VARIANTS) assert.equal(isRateable(v.key), !casual.includes(v.key), v.key);
     assert.equal(isRateable("nope"), true, "unknown means standard");
   });
@@ -149,8 +150,8 @@ describe("variant catalogue", () => {
     assert.equal(hasMoveBadges("nope"), true, "unknown means standard");
   });
 
-  test("Bughouse and four-player chess are the team games, played four at a table", () => {
-    for (const v of VARIANTS) assert.equal(isTeamGame(v.key), ["bughouse", "fourplayer", "fourplayer_ffa"].includes(v.key), v.key);
+  test("Bughouse, four-player chess and Hand and Brain are the team games, played four at a table", () => {
+    for (const v of VARIANTS) assert.equal(isTeamGame(v.key), ["handbrain", "bughouse", "fourplayer", "fourplayer_ffa"].includes(v.key), v.key);
     assert.equal(isTeamGame("nope"), false);
     assert.equal(variantLabel("bughouse"), "Bughouse");
   });

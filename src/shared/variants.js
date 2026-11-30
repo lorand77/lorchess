@@ -85,6 +85,16 @@ const VARIANTS = [
   // luck decides too much to move anyone's rating.
   { key: 'gambling', label: 'Gambling Madness', standardSetup: true, reviewable: false, rateable: false,
     materialBadges: true, moveBadges: true, bot: true },
+  // Ordinary chess for two teams of two: each turn the side's Brain names a
+  // piece type and its Hand must move a piece of that type (chess.js
+  // isHandBrain, the deal as in Gambling Madness). One board, four seats, at
+  // a table like the other team games (`teams`), LorFish taking empty seats on
+  // the server (`seatBots`), not an AI game (`bot` off). The moves are
+  // ordinary chess, so Stockfish can review it and the move and material
+  // badges read it. Its own start in the sense that it takes no handicap.
+  // Always casual.
+  { key: 'handbrain', label: 'Hand and Brain', standardSetup: false, reviewable: true, rateable: false,
+    materialBadges: true, moveBadges: true, bot: false, teams: true, seatBots: true },
   // Each side sees only its own pieces and the squares they can move to, and
   // taking the king wins (chess.js isFog, chess.com's rules). The server sends
   // each player, and each spectator, only the side they see (socket.js). Opens
