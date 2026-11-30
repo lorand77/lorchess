@@ -95,6 +95,13 @@ const VARIANTS = [
   // Always casual.
   { key: 'handbrain', label: 'Hand and Brain', standardSetup: false, reviewable: true, rateable: false,
     materialBadges: true, moveBadges: true, bot: false, teams: true, seatBots: true },
+  // Ours: Hand and Brain for two, each the other's Brain. After your move
+  // you name the type of piece your opponent must move next (chess.js
+  // isHandBrainDuel). Opens from the standard setup; a handicap leaves the
+  // rule alone. Not reviewable: Stockfish's best move may be one the name
+  // didn't allow. Casual while new.
+  { key: 'handbrainduel', label: 'Hand and Brain Duel', standardSetup: true, reviewable: false, rateable: false,
+    materialBadges: true, moveBadges: true, bot: true },
   // Each side sees only its own pieces and the squares they can move to, and
   // taking the king wins (chess.js isFog, chess.com's rules). The server sends
   // each player, and each spectator, only the side they see (socket.js). Opens

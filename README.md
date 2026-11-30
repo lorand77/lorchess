@@ -17,7 +17,8 @@ time.
 - Variants: standard chess, Chess960, Atomic, Pawn Wars, Crazyhouse, Antichess,
   King of the Hill, Three-check, Horde (36 pawns against an army),
   Racing Kings (the first king to the eighth rank wins), Gambling Madness
-  (a wheel spins for the piece type to move each turn), Fog of War (you see
+  (a wheel spins for the piece type to move each turn), Hand and Brain Duel
+  (each names the piece the other must move), Fog of War (you see
   only what your pieces reach), Shadow Chess (a moved piece leaves a square no one may land
   on for a while), Capture the Flag (the king is a flag that never moves;
   take it to win), Duck Chess (a duck both sides move, blocking everything)

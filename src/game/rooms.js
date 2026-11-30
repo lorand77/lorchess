@@ -321,8 +321,9 @@ function loadRoomFromDb(gameId) {
     }
   }
   // Hand and Brain: a piece the Brain had named still stands; none, and the
-  // Brain names one.
-  if (room.chess.isHandBrain && room.status === "active") {
+  // Brain names one. Hand and Brain Duel: the type the last mover named,
+  // which replaying the moves (stored without it) can't know.
+  if ((room.chess.isHandBrain || room.chess.isHandBrainDuel) && room.status === "active") {
     const kept = Chess.dealtIn(game.current_fen);
     if (kept) room.chess.deal(kept);
   }

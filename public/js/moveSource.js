@@ -165,6 +165,8 @@ function createRemoteMoveSource(env, { socket, gameId, yourColor }) {
             promo: move.promo || null,
             // Duck Chess: where the duck goes, sent with the move as one turn.
             ...(move.duck != null ? { duck: move.duck } : {}),
+            // Hand and Brain Duel: the type named for the opponent, likewise.
+            ...(move.name ? { name: move.name } : {}),
             premove,
           },
         (resp) => {

@@ -868,6 +868,12 @@ function handleMove(io, socket, payload, ack) {
     move = room.chess.withDuck(move, payload.duck);
     if (!move) return reply(ack, { ok: false, error: "Put the duck on an empty square other than the one it is on." });
   }
+  // Hand and Brain Duel: the move and the type named for the opponent, one
+  // turn, checked whole (a single type is named for the player).
+  if (room.chess.isHandBrainDuel) {
+    move = room.chess.withName(move, payload.name);
+    if (!move) return reply(ack, { ok: false, error: "Name a kind of piece your opponent can move." });
+  }
 
   playMove(io, room, side, move, {
     byUser: socket.userId, premove: !!(payload && payload.premove), from, to, ack,
@@ -1017,7 +1023,8 @@ function playMove(io, room, color, move, { byUser, premove: claimed, from, to, a
     clocks: rooms.clockSnapshot(room),
     // Bughouse: the piece this capture sent to the other board.
     passed,
-    // Gambling Madness: the type the side now to move must move.
+    // Gambling Madness: the type the side now to move must move (Hand and
+    // Brain Duel: the type the mover named).
     dealt: room.chess.dealt || null,
     // Duck Chess: where the duck went (none after taking the king).
     duck: move.duck != null ? move.duck : null,

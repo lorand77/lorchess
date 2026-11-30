@@ -30,7 +30,7 @@ test("every other variant gets chess.js with its rules, at its own start", () =>
     ["pawnwars", PAWN_WARS_START], ["antichess", ANTICHESS_START], ["kingofthehill", STANDARD_START],
     ["threecheck", "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 3+3 0 1"],
     ["gambling", STANDARD_START], ["fog", STANDARD_START], ["shadow", STANDARD_START], ["duck", STANDARD_START],
-    ["horde", HORDE_START], ["racingkings", RACING_KINGS_START],
+    ["horde", HORDE_START], ["racingkings", RACING_KINGS_START], ["handbrainduel", STANDARD_START],
     ["captureflag", "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w - - 0 1"],
     ["crazyhouse", "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR[] w KQkq - 0 1"],
   ]) {

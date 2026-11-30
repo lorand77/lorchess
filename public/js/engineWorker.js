@@ -61,6 +61,8 @@ self.onmessage = (e) => {
             drop: move.drop || null,
             // Duck Chess: where LorFish puts the duck (none after taking the king).
             ...(move.duck != null ? { duck: move.duck } : {}),
+            // Hand and Brain Duel: the type LorFish names for the player.
+            ...(move.name ? { name: move.name } : {}),
           }
         : null,
     });

@@ -135,6 +135,9 @@ function applyMove(rmove, record, opts) {
   // Duck Chess: the duck's square goes with the move (none after taking the
   // king); withDuck checks it.
   if (chess.isDuck) move = chess.withDuck(move, rmove.duck == null ? null : rmove.duck);
+  // Hand and Brain Duel: the type named for the other side goes with it
+  // (against LorFish; between people the server sends it as the deal).
+  if (move && chess.isHandBrainDuel && rmove.name) move = { ...move, name: rmove.name };
   if (!move) {
     console.error('Move is not legal here:', rmove);
     return;
@@ -220,6 +223,8 @@ function dealTurn(fromServer) {
   // Hand and Brain: the server says what a Brain named (brain:picked), and a
   // move clears it.
   if (!chess.hasDeal) return;
+  // Hand and Brain Duel against LorFish: the move itself named the type.
+  if (chess.isHandBrainDuel && !pvpMode) return;
   chess.dealt = null;
   if (pvpMode) {
     if (fromServer) chess.deal(fromServer);
@@ -240,9 +245,12 @@ function renderDealBadge() {
   const piece = dealt === 'k' ? 'the king' : 'a ' + PIECE_NAMES[dealt];
   const ours = !spectating && chess.turn === humanColor;
   // Hand and Brain: what the Brain named, said as it would be over the board.
-  document.getElementById('dealIcon').textContent = chess.isHandBrain ? '🧠' : '🎲';
-  document.getElementById('dealText').textContent = !chess.isHandBrain
-    ? `${ours ? 'You' : chess.turn === W ? 'White' : 'Black'} must move ${piece}`
+  document.getElementById('dealIcon').textContent = chess.isGambling ? '🎲' : '🧠';
+  const mover = ours ? 'You' : chess.turn === W ? 'White' : 'Black';
+  document.getElementById('dealText').textContent = chess.isHandBrainDuel
+    ? `${mover} must move ${piece}: ${spectating ? (chess.turn === W ? "Black's" : "White's") + ' choice' : ours ? 'your opponent\'s choice' : 'your choice'}`
+    : !chess.isHandBrain
+    ? `${mover} must move ${piece}`
     : ours && hbRole === 'brain' ? `You named ${piece}: your Hand moves it`
       : `${ours ? 'Your' : chess.turn === W ? "White's" : "Black's"} Brain says: ${piece}`;
 }
@@ -253,11 +261,17 @@ let brainPick = null;   // (type) => void: sends the pick (initPvp sets it)
 function renderBrainPicker() {
   const el = document.getElementById('brainPicker');
   if (!el) return;
-  const show = chess.isHandBrain && hbRole === 'brain' && !spectating && !gameIsOver() &&
-    chess.turn === humanColor && !chess.dealt && !!brainPick;
+  // Hand and Brain Duel: after your move, the type your opponent must move.
+  const naming = !!(duckPick && duckPick.kind === 'name');
+  const show = naming || (chess.isHandBrain && hbRole === 'brain' && !spectating && !gameIsOver() &&
+    chess.turn === humanColor && !chess.dealt && !!brainPick);
   el.hidden = !show;
   if (!show) return;
-  const movable = new Set(chess.movableTypes());
+  document.getElementById('brainPickerTitle').textContent = naming
+    ? '🧠 Name the piece your opponent must move:' : '🧠 Name a piece for your Hand:';
+  const movable = new Set(naming ? duckPick.types : chess.movableTypes());
+  const colour = naming ? (humanColor === W ? B : W) : humanColor;
+  const choose = naming ? finishNamePick : brainPick;
   const box = document.getElementById('brainPieces');
   box.innerHTML = '';
   for (const t of ['p', 'n', 'b', 'r', 'q', 'k']) {
@@ -267,10 +281,10 @@ function renderBrainPicker() {
     b.title = PIECE_NAMES[t];
     b.disabled = !movable.has(t);
     const img = document.createElement('img');
-    img.src = pieceImgSrc({ c: humanColor, t });
+    img.src = pieceImgSrc({ c: colour, t });
     img.alt = PIECE_NAMES[t];
     b.appendChild(img);
-    b.addEventListener('click', () => brainPick(t));
+    b.addEventListener('click', () => choose(t));
     box.appendChild(b);
   }
 }
@@ -727,6 +741,9 @@ function render() {
   } else if (gameIsOver()) {
     turnEl.textContent = '';
     turnEl.className = '';
+  } else if (duckPick && duckPick.kind === 'name') {
+    turnEl.textContent = '🧠 Now name the piece your opponent must move — or click the board to take the move back';
+    turnEl.className = 'duck-turn';
   } else if (duckPick) {
     turnEl.textContent = '🦆 Now put the duck on a marked square — or click elsewhere to take the move back';
     turnEl.className = 'duck-turn';
@@ -934,7 +951,7 @@ function canPickUp(sq) {
   if (!piece || piece.c !== humanColor) return false;
   // Gambling Madness: on your turn, only the type dealt. A premove may be any
   // piece: the next deal isn't known yet.
-  if (chess.isGambling && chess.dealt && canMoveNow() && piece.t !== chess.dealt) return false;
+  if ((chess.isGambling || chess.isHandBrainDuel) && chess.dealt && canMoveNow() && piece.t !== chess.dealt) return false;
   // Hand and Brain: only the Hand moves, once its Brain has named a type, and
   // only that type.
   if (chess.isHandBrain && (hbRole !== 'hand' || !chess.dealt || piece.t !== chess.dealt)) return false;
@@ -1268,6 +1285,13 @@ function onSquareClick(sq) {
 function doHumanMove(move, opts) {
   // Duck Chess: a move that doesn't take the king waits for its duck.
   if (chess.isDuck && move.duck == null && !takesKing(move)) return startDuckPick(move, opts);
+  // Hand and Brain Duel: a move waits for the type it names, unless there is
+  // only one to name, or none.
+  if (chess.isHandBrainDuel && move.name == null) {
+    const types = chess.nameTypes(move);
+    if (types.length > 1) return startNamePick(move, opts, types);
+    if (types.length === 1) move = { ...move, name: types[0] };
+  }
   if (moveSource) moveSource.submitMove(move, opts || {});
 }
 
@@ -1277,7 +1301,10 @@ function doHumanMove(move, opts) {
 // click on one sends the move and the duck as one turn; any other click, a
 // right-click or Escape takes the move back. A premove waits here too: the
 // duck is always placed by hand.
-let duckPick = null;   // { move, opts, squares: Set, preview: the 64 squares after the move }
+// Hand and Brain Duel's naming works the same way (`kind` 'name'): the move
+// shown, the types the opponent could be named in the picker under the turn
+// line, and any click on the board taking the move back.
+let duckPick = null;   // { kind, move, opts, squares: Set, types, preview: the 64 squares after the move }
 
 const takesKing = (move) => !!(chess.squares[move.to] && chess.squares[move.to].t === 'k');
 
@@ -1286,8 +1313,27 @@ function startDuckPick(move, opts) {
   const preview = chess.squares.slice();
   chess.undoMove();
   planMoveAnimation(move);
-  duckPick = { move, opts: opts || {}, squares: new Set(chess.duckSquares(move)), preview };
+  duckPick = { kind: 'duck', move, opts: opts || {}, squares: new Set(chess.duckSquares(move)), preview };
   clearSelection();
+  render();
+}
+
+function startNamePick(move, opts, types) {
+  chess.makeMove(move, false);
+  const preview = chess.squares.slice();
+  chess.undoMove();
+  planMoveAnimation(move);
+  duckPick = { kind: 'name', move, opts: opts || {}, squares: new Set(), types, preview };
+  clearSelection();
+  render();
+}
+
+function finishNamePick(t) {
+  if (!duckPick || duckPick.kind !== 'name') return;
+  const { move, opts } = duckPick;
+  duckPick = null;
+  noAnimMove = { from: move.from, to: move.to };
+  doHumanMove({ ...move, name: t }, opts);
   render();
 }
 
@@ -1643,6 +1689,12 @@ function resumeAiGame(game) {
   if (chess.isGambling) {
     const kept = Chess.dealtIn(game.current_fen);
     if (!(kept && chess.deal(kept))) dealTurn();
+  }
+  // Hand and Brain Duel: the type named for the side to move, kept the same
+  // way (the moves are stored without it).
+  if (chess.isHandBrainDuel) {
+    const kept = Chess.dealtIn(game.current_fen);
+    if (kept) chess.deal(kept);
   }
 
   whiteName = humanColor === W ? 'Human' : 'LorFish';

@@ -697,7 +697,46 @@ const LorFish = {
       const target = chess.squares[best.move.to];
       if (!(target && target.t === 'k')) return { ...best.move, duck: this.placeDuck(chess, best.move) };
     }
+    // Hand and Brain Duel: the move, then the type the other side must move.
+    if (chess.isHandBrainDuel) return chess.withName(best.move, this.pickName(chess, best.move));
     return best.move;
+  },
+
+  // Hand and Brain Duel: which type to name for the other side after `move`.
+  // The search plays on as if nothing were named (a name a ply would multiply
+  // the tree sixfold), so it is chosen here, a ply deep: for each type, the
+  // other side's best move of it, each answered by our capture search, and
+  // the type whose best is worst for them; between equals the one with the
+  // fewest moves. A reply that repeats the position counts a little in their
+  // favour (NAME_CONTEMPT): naming a piece with a single move back and forth
+  // would otherwise freeze both sides into a threefold draw from an even
+  // position. Null when there is nothing to name (withName fills in a single
+  // type).
+  NAME_CONTEMPT: 150,
+  pickName(chess, move) {
+    const types = chess.nameTypes(move);
+    if (types.length < 2) return null;
+    chess.makeMove(move);
+    let best = types[0], bestScore = Infinity;
+    try {
+      for (const t of types) {
+        chess.dealt = t;
+        const replies = chess.legalMoves();
+        let theirs = -Infinity;
+        for (const m of replies) {
+          chess.makeMove(m);
+          const repeated = (chess.positionCounts.get(chess.positionKey()) || 0) >= 2;
+          const v = repeated ? this.NAME_CONTEMPT : -this.quiescence(chess, -Infinity, Infinity, 0);
+          chess.undoMove();
+          if (v > theirs) theirs = v;
+        }
+        const score = theirs * 100 + replies.length;
+        if (score < bestScore) { bestScore = score; best = t; }
+      }
+    } finally {
+      chess.undoMove();   // the name goes back with the move
+    }
+    return best;
   },
 
   // Duck Chess: where to put the duck after `move`. The search keeps the duck

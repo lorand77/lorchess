@@ -9,7 +9,7 @@ repo are in `docs/CLAUDE.md`.
 LorChess is a chess web app. Signed-in users play **LorFish** (the built-in
 engine) or **each other in real time**, with server-side clocks and Elo, in
 standard chess, Chess960, Atomic, Pawn Wars, Crazyhouse, Antichess, King of
-the Hill, Three-check, Horde, Racing Kings, Gambling Madness, Fog of War, Shadow Chess, Capture the Flag, Duck Chess or infinite chess, on a board with no edges, and in
+the Hill, Three-check, Horde, Racing Kings, Gambling Madness, Hand and Brain Duel, Fog of War, Shadow Chess, Capture the Flag, Duck Chess or infinite chess, on a board with no edges, and in
 teams of two: Hand and Brain, Bughouse and four-player chess. Around the games: puzzles, an
 analysis board, achievements, friends, a leaderboard, spectating, in-game chat
 and a promo-code membership. Node.js + SQLite on the server, vanilla JS in the
@@ -31,7 +31,7 @@ browser, no build step.
 `src/shared/chess.js` is a framework-agnostic `Chess` class: move generation,
 legality, FEN, SAN, draw/mate detection, Chess960 castling from arbitrary
 squares, and the Atomic, Pawn Wars, Crazyhouse, Antichess, King of the Hill,
-Three-check, Horde, Racing Kings, Gambling Madness, Hand and Brain, Fog of War, Shadow Chess, Capture the Flag, Duck Chess and Bughouse rule sets.
+Three-check, Horde, Racing Kings, Gambling Madness, Hand and Brain, Hand and Brain Duel, Fog of War, Shadow Chess, Capture the Flag, Duck Chess and Bughouse rule sets.
 Infinite chess, whose board has no edges, has an engine of its own,
 `src/shared/infiniteChess.js`; `src/shared/engines.js` gives each game the one
 its variant needs. Four-player chess has a third, `src/shared/fourPlayer.js`. `src/shared/lorfish.js` is **LorFish**, a synchronous search
@@ -422,6 +422,31 @@ can help mate.
   a mate a shadow makes, undo, repetition, LorFish),
   `test/integration/shadow.games.test.js` (the server refusing a move onto a
   shadow until it lifts) and `test/browser/shadow.test.cjs`.
+
+**Hand and Brain Duel** is ours: Hand and Brain for two, each player the
+other's Brain. A turn is a move and then the type the opponent must move
+next, sent and checked as one (`move:make` with `name`; `withName`). The
+types offered are those the opponent can move then (`nameTypes`), never the
+one you named last time (the type they just moved, `piece` on the history
+entry) unless nothing else can move; a single type is named for you, and
+nothing after a move that ends the game. White's first move is free. The
+type named is Gambling Madness's deal, so the FEN's seventh field carries it
+and a restart keeps it; stored moves don't carry it, since the piece moved
+next says what it was. On the game page a move waits for its name like Duck
+Chess's for its duck (the same `duckPick`, kind `name`), the types offered in
+the Brain's picker row. LorFish plays the type named and names one a ply
+deep (`pickName`): the type whose best reply, answered by the capture
+search, is worst for the other side, a repeated position counting 150 in
+their favour (`NAME_CONTEMPT`). Casual, not reviewable (Stockfish's best may
+not have been allowed). Win badge: `handbrainduel_wins`, "Mind Games".
+
+Known weakness: the namer can always pick a harmless type, so in self-play at
+depth 2 LorFish freezes the other side by naming its king and a boxed-in
+rook in turn, and most games reach the fifty-move rule or 100 moves (0
+checkmates in 6). Also barring the king unless it is the only type that can
+move gave 3 checkmates in 6, and barring either of the last two names 3 in 6;
+neither is in the rules yet. The levels' order is unmeasured for the same
+reason.
 
 **Capture the Flag** is ours: each king is a flag that never moves,
 captures or castles, and taking it wins, recorded as `"flag captured"`. There

@@ -37,7 +37,8 @@ class Chess {
     // turn the piece type to move; 'fog' hides what your pieces can't reach
     // and is won by taking the king; 'handbrain' is ordinary chess played by
     // two a side, one naming the piece type the other must move (the deal, as
-    // in Gambling Madness); 'shadow' leaves a shadow where a piece
+    // in Gambling Madness); 'handbrainduel' has each player name the type
+    // the other must move next; 'shadow' leaves a shadow where a piece
     // stood, which nothing may land on for a while; 'captureflag' makes each
     // king a flag that never moves, won by taking it; 'duck' adds a duck each
     // side must move after its move, blocking every piece; 'bughouse' is one board
@@ -50,7 +51,7 @@ class Chess {
   }
 
   setVariant(name) {
-    this.variant = ['atomic', 'pawnwars', 'crazyhouse', 'antichess', 'kingofthehill', 'threecheck', 'horde', 'racingkings', 'gambling', 'handbrain', 'fog', 'shadow', 'captureflag', 'duck', 'bughouse'].includes(name) ? name : 'standard';
+    this.variant = ['atomic', 'pawnwars', 'crazyhouse', 'antichess', 'kingofthehill', 'threecheck', 'horde', 'racingkings', 'gambling', 'handbrain', 'handbrainduel', 'fog', 'shadow', 'captureflag', 'duck', 'bughouse'].includes(name) ? name : 'standard';
     return this;
   }
 
@@ -112,8 +113,50 @@ class Chess {
   // server holds who plays which seat; the rules are only the deal's.
   get isHandBrain() { return this.variant === 'handbrain'; }
 
-  // Is a turn dealt a type to move: Gambling Madness, or Hand and Brain?
-  get hasDeal() { return this.isGambling || this.isHandBrain; }
+  // Hand and Brain Duel (ours): Hand and Brain for two, each the other's
+  // Brain. A turn is a move and then the type of piece the opponent must move
+  // next (`name` on the move, which makeMove deals), from the types they can
+  // move then (nameTypes), but never the one you named last time — the type
+  // they have just moved — unless nothing else can move: otherwise naming a
+  // piece with one move back and forth freezes the game. With only one type
+  // to name, it is named for you (withName); after a move that ends the game,
+  // nothing is. White's first move is free, and names nothing it can't repeat.
+  // FEN carries the type named as Gambling Madness's deal; a stored move
+  // doesn't, as the piece moved next says what it was.
+  get isHandBrainDuel() { return this.variant === 'handbrainduel'; }
+
+  // Is a turn dealt a type to move: Gambling Madness, Hand and Brain, or its
+  // duel?
+  get hasDeal() { return this.isGambling || this.isHandBrain || this.isHandBrainDuel; }
+
+  // Hand and Brain Duel: the types the opponent could be named after move
+  // `m`, in the order p n b r q k; none once the game is over. Not the type
+  // named last time, which is what they moved last, unless it is all they
+  // can move; the game's first move was named by nobody.
+  nameTypes(m) {
+    this.makeMove(m);
+    try {
+      if (this.isGameOver()) return [];
+      const types = this.movableTypes();
+      const theirs = this.history.length >= 3 ? this.history[this.history.length - 2].piece : null;
+      const fresh = types.filter((t) => t !== theirs);
+      return fresh.length ? fresh : types;
+    } finally {
+      this.undoMove();
+    }
+  }
+
+  // Move `m` with the opponent named `name`: the whole turn, or null if that
+  // type can't be named. A single type is named whatever was asked, and after
+  // a move that ends the game nothing is. Other variants take no name.
+  withName(m, name) {
+    if (!m) return null;
+    if (!this.isHandBrainDuel) return name == null ? m : null;
+    const types = this.nameTypes(m);
+    if (types.length === 0) return m;
+    if (types.length === 1) return { ...m, name: types[0] };
+    return types.includes(name) ? { ...m, name } : null;
+  }
 
   // The legal moves whatever was dealt: what mate, stalemate, the deal itself
   // and the repetition key ask about.
@@ -1276,12 +1319,15 @@ class Chess {
       turn: this.turn,
       checks: this.checks ? { [W]: this.checks[W], [B]: this.checks[B] } : null,
       dealt: this.dealt,
+      // The type that moved: Hand and Brain Duel's next name can't repeat it.
+      piece: piece.t,
       tracked: trackPosition,
       newKey: null,
     };
     this.history.push(histEntry);
-    // Gambling Madness: the next turn is dealt afresh.
-    this.dealt = null;
+    // Gambling Madness: the next turn is dealt afresh. Hand and Brain Duel:
+    // the mover has named it.
+    this.dealt = this.isHandBrainDuel && m.name ? m.name : null;
     // Duck Chess: the duck goes where the move says (a move with none, as a
     // search may try, leaves it where it is).
     if (this.isDuck) {
