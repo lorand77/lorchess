@@ -9,7 +9,7 @@ repo are in `docs/CLAUDE.md`.
 LorChess is a chess web app. Signed-in users play **LorFish** (the built-in
 engine) or **each other in real time**, with server-side clocks and Elo, in
 standard chess, Chess960, Atomic, Pawn Wars, Crazyhouse, Antichess, King of
-the Hill, Three-check, Horde, Racing Kings, Gambling Madness, Fog of War, Shadow Chess, Duck Chess or infinite chess, on a board with no edges, and in
+the Hill, Three-check, Horde, Racing Kings, Gambling Madness, Fog of War, Shadow Chess, Capture the Flag, Duck Chess or infinite chess, on a board with no edges, and in
 teams of two: Hand and Brain, Bughouse and four-player chess. Around the games: puzzles, an
 analysis board, achievements, friends, a leaderboard, spectating, in-game chat
 and a promo-code membership. Node.js + SQLite on the server, vanilla JS in the
@@ -31,7 +31,7 @@ browser, no build step.
 `src/shared/chess.js` is a framework-agnostic `Chess` class: move generation,
 legality, FEN, SAN, draw/mate detection, Chess960 castling from arbitrary
 squares, and the Atomic, Pawn Wars, Crazyhouse, Antichess, King of the Hill,
-Three-check, Horde, Racing Kings, Gambling Madness, Hand and Brain, Fog of War, Shadow Chess, Duck Chess and Bughouse rule sets.
+Three-check, Horde, Racing Kings, Gambling Madness, Hand and Brain, Fog of War, Shadow Chess, Capture the Flag, Duck Chess and Bughouse rule sets.
 Infinite chess, whose board has no edges, has an engine of its own,
 `src/shared/infiniteChess.js`; `src/shared/engines.js` gives each game the one
 its variant needs. Four-player chess has a third, `src/shared/fourPlayer.js`. `src/shared/lorfish.js` is **LorFish**, a synchronous search
@@ -422,6 +422,29 @@ can help mate.
   a mate a shadow makes, undo, repetition, LorFish),
   `test/integration/shadow.games.test.js` (the server refusing a move onto a
   shadow until it lifts) and `test/browser/shadow.test.cjs`.
+
+**Capture the Flag** is ours: each king is a flag that never moves,
+captures or castles, and taking it wins, recorded as `"flag captured"`. There
+is no check (`inCheck` is false, as in Fog of War and Duck Chess): a flag
+under attack is a target to defend, and a piece may leave it to be taken. The
+moves are every pseudo-legal move of every piece but the flag (`flagMoves`),
+none once a flag is gone. A side with no legal move, its flag alone or every
+piece blocked, has lost (`"out of moves"`), so a bare flag can't hide in a
+stalemate. Threefold and fifty moves draw; material runs out only with the
+two bare flags, and a flag loses unless the other side has nothing but its
+own. It opens from the standard setup with no castling rights (`reset` and
+`loadFen` clear them, whatever the FEN says) and takes a handicap, since
+that leaves the rule alone. Casual while new; no review. The board marks each
+king with 🚩 (`flags` in `gridBoardView.js`, and the replay's board), and a
+flag can't be picked up or premoved. LorFish tries taking a flag before
+anything (as in Fog of War), drops the lone-king drive, and adds `flagTerm`:
+30 for each square around a flag the enemy attacks, less 10 for each of the
+flag's own pieces beside it. At depth 2 against itself without the term it
+scored 33 of 60 (27 for the other side), half the term 17 of 36, twice it 13
+of 36; at depth 3 it was even, 10 of 20. Beginner beat Novice 10/10, Casual
+Beginner 9/10, Intermediate Casual 7/10 and Advanced Intermediate 6/6, at
+about 0.4 s a move. Win badge: `captureflag_wins`, "Flag Snatcher" (the clock's "Flag Bearer" is
+another badge).
 
 **Duck Chess** (chess.com's rules): a turn is a move and then the duck, which
 must go to an empty square other than the one it is on (the first turn puts

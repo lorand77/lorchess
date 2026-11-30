@@ -28,6 +28,7 @@
 //     shadows      Shadow Chess's shadows, [{ sq, piece, left }]: a faded copy
 //                  of the piece that left, with the moves it still blocks
 //     duck         Duck Chess's duck: its square, or null
+//     flags        Capture the Flag: true to mark each king as a flag (🚩)
 //   hints may also mark 'duck': a square the duck may be put on.
 //     hints        Map of square -> 'move' | 'capture' | 'premove'
 //     animation    the move to animate, as ui.js planned it, or null
@@ -61,9 +62,18 @@ window.GridBoardView = (function () {
 
     const sqEl = (sq) => boardEl.querySelector(`.square[data-sq="${sq}"]`);
 
+    // Capture the Flag: the marker on a king's square, which is the flag.
+    const flagMarker = () => {
+      const m = document.createElement('span');
+      m.className = 'flag-marker';
+      m.textContent = '🚩';
+      m.title = 'The flag: it never moves, and taking it wins';
+      return m;
+    };
+
     function render(state) {
       boardEl.innerHTML = '';
-      const { pieces, flip, lastMove, premove, selected, check, mustCapture, hill, fog, shadows, duck, hints } = state;
+      const { pieces, flip, lastMove, premove, selected, check, mustCapture, hill, fog, shadows, duck, flags, hints } = state;
       const shadowOn = new Map((shadows || []).map((s) => [s.sq, s]));
       for (let row = 0; row < 8; row++) {
         for (let col = 0; col < 8; col++) {
@@ -131,6 +141,7 @@ window.GridBoardView = (function () {
             img.draggable = false;
             img.alt = piece.c + piece.t;
             div.appendChild(img);
+            if (flags && piece.t === 'k') div.appendChild(flagMarker());
           }
 
           const hint = hints && hints.get(sq);

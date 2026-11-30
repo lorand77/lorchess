@@ -38,7 +38,8 @@ class Chess {
     // and is won by taking the king; 'handbrain' is ordinary chess played by
     // two a side, one naming the piece type the other must move (the deal, as
     // in Gambling Madness); 'shadow' leaves a shadow where a piece
-    // stood, which nothing may land on for a while; 'duck' adds a duck each
+    // stood, which nothing may land on for a while; 'captureflag' makes each
+    // king a flag that never moves, won by taking it; 'duck' adds a duck each
     // side must move after its move, blocking every piece; 'bughouse' is one board
     // of a two-board team game, its captures passed to a partner. Set it with
     // setVariant(), then reset() or loadFen(): those two deliberately leave the
@@ -49,7 +50,7 @@ class Chess {
   }
 
   setVariant(name) {
-    this.variant = ['atomic', 'pawnwars', 'crazyhouse', 'antichess', 'kingofthehill', 'threecheck', 'horde', 'racingkings', 'gambling', 'handbrain', 'fog', 'shadow', 'duck', 'bughouse'].includes(name) ? name : 'standard';
+    this.variant = ['atomic', 'pawnwars', 'crazyhouse', 'antichess', 'kingofthehill', 'threecheck', 'horde', 'racingkings', 'gambling', 'handbrain', 'fog', 'shadow', 'captureflag', 'duck', 'bughouse'].includes(name) ? name : 'standard';
     return this;
   }
 
@@ -292,6 +293,27 @@ class Chess {
   // "g1f3@d5".
   get isDuck() { return this.variant === 'duck'; }
 
+  // Capture the Flag (ours): each king is a flag that never moves, captures or
+  // castles, and taking it wins. There is no check: a flag under attack is
+  // only a target to defend, and any piece may leave it to be taken. A side
+  // with no legal move has lost (only its flag left, or every piece blocked).
+  // Threefold repetition and the fifty-move rule draw as usual; material only
+  // runs out with nothing but the two flags. From the standard setup, with no
+  // castling rights.
+  get isCaptureFlag() { return this.variant === 'captureflag'; }
+
+  // Capture the Flag: every pseudo-legal move of every piece but the flag is
+  // legal; none once a flag is taken.
+  flagMoves(c) {
+    if (this.kingMissing(W) || this.kingMissing(B)) return [];
+    const moves = [];
+    for (let sq = 0; sq < 64; sq++) {
+      const p = this.squares[sq];
+      if (p && p.c === c && p.t !== 'k') moves.push(...this.pseudoMovesFrom(sq, c));
+    }
+    return moves;
+  }
+
   // The piece moves of `c`, the duck in the way. While they are generated the
   // duck stands on its square as a piece of no side, so the ordinary rules
   // stop a slider at it, keep everything off it and never take it.
@@ -512,9 +534,10 @@ class Chess {
     this.duck = null;
     this.turn = W;
     // Nothing to castle with in Pawn Wars, and claiming rights would put a
-    // meaningless "KQkq" in every FEN it produces. Antichess forbids it.
+    // meaningless "KQkq" in every FEN it produces. Antichess forbids it, and
+    // a Capture the Flag king never moves.
     // In Horde only Black has a king to castle with; Racing Kings has none.
-    this.castling = this.isPawnWars || this.isAntichess || this.isRacingKings
+    this.castling = this.isPawnWars || this.isAntichess || this.isRacingKings || this.isCaptureFlag
       ? { K: false, Q: false, k: false, q: false }
       : { K: !this.isHorde, Q: !this.isHorde, k: true, q: true };
     // Standard chess fixes the king on e1/e8 and the castling rooks in the
@@ -599,9 +622,10 @@ class Chess {
     // any other — none, or several after promotions. Every other variant must
     // have exactly one per side, the check that catches most malformed FENs.
     // In Fog of War a king may be gone (taken: the game is over) or out of
-    // sight (a fogView), so at most one. In Horde White has none.
+    // sight (a fogView), so at most one; so may a Capture the Flag flag. In
+    // Horde White has none.
     const kingsWrong = this.isPawnWars ? (wKings || bKings)
-      : this.isFog || this.isDuck ? (wKings > 1 || bKings > 1)
+      : this.isFog || this.isDuck || this.isCaptureFlag ? (wKings > 1 || bKings > 1)
         : this.isHorde ? (wKings !== 0 || bKings !== 1)
           : (wKings !== 1 || bKings !== 1);
     if (!this.isAntichess && kingsWrong) {
@@ -669,8 +693,9 @@ class Chess {
     this.pockets = pockets;
     this.checks = checks;
     this.turn = turn;
-    // Antichess and Racing Kings have no castling, whatever the FEN claims.
-    const cr = this.isAntichess || this.isRacingKings ? '-' : parts[2] || '-';
+    // Antichess, Racing Kings and Capture the Flag have no castling, whatever
+    // the FEN claims.
+    const cr = this.isAntichess || this.isRacingKings || this.isCaptureFlag ? '-' : parts[2] || '-';
     this.castling = {
       K: cr.includes('K'),
       Q: cr.includes('Q'),
@@ -1048,7 +1073,7 @@ class Chess {
 
   inCheck(c) {
     if (this.isAntichess) return false; // no king to keep safe
-    if (this.isFog || this.isDuck) return false; // no check: a king may be taken
+    if (this.isFog || this.isDuck || this.isCaptureFlag) return false; // no check: a king may be taken
     if (c === undefined) c = this.turn;
     const king = this.findKing(c);
     if (king === -1) return false;
@@ -1095,6 +1120,7 @@ class Chess {
     }
     if (this.isFog) return this.fogMoves(c);
     if (this.isDuck) return this.duckMoves(c);
+    if (this.isCaptureFlag) return this.flagMoves(c);
     // With a king already gone the game is over; offering moves would let a
     // search play on past the end.
     if (this.isAtomic && (this.kingMissing(W) || this.kingMissing(B))) return [];
@@ -1187,7 +1213,7 @@ class Chess {
   // legalMoves' own list, filtered.
   legalCaptures() {
     const c = this.turn;
-    if (this.isAtomic || this.isAntichess || this.isPawnWars || this.isFog || this.isRacingKings) {
+    if (this.isAtomic || this.isAntichess || this.isPawnWars || this.isFog || this.isRacingKings || this.isCaptureFlag) {
       return this.legalMoves(c).filter((m) => m.capture || m.enpassant);
     }
     const out = [];
@@ -1440,6 +1466,8 @@ class Chess {
     // Racing Kings: a bare king can still race.
     if (this.isPawnWars || this.isKingOfTheHill || this.isBughouse || this.isFog || this.isDuck || this.isHorde ||
         this.isRacingKings) return false;
+    // Capture the Flag: anything but a flag can still take one.
+    if (this.isCaptureFlag) return this.squares.every((p) => !p || p.t === 'k');
     // Three-check: any piece but a king can give check, so only bare kings.
     if (this.isThreeCheck) return this.squares.every((p) => !p || p.t === 'k');
     if (this.pockets) return this.crazyhouseMaterialDead();
@@ -1504,6 +1532,8 @@ class Chess {
     // A Racing Kings king can always race.
     if (this.isAtomic || this.isPawnWars || this.isKingOfTheHill || this.isBughouse || this.isFog || this.isDuck || this.isHorde ||
         this.isRacingKings) return true;
+    // Capture the Flag: any piece but the flag might still take the other.
+    if (this.isCaptureFlag) return this.squares.some((p) => p && p.c === c && p.t !== 'k');
     // Three-check: a side that can still give check can still win.
     if (this.isThreeCheck) return this.squares.some((p) => p && p.c === c && p.t !== 'k');
     // Antichess has no mate: a flag loses unless the game could no longer be
@@ -1590,7 +1620,7 @@ class Chess {
   // Fog of War has none: a side with no move at all draws, as termination()
   // names it.
   isStalemate() {
-    if (this.isAntichess || this.isBughouse || this.isFog || this.isDuck) return false;
+    if (this.isAntichess || this.isBughouse || this.isFog || this.isDuck || this.isCaptureFlag) return false;
     if (this.isKingOfTheHill && this.kingOnHill()) return false;
     // Horde: a White with nothing left has lost, not been stalemated.
     if (this.hordeCaptured()) return false;
@@ -1610,6 +1640,15 @@ class Chess {
     return (this.positionCounts.get(this.positionKey()) || 0) >= 5;
   }
   isGameOver() {
+    // Capture the Flag: a flag taken, a side with no move (which has lost),
+    // the two bare flags, or the usual two draws.
+    if (this.isCaptureFlag) {
+      return this.kingMissing(W) || this.kingMissing(B)
+          || this.legalMoves().length === 0
+          || this.isInsufficientMaterial()
+          || this.halfmove >= 100
+          || this.isThreefoldRepetition();
+    }
     // Duck Chess: a king taken, no move at all (a win for the side without
     // one), or the usual two draws.
     if (this.isDuck) {
@@ -1650,6 +1689,14 @@ class Chess {
   // AI games with it, so the two can't name the same ending differently.
   termination() {
     if (this.isBughouse) return this.isCheckmate() ? 'checkmate' : null;
+    if (this.isCaptureFlag) {
+      if (!this.isGameOver()) return null;
+      if (this.kingMissing(W) || this.kingMissing(B)) return 'flag captured';
+      if (this.isInsufficientMaterial()) return 'insufficient';
+      if (this.legalMoves().length === 0) return 'out of moves';
+      if (this.isThreefoldRepetition()) return 'threefold';
+      return 'fifty-move';
+    }
     if (this.isFog || this.isDuck) {
       if (!this.isGameOver()) return null;
       if (this.kingMissing(W) || this.kingMissing(B)) return 'king captured';
@@ -1684,6 +1731,16 @@ class Chess {
   }
 
   result() {
+    // Capture the Flag: whoever still has a flag has won, and a side out of
+    // moves has lost; the two bare flags and the rule draws are draws.
+    if (this.isCaptureFlag) {
+      if (!this.isGameOver()) return '*';
+      if (this.kingMissing(W)) return '0-1';
+      if (this.kingMissing(B)) return '1-0';
+      if (this.isInsufficientMaterial()) return '1/2-1/2';
+      if (this.legalMoves().length === 0) return this.turn === W ? '0-1' : '1-0';
+      return '1/2-1/2';
+    }
     // Duck Chess: whoever still has a king has won, and a side with no move
     // has won too; the draws are draws.
     if (this.isDuck) {

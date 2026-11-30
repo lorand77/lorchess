@@ -113,6 +113,12 @@ const VARIANTS = [
   // the standard setup; a handicap leaves the rule alone. Casual while new.
   { key: 'shadow', label: 'Shadow Chess', standardSetup: true, reviewable: false, rateable: false,
     materialBadges: true, moveBadges: true, bot: true },
+  // Ours: each king is a flag that never moves, and taking it wins; no check,
+  // and a side with no move has lost (chess.js isCaptureFlag). Opens from the
+  // standard setup, without castling rights; a handicap leaves the rule alone.
+  // Casual while new.
+  { key: 'captureflag', label: 'Capture the Flag', standardSetup: true, reviewable: false, rateable: false,
+    materialBadges: true, moveBadges: true, bot: true },
   // A move, then the duck to an empty square; the duck blocks every piece, and
   // taking the king wins (chess.js isDuck, chess.com's rules). Opens from the
   // standard setup; a handicap leaves the rule alone. Casual while new.

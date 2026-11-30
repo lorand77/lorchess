@@ -81,6 +81,8 @@ const ACHIEVEMENTS = [
     desc: "Win {n} Fog of War games.", tiers: [1, 10, 50] },
   { key: "shadow_wins", name: "Shadow Walker", icon: "🌑", group: "formats",
     desc: "Win {n} Shadow Chess games.", tiers: [1, 10, 50] },
+  { key: "captureflag_wins", name: "Flag Snatcher", icon: "🏴", group: "formats",
+    desc: "Win {n} Capture the Flag games.", tiers: [1, 10, 50] },
   { key: "duck_wins", name: "Odd Duck", icon: "🦆", group: "formats",
     desc: "Win {n} Duck Chess games.", tiers: [1, 10, 50] },
   { key: "bughouse_wins", name: "Tag Team", icon: "🤝", group: "formats",

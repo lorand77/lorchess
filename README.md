@@ -19,7 +19,8 @@ time.
   Racing Kings (the first king to the eighth rank wins), Gambling Madness
   (a wheel spins for the piece type to move each turn), Fog of War (you see
   only what your pieces reach), Shadow Chess (a moved piece leaves a square no one may land
-  on for a while), Duck Chess (a duck both sides move, blocking everything)
+  on for a while), Capture the Flag (the king is a flag that never moves;
+  take it to win), Duck Chess (a duck both sides move, blocking everything)
   and Infinite Chess (a board with no edges), and
   games for four with LorFish in any empty seat, playing on the server:
   Hand and Brain (one names the piece, the other moves it), Bughouse (two

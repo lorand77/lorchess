@@ -389,6 +389,11 @@ html[data-board-style="slate"] :is(.square, .mini-square).dark   { background: v
 }
 /* Duck Chess: the duck, and the squares it may be put on once a move is chosen. */
 .square img.duck-piece { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35)); }
+/* Capture the Flag: the marker on each king, which is a flag (gridBoardView flags). */
+.square .flag-marker {
+  position: absolute; top: 2%; right: 4%; z-index: 3; pointer-events: none;
+  font-size: calc(var(--sq) * 0.26); line-height: 1;
+}
 .hint.duck { background: rgba(240, 180, 25, 0.6); width: calc(var(--sq) * 0.34); height: calc(var(--sq) * 0.34); }
 #turn.duck-turn { color: #f0b419; }
 /* King of the Hill: the centre squares a king wins on (ui.js hill). */

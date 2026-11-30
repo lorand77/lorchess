@@ -341,6 +341,13 @@ function renderBoard() {
         c.textContent = String.fromCharCode(97 + f);
         div.appendChild(c);
       }
+      // Capture the Flag: each king is a flag.
+      if (chess.isCaptureFlag && piece && piece.t === "k") {
+        const m = document.createElement("span");
+        m.className = "flag-marker";
+        m.textContent = "🚩";
+        div.appendChild(m);
+      }
       if (chess.isDuck && chess.duck === sq) {
         const d = document.createElement("img");
         d.src = "/assets/duck.svg";
@@ -508,6 +515,7 @@ function wireControls() {
 const ANTICHESS_WINS = {
   "all pieces lost": "with no pieces left", "no moves": "with no moves left", "horde captured": "by capturing the horde",
   "race won": "the race",
+  "flag captured": "by capturing the flag", "out of moves": "with the other side out of moves",
 };
 
 function outcomeText(g) {

@@ -140,9 +140,9 @@ const LorFish = {
   // Returns { winner, loser } colors or null. Gates the lone-king eval term
   // and the depth bump below — by construction, never fires in the middlegame.
   isLoneKingMate(chess) {
-    // Horde: White has no king to herd with, or to herd. Racing Kings has
-    // no mate to drive at.
-    if (chess.isHorde || chess.isRacingKings) return null;
+    // Horde: White has no king to herd with, or to herd. Racing Kings and
+    // Capture the Flag have no mate to drive at.
+    if (chess.isHorde || chess.isRacingKings || chess.isCaptureFlag) return null;
     let wPieces = 0, bPieces = 0;
     let wMajor = 0, bMajor = 0;
     let wPawns = 0, bPawns = 0;
@@ -246,8 +246,9 @@ const LorFish = {
         s -= (this.pieceValues[attacker.t] || 0) / 100 | 0;
       }
       if (m.promo) s += 8000;
-      // Fog of War: taking the king wins, so it is tried before anything.
-      if (chess.isFog && victim && victim.t === 'k') s += this.MATE;
+      // Fog of War and Capture the Flag: taking the king wins, so it is
+      // tried before anything.
+      if ((chess.isFog || chess.isCaptureFlag) && victim && victim.t === 'k') s += this.MATE;
       scored[i] = { m, s };
     }
     scored.sort((a, b) => b.s - a.s);
@@ -383,6 +384,30 @@ const LorFish = {
     return score;
   },
 
+  // Capture the Flag: a flag can't run, so each square around it the enemy
+  // attacks is a way in, and each of the flag's own pieces beside it a
+  // guard. The search sees a flag actually taken (endScore); this keeps it
+  // from letting the attackers gather. White-positive.
+  FLAG_DOOR: 30,
+  FLAG_GUARD: 10,
+  flagTerm(chess) {
+    let score = 0;
+    for (const c of [W, B]) {
+      const flag = chess.findKing(c);
+      if (flag === -1) continue;
+      const enemy = c === W ? B : W;
+      let v = 0;
+      for (const sq of chess.explosionSquares(flag)) {
+        if (sq === flag) continue;
+        if (chess.isAttacked(sq, enemy, true)) v -= this.FLAG_DOOR;
+        const p = chess.squares[sq];
+        if (p && p.c === c) v += this.FLAG_GUARD;
+      }
+      score += c === W ? v : -v;
+    }
+    return score;
+  },
+
   // Three-check: each check given is a step towards winning, the second most
   // of all — one more and the game is over. White-positive.
   CHECKS_BONUS: [0, 240, 700],
@@ -437,6 +462,7 @@ const LorFish = {
     if (chess.isThreeCheck) score += this.checksTerm(chess);
     if (chess.isHorde) score += this.hordeTerm(chess);
     if (chess.isRacingKings) score += this.raceTerm(chess);
+    if (chess.isCaptureFlag) score += this.flagTerm(chess);
     // Crazyhouse: a piece in hand is material like any other, and a king
     // with ways in around it is in danger.
     if (chess.pockets) {

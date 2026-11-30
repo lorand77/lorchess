@@ -713,6 +713,8 @@ function render() {
     hints: infinite ? infiniteHints() : duckPick ? new Map([...duckPick.squares].map((sq) => [sq, 'duck'])) : selectionHints(),
     // Duck Chess: the duck, where it stands until this turn moves it.
     duck: !infinite && chess.isDuck ? chess.duck : null,
+    // Capture the Flag: each king is a flag.
+    flags: !infinite && chess.isCaptureFlag,
     animation: moveAnim,
   });
   if (!animating) moveAnim = null;
@@ -783,6 +785,11 @@ function render() {
     } else if (chess.isDuck && chess.legalMoves().length === 0) {
       // Duck Chess: the side with no move has won.
       s += ` — ${chess.turn === W ? 'White' : 'Black'} wins: no moves left!`;
+    } else if (chess.isCaptureFlag && (chess.kingMissing(W) || chess.kingMissing(B))) {
+      s += ` — ${chess.kingMissing(B) ? 'White' : 'Black'} wins: flag captured!`;
+    } else if (chess.isCaptureFlag && !chess.isInsufficientMaterial() && chess.legalMoves().length === 0) {
+      // A side with no move has lost.
+      s += ` — ${chess.turn === W ? 'Black' : 'White'} wins: ${chess.turn === W ? 'White' : 'Black'} is out of moves!`;
     } else if (chess.hordeCaptured()) {
       s += ' — Black wins: the horde is captured!';
     } else if (chess.raceOutcome()) {
@@ -989,6 +996,8 @@ function premoveTargets(sq) {
     case 'r': for (const [df, dr] of ortho) ray(df, dr); break;
     case 'q': for (const [df, dr] of diag.concat(ortho)) ray(df, dr); break;
     case 'k': {
+      // Capture the Flag: the flag never moves.
+      if (chess.isCaptureFlag) break;
       for (const [df, dr] of diag.concat(ortho)) add(f + df, r + dr);
       // Castling, for whichever rights are still held and from wherever the
       // king stands (Chess960): the king's destination, and the rook itself as
