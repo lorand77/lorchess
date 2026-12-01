@@ -12,10 +12,11 @@
 const express = require("express");
 const queries = require("../db/queries");
 const { requireAuth } = require("../auth/middleware");
-const { STANDARD_START } = require("../shared/chess");
+const { STANDARD_START, Chess } = require("../shared/chess");
 const { aiLevelOf, aiLevelForDepth } = require("../shared/aiLevels");
 const { resolveVariant, variantLabel, hasBot, startOf, isFourPlayer, isFreeForAll } = require("../shared/variants");
 const { createEngine } = require("../shared/engines");
+const { moveFromUci } = require("../shared/uci");
 const chess960 = require("../shared/chess960");
 const config = require("../config");
 const achievements = require("../achievements/service");
@@ -94,7 +95,14 @@ router.post("/", (req, res) => {
   const opening = startOf(variant);
   let fen;
   if (variant === "standard") fen = given || STANDARD_START;
-  else if (opening === "shuffled") {
+  else if (opening === "setup") {
+    // Hidden Armies: both armies as the page set them up (the player's, and
+    // LorFish's drawn at random).
+    if (!Chess.isHiddenSetupFen(given)) {
+      return res.status(400).json({ error: `${aGame(variant)} starts from both armies' setups.` });
+    }
+    fen = given;
+  } else if (opening === "shuffled") {
     if (!chess960.isStartFen(given)) {
       return res.status(400).json({ error: `${aGame(variant)} starts from a Chess960 position.` });
     }
@@ -153,6 +161,8 @@ function withSeats(games) {
     ...(isFourPlayer(g.variant) ? { seats: seatsOf(g) } : {}),
     ...(g.variant === handBrain.VARIANT ? { brains: brainsOf(g) } : {}),
     ...(g.variant === "fog" && g.mode === "pvp" && g.status === "active" ? { current_fen: null } : {}),
+    // Hidden Armies likewise, and its start, which shows the other army.
+    ...(g.variant === "hidden" && g.mode === "pvp" && g.status === "active" ? { current_fen: null, start_fen: null } : {}),
   }));
 }
 
@@ -206,6 +216,30 @@ router.get("/:id", (req, res) => {
       ...game,
       current_fen: fog.fen,
       fog_view: fog,
+      white_username: white ? white.username : "?",
+      black_username: black ? black.username : "?",
+      moves: [],
+      match: null,
+      seats: null,
+      starred: !!queries.isGameStarred.get(uid, game.id),
+    });
+  }
+  // Hidden Armies between people, still being played: the position as the
+  // player sees it (the other army as tokens), no start and no moves, which
+  // would show the other army. Before both have set up there is no position.
+  if (game.variant === "hidden" && game.mode === "pvp" && game.status === "active") {
+    let view = null;
+    if (game.start_fen) {
+      const real = createEngine("hidden");
+      real.loadFen(game.start_fen);
+      for (const m of queries.getMovesForGame.all(game.id)) real.makeMove(moveFromUci(real, m.uci));
+      view = real.hiddenView(game.white_id === uid ? "w" : "b");
+    }
+    return res.json({
+      ...game,
+      start_fen: null,
+      current_fen: view ? view.fen : null,
+      hidden_view: view,
       white_username: white ? white.username : "?",
       black_username: black ? black.username : "?",
       moves: [],

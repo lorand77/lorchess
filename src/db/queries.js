@@ -234,6 +234,9 @@ module.exports = {
   countStars: db.prepare("SELECT COUNT(*) AS n FROM game_stars WHERE user_id = ?"),
   starGame: db.prepare("INSERT OR IGNORE INTO game_stars (user_id, game_id) VALUES (?, ?)"),
   unstarGame: db.prepare("DELETE FROM game_stars WHERE user_id = ? AND game_id = ?"),
+  // Hidden Armies: the start, once both players have set up (until then
+  // start_fen and current_fen are NULL).
+  updateGameStart: db.prepare("UPDATE games SET start_fen = ?, current_fen = ? WHERE id = ?"),
   updateGamePosition: db.prepare(
     "UPDATE games SET current_fen = ?, turn = ? WHERE id = ?"
   ),

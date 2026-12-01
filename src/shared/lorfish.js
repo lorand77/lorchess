@@ -142,7 +142,7 @@ const LorFish = {
   isLoneKingMate(chess) {
     // Horde: White has no king to herd with, or to herd. Racing Kings and
     // Capture the Flag have no mate to drive at.
-    if (chess.isHorde || chess.isRacingKings || chess.isCaptureFlag) return null;
+    if (chess.isHorde || chess.isRacingKings || chess.isCaptureFlag || chess.isHidden) return null;
     let wPieces = 0, bPieces = 0;
     let wMajor = 0, bMajor = 0;
     let wPawns = 0, bPawns = 0;
@@ -248,7 +248,7 @@ const LorFish = {
       if (m.promo) s += 8000;
       // Fog of War and Capture the Flag: taking the king wins, so it is
       // tried before anything.
-      if ((chess.isFog || chess.isCaptureFlag) && victim && victim.t === 'k') s += this.MATE;
+      if ((chess.isFog || chess.isCaptureFlag || chess.isHidden) && victim && victim.t === 'k') s += this.MATE;
       scored[i] = { m, s };
     }
     scored.sort((a, b) => b.s - a.s);
@@ -681,6 +681,14 @@ const LorFish = {
   },
 
   getBestMove(chess, depth, opts) {
+    // Hidden Armies: LorFish plays from what it sees. It searches a board on
+    // which each token is its best guess (hiddenGuess), and plays the move
+    // found there, which is legal on the real board too: its own pieces and
+    // the squares taken are the same.
+    if (chess.isHidden && !chess.hiddenSeen && !chess.guessed) {
+      const m = this.getBestMove(this.hiddenGuess(chess, chess.turn), depth, opts);
+      return m && chess.findMove(m.from, m.to, m.promo);
+    }
     const t0 = performance.now();
     const { evals, best, effDepth } = this.searchRoot(chess, depth, Object.assign({ noise: true, prune: true }, opts));
     const dt = ((performance.now() - t0) / 1000).toFixed(3);
@@ -700,6 +708,64 @@ const LorFish = {
     // Hand and Brain Duel: the move, then the type the other side must move.
     if (chess.isHandBrainDuel) return chess.withName(best.move, this.pickName(chess, best.move, opts));
     return best.move;
+  },
+
+  // Hidden Armies: the board as `side` might guess it, from what it has seen
+  // of the real one (`chess`): its own pieces, the other side's revealed ones
+  // and where every token stands, what each token's moves allow it to be
+  // (`could`), how often it has moved, and every piece taken (a capture shows
+  // the victim). Never a token's type. What the other side has left to place
+  // is its sixteen less what is gone and what is shown. The king goes to a
+  // token that could be one and has moved least, deepest in its own ranks
+  // and nearest the centre; then the pawns to the tokens that could be pawns,
+  // the most advanced first; then the rest, strongest first, to the tokens
+  // with the fewest possibilities first. The result is a Chess of its own,
+  // marked `guessed`.
+  hiddenGuess(chess, side) {
+    const enemy = side === W ? B : W;
+    const pool = { p: 8, n: 2, b: 2, r: 2, q: 1, k: 1 };
+    for (const h of chess.history) if (h.captured && h.captured.c === enemy && pool[h.captured.t] > 0) pool[h.captured.t]--;
+    const tokens = [];
+    for (let sq = 0; sq < 64; sq++) {
+      const p = chess.squares[sq];
+      if (!p || p.c !== enemy) continue;
+      if (p.revealed) { if (pool[p.t] > 0) pool[p.t]--; continue; }
+      tokens.push({ sq, could: p.could || 'pnbrqk', moves: p.moves || 0, depth: enemy === W ? sq >> 3 : 7 - (sq >> 3) });
+    }
+    const guess = new Map();
+    const give = (tok, t) => { guess.set(tok.sq, t); pool[t]--; };
+    const open = () => tokens.filter((tok) => !guess.has(tok.sq));
+    if (pool.k > 0) {
+      const kings = open().filter((tok) => tok.could.includes('k'))
+        .sort((a, b) => a.moves - b.moves || a.depth - b.depth || Math.abs((a.sq & 7) - 3.5) - Math.abs((b.sq & 7) - 3.5));
+      if (kings.length) give(kings[0], 'k');
+    }
+    for (const tok of open().filter((x) => x.could.includes('p')).sort((a, b) => b.depth - a.depth)) {
+      if (pool.p > 0) give(tok, 'p');
+    }
+    for (const tok of open().sort((a, b) => a.could.length - b.could.length)) {
+      const t = ['q', 'r', 'b', 'n', 'k', 'p'].find((x) => pool[x] > 0 && tok.could.includes(x))
+        || ['q', 'r', 'b', 'n'].find((x) => pool[x] > 0) || 'n';
+      guess.set(tok.sq, t);
+      if (pool[t] > 0) pool[t]--;
+    }
+    let board = '';
+    for (let r = 7; r >= 0; r--) {
+      let empty = 0;
+      for (let f = 0; f < 8; f++) {
+        const sq = r * 8 + f, p = chess.squares[sq];
+        if (!p) { empty++; continue; }
+        if (empty) { board += empty; empty = 0; }
+        const t = guess.has(sq) ? guess.get(sq) : p.t;
+        board += p.c === W ? t.toUpperCase() : t;
+      }
+      if (empty) board += empty;
+      if (r > 0) board += '/';
+    }
+    const out = new Chess().setVariant('hidden');
+    out.loadFen(`${board} ${chess.turn === W ? 'w' : 'b'} - - ${chess.halfmove} ${chess.fullmove}`);
+    out.guessed = true;
+    return out;
   },
 
   // Hand and Brain Duel: which type to name for the other side after `move`.

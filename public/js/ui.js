@@ -182,7 +182,7 @@ function applyFogMove(rmove, opts) {
   if (move) planMoveAnimation(move);
   else if (rmove.from != null && rmove.to != null && chess.squares[rmove.from]) planMoveAnimation({ from: rmove.from, to: rmove.to });
   else moveAnim = null;
-  chess.loadFogView(opts.view);
+  loadView(opts.view);
   lastMove = rmove.from != null || rmove.to != null ? { from: rmove.from, to: rmove.to } : null;
   moveHistory.push(opts.san);
   // A capture sounds as one: ours, or one of our pieces gone.
@@ -198,6 +198,21 @@ function applyFogMove(rmove, opts) {
   if (queued) playPremove(queued);
 }
 
+// A view the server sent: Fog of War's, or Hidden Armies'.
+function loadView(view) {
+  if (view.hidden) chess.loadHiddenView(view);
+  else chess.loadFogView(view);
+}
+
+// Hidden Armies against LorFish: the page holds the whole game (LorFish
+// itself plays only from what it sees: LorFish.hiddenGuess), so while it is
+// on the page draws LorFish's army as tokens, but for the pieces that have
+// captured, and its quiet moves as "?". Between people the board is already
+// the server's view (hiddenSeen); once the game is over everything shows.
+function aiHiddenOn() {
+  return !pvpMode && !!chess.isHidden && !chess.hiddenSeen && !setupMode && !gameIsOver();
+}
+
 // Fog of War against LorFish: the page holds the whole game (LorFish sees
 // it all), so while the game is on it draws only what the player's side sees:
 // the pieces and squares in sight, LorFish's moves as "?" and unanimated
@@ -211,6 +226,8 @@ function aiFogOn() {
 // board, every move and every SAN, in place of the view.
 function revealFog(final) {
   if (!final) return;
+  // Hidden Armies: the start, which only now may be seen.
+  if (final.startFen) startFen = final.startFen;
   rebuildFromRecord({ moves: final.moves, startFen, fen: final.fen, variant: gameVariant });
   moveHistory = final.sans.slice();
 }
@@ -348,6 +365,7 @@ function terminationReason() {
 
 // Custom piece images (theme.js) win over the bundled set.
 function pieceImgSrc(piece) {
+  if (piece.t === 'u') return `/assets/token-${piece.c}.svg`;
   if (window.Theme) return Theme.pieceSrc(piece.c, piece.t);
   return `assets/${piece.c}_${PIECE_NAMES[piece.t]}_1x_ns.png`;
 }
@@ -366,7 +384,14 @@ function renderCaptured() {
   }
   const byWhite = [];
   const byBlack = [];
-  for (const h of chess.history) {
+  // Hidden Armies between people: the view says what each side has lost,
+  // which both know (a capture shows the victim); its board can't say.
+  const taken = chess.hiddenSeen ? chess.hiddenSeen.taken : null;
+  if (taken) {
+    for (const t of taken[B]) byWhite.push({ t, c: B });
+    for (const t of taken[W]) byBlack.push({ t, c: W });
+  }
+  for (const h of taken ? [] : chess.history) {
     if (!h.captured) continue;
     (h.captured.c === B ? byWhite : byBlack).push(h.captured);
   }
@@ -375,7 +400,10 @@ function renderCaptured() {
   byBlack.sort(sortFn);
 
   let whiteMat = 0, blackMat = 0;
-  for (const p of chess.squares || chess.board.values()) {
+  if (taken) {
+    for (const p of byBlack) whiteMat -= PIECE_VAL[p.t];
+    for (const p of byWhite) blackMat -= PIECE_VAL[p.t];
+  } else for (const p of chess.squares || chess.board.values()) {
     if (!p) continue;
     if (p.c === W) whiteMat += PIECE_VAL[p.t];
     else           blackMat += PIECE_VAL[p.t];
@@ -706,15 +734,19 @@ function render() {
   const king = inCheckNow && (infinite ? chess.kingOf(chess.turn) : chess.findKing(chess.turn));
   // Fog of War against LorFish: only what the player's side sees.
   const seen = !infinite && aiFogOn() ? chess.visibleSquares(humanColor) : null;
+  // Hidden Armies: LorFish's army as tokens against it; your draft while
+  // setting up.
+  const masked = aiHiddenOn() ? chess.squares.map((p) => (p && p.c !== humanColor && !p.revealed ? { t: 'u', c: p.c } : p)) : null;
   const animating = boardView.render({
-    pieces: infinite ? chess.board : duckPick ? duckPick.preview
-      : seen ? chess.squares.map((p, sq) => (seen.has(sq) ? p : null)) : chess.squares,
+    pieces: infinite ? chess.board : setupMode ? setupPieces() : duckPick ? duckPick.preview
+      : masked || (seen ? chess.squares.map((p, sq) => (seen.has(sq) ? p : null)) : chess.squares),
+    zone: setupMode ? new Set(setupSquares(humanColor)) : null,
     flip: humanColor === B,
     lastMove: duckPick ? duckPick.move : seen && lastMove
       ? { from: seen.has(lastMove.from) ? lastMove.from : null, to: seen.has(lastMove.to) ? lastMove.to : null }
       : lastMove,
     premove,
-    selected,
+    selected: setupMode ? (setupMode.picked == null ? null : setupSquares(humanColor)[setupMode.picked]) : selected,
     check: !inCheckNow ? null : infinite ? king.x + ',' + king.y : king,
     // Antichess: where the compulsory captures can be made from.
     mustCapture: captureHint ? new Set(chess.legalMoves().map(m => m.from)) : null,
@@ -734,7 +766,13 @@ function render() {
   if (!animating) moveAnim = null;
 
   // Turn / thinking line
-  if (thinking) {
+  renderSetupPanel();
+  if (setupMode) {
+    turnEl.textContent = spectating ? 'The players are setting up their armies…'
+      : setupMode.sent ? 'Your army is ready — waiting for your opponent…'
+        : 'Set up your army: click two squares in your three ranks to swap them';
+    turnEl.className = '';
+  } else if (thinking) {
     turnEl.textContent = 'LorFish is thinking…'
       + (premove ? ' · premove ' + premoveText(premove) : '');
     turnEl.className = 'thinking';
@@ -794,7 +832,7 @@ function render() {
       // Antichess is won by running out: the side to move has won.
       const how = chess.pieceCount(chess.turn) === 0 ? 'no pieces' : 'no moves';
       s += ` — ${chess.turn === W ? 'White' : 'Black'} wins with ${how} left!`;
-    } else if ((chess.isFog || chess.isDuck) && (chess.kingMissing(W) || chess.kingMissing(B))) {
+    } else if ((chess.isFog || chess.isDuck || chess.isHidden) && (chess.kingMissing(W) || chess.kingMissing(B))) {
       // Fog of War and Duck Chess are won by taking the king.
       s += ` — ${chess.kingMissing(B) ? 'White' : 'Black'} wins: king captured!`;
     } else if (chess.isFog && chess.legalMoves().length === 0) {
@@ -804,7 +842,7 @@ function render() {
       s += ` — ${chess.turn === W ? 'White' : 'Black'} wins: no moves left!`;
     } else if (chess.isCaptureFlag && (chess.kingMissing(W) || chess.kingMissing(B))) {
       s += ` — ${chess.kingMissing(B) ? 'White' : 'Black'} wins: flag captured!`;
-    } else if (chess.isCaptureFlag && !chess.isInsufficientMaterial() && chess.legalMoves().length === 0) {
+    } else if ((chess.isCaptureFlag || chess.isHidden) && !chess.isInsufficientMaterial() && chess.legalMoves().length === 0) {
       // A side with no move has lost.
       s += ` — ${chess.turn === W ? 'Black' : 'White'} wins: ${chess.turn === W ? 'White' : 'Black'} is out of moves!`;
     } else if (chess.hordeCaptured()) {
@@ -890,7 +928,9 @@ function buildPgn() {
   // Without it a reader takes the game for standard chess, and a Crazyhouse
   // drop or an Atomic capture reads as an illegal move.
   if (gameVariant !== 'standard') pgn += `[Variant "${variantLabel(gameVariant)}"]\n`;
-  if (startFen) {
+  // Hidden Armies against LorFish: the start shows LorFish's army, so not
+  // until the game is over.
+  if (startFen && !aiHiddenOn()) {
     pgn += '[SetUp "1"]\n';
     pgn += `[FEN "${startFen}"]\n`;
   }
@@ -900,9 +940,12 @@ function buildPgn() {
   let fm = startFullmove;
   let turn = startTurn;
   const masked = aiFogOn();
+  const hiddenOn = aiHiddenOn();
   for (let i = 0; i < moveHistory.length; i++) {
     // Fog of War: the other side's moves are unknown ("?") until the end.
-    const san = (masked && turn !== humanColor) ? '?' : moveHistory[i] || '?';
+    // Hidden Armies: unless they captured, which shows the piece.
+    const quiet = hiddenOn && !(chess.history[i] && chess.history[i].captured);
+    const san = ((masked || quiet) && turn !== humanColor) ? '?' : moveHistory[i] || '?';
     if (turn === W) {
       body += fm + '. ' + san + ' ';
     } else {
@@ -945,7 +988,7 @@ function useVariant(variant) {
 // May the user pick up whatever is standing on this square right now? Shared by
 // click-to-move and drag-and-drop, so the two can never disagree.
 function canPickUp(sq) {
-  if (promotionPending || duckPick || gameIsOver()) return false;
+  if (setupMode || promotionPending || duckPick || gameIsOver()) return false;
   if (!canMoveNow() && !canPremove()) return false;
   const piece = pieceOn(sq);
   if (!piece || piece.c !== humanColor) return false;
@@ -1246,6 +1289,8 @@ capturedBottomEl.addEventListener('click', (e) => {
 });
 
 function onSquareClick(sq) {
+  // Hidden Armies: arranging your army.
+  if (setupMode) return setupClick(sq);
   // Duck Chess: putting the duck down, or taking the move back.
   if (duckPick) {
     if (duckPick.squares.has(sq)) finishDuckPick(sq);
@@ -1294,6 +1339,132 @@ function doHumanMove(move, opts) {
   }
   if (moveSource) moveSource.submitMove(move, opts || {});
 }
+
+// ---- Hidden Armies: setting up ----
+// Before move 1 each player arranges their sixteen pieces on their own three
+// nearest ranks: click one square and another to swap them, or start from the
+// usual setup or a random one. The draft is 24 characters, the back rank
+// first (Chess.hiddenSetupError). Against LorFish, Ready starts the game with
+// a random army for LorFish; between people it is sent to the server, which
+// starts the game once both are in (setup:done) or the setup time is up, and
+// the page sends whatever it has as its own clock runs out.
+const HIDDEN_STANDARD = 'rnbqkbnrpppppppp........';
+let setupMode = null;   // { draft, picked: index or null, ai, sent, ready: { w, b }, endsAt }
+let setupSend = null;   // (draft) => void: sends it to the server (initPvp sets it)
+let setupTimer = null;
+
+// The board squares of `c`'s setup, in the draft's order.
+function setupSquares(c) {
+  const out = [];
+  for (let i = 0; i < 24; i++) out.push(sqIdx(i % 8, c === W ? Math.floor(i / 8) : 7 - Math.floor(i / 8)));
+  return out;
+}
+
+// The board while setting up: your draft, and nothing of the other side's.
+function setupPieces() {
+  const pieces = new Array(64).fill(null);
+  if (spectating) return pieces;
+  setupSquares(humanColor).forEach((sq, i) => {
+    const t = setupMode.draft[i];
+    if (t !== '.') pieces[sq] = { t, c: humanColor };
+  });
+  return pieces;
+}
+
+function setupClick(sq) {
+  if (spectating || setupMode.sent) return;
+  const i = setupSquares(humanColor).indexOf(sq);
+  if (i < 0) setupMode.picked = null;
+  else if (setupMode.picked == null) setupMode.picked = i;
+  else {
+    const d = setupMode.draft.split('');
+    [d[setupMode.picked], d[i]] = [d[i], d[setupMode.picked]];
+    setupMode.draft = d.join('');
+    setupMode.picked = null;
+  }
+  render();
+}
+
+function renderSetupPanel() {
+  const el = document.getElementById('setupPanel');
+  if (!el) return;
+  el.hidden = !setupMode;
+  if (!setupMode) return;
+  const error = Chess.hiddenSetupError(setupMode.draft);
+  const theirs = humanColor === W ? B : W;
+  document.getElementById('setupText').textContent = spectating ? 'Each player arranges their army in secret.'
+    : setupMode.ai ? 'Arrange your sixteen pieces on your three nearest ranks — no pawn on the back rank. LorFish sets up at random.'
+      : `Arrange your sixteen pieces on your three nearest ranks — no pawn on the back rank. Your opponent ${setupMode.ready[theirs] ? 'is ready' : 'is still setting up'}.`;
+  document.getElementById('setupError').textContent = setupMode.sent ? '' : error || '';
+  for (const id of ['setupStandardBtn', 'setupRandomBtn', 'setupReadyBtn']) {
+    const b = document.getElementById(id);
+    b.hidden = spectating;
+    b.disabled = setupMode.sent;
+  }
+  document.getElementById('setupReadyBtn').disabled = setupMode.sent || !!error;
+  renderSetupClock();
+}
+
+function renderSetupClock() {
+  const el = document.getElementById('setupClock');
+  if (!el || !setupMode) return;
+  if (setupMode.endsAt == null) { el.textContent = ''; return; }
+  const left = Math.max(0, setupMode.endsAt - Date.now());
+  el.textContent = fmtClock(left) + ' left';
+  // Out of time: send what is on the board, or the usual setup if that
+  // can't stand.
+  if (left === 0 && !setupMode.sent && !spectating && setupSend) {
+    setupReady(Chess.hiddenSetupError(setupMode.draft) ? HIDDEN_STANDARD : setupMode.draft);
+  }
+}
+
+function setupReady(draft) {
+  if (!setupMode || setupMode.sent || Chess.hiddenSetupError(draft)) return;
+  setupMode.draft = draft;
+  setupMode.picked = null;
+  if (setupMode.ai) return beginHiddenAiGame(draft);
+  setupMode.sent = true;
+  if (setupSend) setupSend(draft);
+  render();
+}
+
+// Against LorFish: the game starts from your setup and a random one for
+// LorFish, and is stored like any AI game from its start position.
+function beginHiddenAiGame(draft) {
+  const lorfish = Chess.randomHiddenSetup();
+  const fen = humanColor === W ? Chess.hiddenSetupFen(draft, lorfish) : Chess.hiddenSetupFen(lorfish, draft);
+  setupMode = null;
+  chess.loadFen(fen);
+  startFullmove = chess.fullmove;
+  startTurn = chess.turn;
+  startFen = fen;
+  persistNewAiGame(fen);
+  refreshGameState();
+}
+
+// Between people: the server's setup state (`state.setup`), or none.
+function applySetupState(setup) {
+  if (!setup) { setupMode = null; return; }
+  setupMode = {
+    draft: setup.mine || HIDDEN_STANDARD, picked: null, ai: false, sent: !!setup.mine,
+    ready: { ...setup.ready }, endsAt: Date.now() + setup.msLeft,
+  };
+}
+
+document.getElementById('setupStandardBtn').addEventListener('click', () => {
+  if (!setupMode || setupMode.sent) return;
+  setupMode.draft = HIDDEN_STANDARD;
+  setupMode.picked = null;
+  render();
+});
+document.getElementById('setupRandomBtn').addEventListener('click', () => {
+  if (!setupMode || setupMode.sent) return;
+  setupMode.draft = Chess.randomHiddenSetup();
+  setupMode.picked = null;
+  render();
+});
+document.getElementById('setupReadyBtn').addEventListener('click', () => setupMode && setupReady(setupMode.draft));
+setupTimer = setInterval(() => { if (setupMode && setupMode.endsAt != null) renderSetupClock(); }, 500);
 
 // ---- Duck Chess: putting the duck down ----
 // A chosen move is shown on the board, the game itself untouched (so the turn
@@ -1502,7 +1673,7 @@ function refreshGameState() {
   hideReviewLink(); // it pointed at the game just left
   render();
   syncUndoButton();
-  moveSource.kickIfEngineTurn();
+  if (!setupMode) moveSource.kickIfEngineTurn();
 }
 
 async function startNewGame() {
@@ -1511,6 +1682,15 @@ async function startNewGame() {
   // The variant's own start: a fresh Chess960 back rank every game, a fixed
   // start of its own, or the standard setup.
   const opening = startOf(gameVariant);
+  // Hidden Armies: the player sets up first (beginHiddenAiGame starts it).
+  if (opening === 'setup') {
+    chess.reset();
+    startFen = null;
+    setupMode = { draft: HIDDEN_STANDARD, picked: null, ai: true, sent: false, ready: { w: false, b: false }, endsAt: null };
+    refreshGameState();
+    return Promise.resolve();
+  }
+  setupMode = null;
   const fen = opening === 'shuffled' ? randomFen() : opening;
   if (fen) chess.loadFen(fen);
   else chess.reset();
@@ -2052,7 +2232,7 @@ function initChat(socket, gameId) {
 // Fog of War: the side a spectator watches through, White's to begin with.
 let watchSide = 'w';
 
-// Fog of War: the spectator's choice of whose eyes to watch through, shown
+// Fog of War and Hidden Armies: the spectator's choice of whose eyes to watch through, shown
 // while a game is on (`state` null, or a game that is over: hidden). `pick`
 // is called with 'w' or 'b'; given once, it is kept for later calls.
 let fogSidePick = null;
@@ -2060,7 +2240,7 @@ function showFogSides(state, pick) {
   const box = document.getElementById('fogSides');
   if (!box) return;
   if (pick) fogSidePick = pick;
-  const on = !!state && state.variant === 'fog' && state.status === 'active';
+  const on = !!state && (state.variant === 'fog' || state.variant === 'hidden') && state.status === 'active';
   box.hidden = !on;
   if (!on) return;
   for (const b of box.querySelectorAll('button[data-side]')) {
@@ -2118,6 +2298,18 @@ function initSpectate(gameId) {
   });
 
   socket.on('clock:started', (info) => setClocks(info.clocks, true));
+  // Hidden Armies: the players setting up, then the side watched through.
+  socket.on('setup:ready', (info) => {
+    if (!setupMode || !info || info.gameId !== gameId) return;
+    setupMode.ready[info.color] = true;
+    render();
+  });
+  socket.on('setup:done', (info) => {
+    if (!info || info.gameId !== gameId) return;
+    setupMode = null;
+    loadView(info.view);
+    render();
+  });
   socket.on('move:made', (m) => {
     if (moveSource && moveSource.onServerMove) moveSource.onServerMove(m);
     setClocks(m.clocks, true);
@@ -2295,6 +2487,26 @@ function initPvp(gameId) {
     });
   });
 
+  // Hidden Armies: sending a setup, hearing the other is ready, and the start.
+  setupSend = (draft) => socket.emit('setup:submit', { gameId, setup: draft }, (resp) => {
+    if (resp && resp.ok) return;
+    if (setupMode) setupMode.sent = false;
+    pvpNotice((resp && resp.error) || 'Could not send your setup.', undefined, 4000);
+    render();
+  });
+  socket.on('setup:ready', (info) => {
+    if (!setupMode || !info || info.gameId !== gameId) return;
+    setupMode.ready[info.color] = true;
+    render();
+  });
+  socket.on('setup:done', (info) => {
+    if (!info || info.gameId !== gameId) return;
+    setupMode = null;
+    loadView(info.view);
+    lastMove = null;
+    render();
+  });
+
   // Hand and Brain: the Brain names a piece; everyone hears it.
   brainPick = (type) => socket.emit('brain:pick', { gameId, type }, (resp) => {
     if (!resp || !resp.ok) pvpNotice((resp && resp.error) || 'Could not name that piece.', undefined, 3000);
@@ -2403,7 +2615,7 @@ function renderFriendRow() {
 function rebuildFromRecord(state) {
   lastMove = null;
   // Fog of War, still being played: the position as this side sees it.
-  if (state.view) { chess.loadFogView(state.view); return; }
+  if (state.view) { loadView(state.view); return; }
   // A Bughouse board can't be replayed alone: its pockets fill from the other
   // board. The position as sent carries them (and the board has no
   // repetition rule for a replay to keep).
@@ -2439,7 +2651,10 @@ function applyPvpState(socket, state) {
   setChatHistory(state.chat);
   useVariant(state.variant);
   gameVariant = state.variant || 'standard';
-  rebuildFromRecord(state);
+  // Hidden Armies: setting up, before there is a position.
+  applySetupState(state.setup || null);
+  if (setupMode) chess.reset();
+  else rebuildFromRecord(state);
   dealTurn(state.dealt);
   startFullmove = 1;
   startTurn = W;

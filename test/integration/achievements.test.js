@@ -341,6 +341,8 @@ describe("aggregate achievements", () => {
     assert.ok(has(keys, "shadow_wins") && lacks(keys, "every_variant"), keys);
     keys = win("handbrainduel");
     assert.ok(has(keys, "handbrainduel_wins") && lacks(keys, "every_variant"), keys);
+    keys = win("hidden", "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w - - 0 1");
+    assert.ok(has(keys, "hidden_wins") && lacks(keys, "every_variant"), keys);
     keys = win("captureflag");
     assert.ok(has(keys, "captureflag_wins") && lacks(keys, "every_variant"), keys);
     keys = win("duck", STANDARD_START, ["e2e4@a6", "e7e5@a3"]);

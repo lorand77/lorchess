@@ -29,8 +29,10 @@ window.Theme = (function () {
     return v ? "/api/settings/assets/" + kind + "?v=" + encodeURIComponent(v) : null;
   }
 
-  // Image for a piece: custom upload if present, else the chosen set's.
+  // Image for a piece: custom upload if present, else the chosen set's. A
+  // Hidden Armies token (type "u", a piece not yet seen) is the same in every set.
   function pieceSrc(color, type, settings) {
+    if (type === "u") return "/assets/token-" + color + ".svg";
     const s = settings || current;
     return assetUrl(color + type.toUpperCase(), s) || pieceUrl(s.pieceSet, color, type);
   }

@@ -128,12 +128,14 @@ function startMatch(io, white, black, opts) {
   if (isTeamGame(variant)) throw new Error(`startMatch: ${variant} is a team game`);
   // The catalogue says where a variant opens; only the shuffled kind needs a
   // generator. A handicap offer carries its own start position, built from the
-  // standard setup. Everything downstream just sees a start position.
+  // standard setup. Everything downstream just sees a start position, except
+  // Hidden Armies', which has none until the players have set up (room.setup).
   const opening = startOf(variant);
   const start =
     opening === "shuffled"
       ? chess960.randomFen()
-      : opening || (opts && opts.startFen) || rooms.STANDARD_START;
+      : opening === "setup" ? null
+        : opening || (opts && opts.startFen) || rooms.STANDARD_START;
   const tc = resolveTimeControl(DEFAULT_TC);
   const initialMs = opts && opts.initialMs != null ? opts.initialMs : tc.initialMs;
   const incrementMs = opts && opts.incrementMs != null ? opts.incrementMs : tc.incrementMs;
@@ -158,6 +160,7 @@ function startMatch(io, white, black, opts) {
     incrementMs,
     rated,
   });
+  if (opening === "setup") room.setup = rooms.newSetup();
   // Gambling Madness: White's first turn is dealt now, and stored with the
   // position so a restart keeps it.
   if (rooms.dealTurn(room)) queries.updateGamePosition.run(room.chess.fen(), room.chess.turn, gameId);

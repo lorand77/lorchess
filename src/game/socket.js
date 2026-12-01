@@ -5,7 +5,9 @@
 // disconnects and Elo. In Fog of War each player, and each spectator, is sent
 // only one side's view of the board while the game is on (fogRoom, below). In
 // Hand and Brain a side is two people: its Brain names a piece type
-// (brain:pick) and its Hand moves a piece of that type (move:make).
+// (brain:pick) and its Hand moves a piece of that type (move:make). In Hidden
+// Armies each player first sets up in secret (setup:submit), then sees the
+// other army only as tokens, through the same per-side rooms as Fog of War.
 //
 // The handshake reuses the SAME Express session (io.engine.use). The server
 // holds the authoritative Chess state AND the authoritative clocks per game
@@ -26,7 +28,7 @@ const achievements = require("../achievements/service");
 const handicap = require("../shared/handicap");
 const { formatUci } = require("../shared/uci");
 const { InfiniteChess } = require("../shared/infiniteChess");
-const { PIECE_NAMES } = require("../shared/chess");
+const { PIECE_NAMES, Chess } = require("../shared/chess");
 const { usesStandardSetup, resolveVariant, isFourPlayer, isTeamGame } = require("../shared/variants");
 const { Bughouse } = require("../shared/bughouse");
 const matches = require("./matches");
@@ -64,6 +66,13 @@ const audienceOf = (role) => (role === "s" ? "spectators" : "players");
 // watch through. What carries no position (clocks, offers, the spectator
 // count) still goes to everyone.
 const fogRoom = (gameId, side) => `game:${gameId}:sees:${side}`;
+// The variants played through those rooms, each side seeing only its own
+// view: Fog of War and Hidden Armies.
+const sidesApart = (room) => room.chess.isFog || room.chess.isHidden;
+// Hidden Armies: what isn't sent by the end of setup time, plus this much for
+// a page that sends its board as its own clock runs out, is the usual setup.
+const SETUP_GRACE_MS = 3000;
+const STANDARD_SETUP = "rnbqkbnrpppppppp........";
 
 // Pending rematch offers for FINISHED games, keyed by the old gameId. The room
 // is gone by then (concludeGame drops it), so this holds the offering sockets
@@ -224,6 +233,7 @@ function attachSockets(httpServer) {
     on("game:watch", (payload, ack) => handleWatch(io, socket, payload, ack));
     on("chat:send", (payload, ack) => handleChat(io, socket, payload, ack));
     on("move:make", (payload, ack) => handleMove(io, socket, payload, ack));
+    on("setup:submit", (payload, ack) => handleSetup(io, socket, payload, ack));
     on("brain:pick", (payload, ack) => handleBrainPick(io, socket, payload, ack));
     on("game:resign", (payload) => handleResign(io, socket, payload));
     on("four:claim", (payload, ack) => handleClaim(io, socket, payload, ack));
@@ -271,6 +281,8 @@ function seatedIn(game, userId) {
 // together: neither team gets a head start on the other board.
 function startClocksIfReady(io, room) {
   if (room.started) return;
+  // Hidden Armies: not before both armies are set up.
+  if (room.setup) return;
   const seated = (r) => r.colors.every((c) => r.everJoined[c]);
   if (room.matchId) {
     const both = rooms.matchRooms(room);
@@ -358,7 +370,7 @@ function concludeGame(io, room, result, termination) {
     // Free-for-all: each colour's { color, points, place, out }.
     ...(room.ffa && result !== "*" ? { standings: room.chess.standings() } : {}),
     // Fog of War: the whole game, now that it may be seen.
-    ...(room.chess.isFog ? { final: fogReveal(room) } : {}),
+    ...(sidesApart(room) ? { final: fogReveal(room) } : {}),
   });
   if (result !== "*") notifyAchievements(room, { resignReactionMs: room.resignReactionMs });
   rooms.deleteRoom(room.gameId);
@@ -486,6 +498,7 @@ matchmaking.onMatchStarted((io, gameId) => {
   const room = rooms.getRoom(gameId);
   if (!room) return;
   for (const c of room.colors) armAbsence(io, room, c, JOIN_SETTLE_MS);
+  armSetup(io, room);
 });
 
 function handleGameJoin(io, socket, payload, ack) {
@@ -519,7 +532,7 @@ function handleGameJoin(io, socket, payload, ack) {
 
   socket.join(`game:${gameId}`);
   socket.join(chatRoom(gameId, "players"));
-  if (room.chess.isFog) socket.join(fogRoom(gameId, color));
+  if (sidesApart(room)) socket.join(fogRoom(gameId, color));
   socket.gameId = gameId;
   socket.gameColor = color;
 
@@ -565,6 +578,8 @@ function handleGameJoin(io, socket, payload, ack) {
     if (partnerRoom) for (const c of ["w", "b"]) armAbsence(io, partnerRoom, c, REJOIN_SETTLE_MS);
   }
 
+  // Hidden Armies rebuilt after a restart mid-setup: setting up starts again.
+  armSetup(io, room);
   // Start the clock once both sides are present. Neither player is charged for
   // the downtime: the clock resumes from the stored values only once the game
   // is properly under way again.
@@ -656,7 +671,93 @@ function stateOf(room, color, watchSide) {
       : queries.listSpectatorChat.all(room.gameId, CHAT_HISTORY),
   };
   if (room.chess.isFog && room.status === "active") return fogState(state, room, color || watchSide || "w");
+  if (room.chess.isHidden && room.status === "active") return hiddenState(state, room, color || watchSide || "w");
   return state;
+}
+
+// A Hidden Armies game still being played, as `side` sees it: its view, the
+// SAN of its own moves and of every capture (which shows the piece), null for
+// the rest, and no moves or start to replay (they hold the other army).
+// While the players set up there is no position yet, only `setup`: this
+// player's setup if sent, who has sent one, and the time left.
+function hiddenState(state, room, side) {
+  if (room.setup) {
+    return {
+      ...state, fen: null, view: null, sees: side, sans: [], moves: null, startFen: null,
+      setup: {
+        mine: state.yourColor ? room.setup[state.yourColor] : null,
+        ready: { w: !!room.setup.w, b: !!room.setup.b },
+        msLeft: Math.max(0, room.setup.endsAt - Date.now()),
+      },
+    };
+  }
+  const view = room.chess.hiddenView(side);
+  const sans = room.sans.map((san, i) => (room.chess.history[i].turn === side || room.chess.history[i].captured ? san : null));
+  return { ...state, fen: view.fen, view, sees: side, sans, moves: null, startFen: null };
+}
+
+// Hidden Armies: a move as `side` sees it. Its own whole; the other side's
+// squares (a token is seen to move), but no promotion, and its SAN only if
+// it captured, which shows the piece. The position is `side`'s view.
+function hiddenMoveFor(room, side, mover, move, san, sent) {
+  const view = room.chess.hiddenView(side);
+  const mine = side === mover;
+  const captured = !!room.chess.history[room.chess.history.length - 1].captured;
+  return {
+    from: mine && sent.from !== undefined ? sent.from : move.from,
+    to: mine && sent.to !== undefined ? sent.to : move.to,
+    promo: mine ? move.promo || null : null,
+    drop: null,
+    san: mine || captured ? san : null,
+    fen: view.fen,
+    view,
+    turn: room.chess.turn,
+    ply: sent.ply,
+    clocks: rooms.clockSnapshot(room),
+  };
+}
+
+// ---- Hidden Armies: setting up ----
+// Each player sends their setup once (Chess.hiddenSetupError says whether it
+// may stand); everyone hears who is ready, never what they set up. When both
+// have, or setup time runs out (anything not sent then is the usual setup),
+// the start is made from the two, written to the games row, and each side
+// is sent its view; then the clocks start as for any game.
+function armSetup(io, room) {
+  if (!room || !room.setup || room.setupTimer) return;
+  room.setupTimer = setTimeout(() => safely("setup timer", () => finishSetup(io, room)),
+    Math.max(0, room.setup.endsAt + SETUP_GRACE_MS - Date.now()));
+}
+
+function handleSetup(io, socket, payload, ack) {
+  const room = rooms.getRoom(Number(payload && payload.gameId));
+  if (!room || !room.setup || room.status !== "active") return reply(ack, { ok: false, error: "Nothing to set up." });
+  const color = colorOf(room, socket.userId);
+  if (!color) return reply(ack, { ok: false, error: "You are not a player in this game." });
+  if (room.setup[color]) return reply(ack, { ok: false, error: "Your army is set up already." });
+  const setup = payload && payload.setup;
+  const error = Chess.hiddenSetupError(setup);
+  if (error) return reply(ack, { ok: false, error });
+  room.setup[color] = setup;
+  io.to(`game:${room.gameId}`).emit("setup:ready", { gameId: room.gameId, color });
+  reply(ack, { ok: true });
+  if (room.setup.w && room.setup.b) finishSetup(io, room);
+}
+
+function finishSetup(io, room) {
+  if (!room.setup || room.status !== "active" || rooms.getRoom(room.gameId) !== room) return;
+  const fen = Chess.hiddenSetupFen(room.setup.w || STANDARD_SETUP, room.setup.b || STANDARD_SETUP);
+  room.chess.loadFen(fen);
+  room.startFen = fen;
+  queries.updateGameStart.run(fen, fen, room.gameId);
+  if (room.setupTimer) clearTimeout(room.setupTimer);
+  room.setupTimer = null;
+  room.setup = null;
+  for (const side of ["w", "b"]) {
+    io.to(fogRoom(room.gameId, side)).emit("setup:done", { gameId: room.gameId, view: room.chess.hiddenView(side) });
+  }
+  log.info("game.setup_done", { game: room.gameId });
+  startClocksIfReady(io, room);
 }
 
 // A Fog of War game still being played, as `side` sees it: its view for the
@@ -696,7 +797,11 @@ function fogMoveFor(room, side, mover, move, san, seenBefore, sent) {
 // The whole of a Fog of War game, for everyone once it is over: the final
 // position and every move, as stateOf would give them for a finished game.
 function fogReveal(room) {
-  return { fen: room.chess.fen(), sans: room.sans.slice(), moves: room.chess.history.map((h) => formatUci(h.move)) };
+  return {
+    fen: room.chess.fen(), sans: room.sans.slice(), moves: room.chess.history.map((h) => formatUci(h.move)),
+    // Hidden Armies: the start, which only now may be seen.
+    startFen: room.chess.isHidden ? room.startFen : undefined,
+  };
 }
 
 // ---- chat ----
@@ -796,7 +901,7 @@ function handleWatch(io, socket, payload, ack) {
   // Switching to a different game on the same socket: drop the old rooms so
   // its broadcasts and chat don't bleed into the new one. In Fog of War
   // watching the same game through the other side's eyes is a switch too.
-  const fog = room.chess.isFog;
+  const fog = sidesApart(room);
   if (socket.watching != null && (socket.watching !== gameId || fog)) leaveWatching(io, socket);
 
   // Fog of War: the side to watch through, White's unless Black's is asked for.
@@ -841,6 +946,8 @@ function handleMove(io, socket, payload, ack) {
   // never start running against them.
   if (!room.everJoined[color]) return reply(ack, { ok: false, error: "Join the game first." });
 
+  // Hidden Armies: nothing moves until both armies are set up.
+  if (room.setup) return reply(ack, { ok: false, error: "Set up your army first." });
   // (2) Turn enforcement. Hand and Brain: only the Hand moves, and only once
   // its Brain has named a piece.
   const side = sideOf(room, color);
@@ -1010,6 +1117,10 @@ function playMove(io, room, color, move, { byUser, premove: claimed, from, to, a
   if (seenBefore) {
     for (const side of ["w", "b"]) {
       io.to(fogRoom(gameId, side)).emit("move:made", fogMoveFor(room, side, color, move, san, seenBefore[side], { from, to, ply }));
+    }
+  } else if (room.chess.isHidden) {
+    for (const side of ["w", "b"]) {
+      io.to(fogRoom(gameId, side)).emit("move:made", hiddenMoveFor(room, side, color, move, san, { from, to, ply }));
     }
   } else io.to(`game:${gameId}`).emit("move:made", {
     from: move.drop ? null : coords ? { x: move.from.x, y: move.from.y } : own ? move.from : from,

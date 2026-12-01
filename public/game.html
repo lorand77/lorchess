@@ -74,6 +74,17 @@
     <p id="checksLine" hidden></p>
     <!-- Gambling Madness only: the piece type the side to move was dealt (ui.js). -->
     <p id="dealBadge" class="deal-badge" hidden><span class="deal-die" id="dealIcon" aria-hidden="true">🎲</span><img id="dealPiece" alt=""><span id="dealText"></span></p>
+    <!-- Hidden Armies only: setting up your army before move 1 (ui.js). -->
+    <div id="setupPanel" class="setup-panel" hidden>
+      <p id="setupText" class="small"></p>
+      <p class="setup-buttons">
+        <button type="button" id="setupStandardBtn">Standard</button>
+        <button type="button" id="setupRandomBtn">Random</button>
+        <button type="button" id="setupReadyBtn" class="primary">Ready</button>
+        <span id="setupClock" class="muted small"></span>
+      </p>
+      <p id="setupError" class="check-text small"></p>
+    </div>
     <!-- Hand and Brain only: the Brain's picker, on its side's turn (ui.js). -->
     <div id="brainPicker" class="brain-picker" hidden>
       <span class="brain-picker-title" id="brainPickerTitle">🧠 Name a piece for your Hand:</span>

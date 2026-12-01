@@ -9,7 +9,7 @@ repo are in `docs/CLAUDE.md`.
 LorChess is a chess web app. Signed-in users play **LorFish** (the built-in
 engine) or **each other in real time**, with server-side clocks and Elo, in
 standard chess, Chess960, Atomic, Pawn Wars, Crazyhouse, Antichess, King of
-the Hill, Three-check, Horde, Racing Kings, Gambling Madness, Hand and Brain Duel, Fog of War, Shadow Chess, Capture the Flag, Duck Chess or infinite chess, on a board with no edges, and in
+the Hill, Three-check, Horde, Racing Kings, Gambling Madness, Hand and Brain Duel, Fog of War, Shadow Chess, Capture the Flag, Hidden Armies, Duck Chess or infinite chess, on a board with no edges, and in
 teams of two: Hand and Brain, Bughouse and four-player chess. Around the games: puzzles, an
 analysis board, achievements, friends, a leaderboard, spectating, in-game chat
 and a promo-code membership. Node.js + SQLite on the server, vanilla JS in the
@@ -31,7 +31,7 @@ browser, no build step.
 `src/shared/chess.js` is a framework-agnostic `Chess` class: move generation,
 legality, FEN, SAN, draw/mate detection, Chess960 castling from arbitrary
 squares, and the Atomic, Pawn Wars, Crazyhouse, Antichess, King of the Hill,
-Three-check, Horde, Racing Kings, Gambling Madness, Hand and Brain, Hand and Brain Duel, Fog of War, Shadow Chess, Capture the Flag, Duck Chess and Bughouse rule sets.
+Three-check, Horde, Racing Kings, Gambling Madness, Hand and Brain, Hand and Brain Duel, Fog of War, Shadow Chess, Capture the Flag, Hidden Armies, Duck Chess and Bughouse rule sets.
 Infinite chess, whose board has no edges, has an engine of its own,
 `src/shared/infiniteChess.js`; `src/shared/engines.js` gives each game the one
 its variant needs. Four-player chess has a third, `src/shared/fourPlayer.js`. `src/shared/lorfish.js` is **LorFish**, a synchronous search
@@ -453,6 +453,62 @@ Novice 8/10, Casual Beginner 7.5/10, Intermediate Casual 15.5/24 and
 Advanced Intermediate 4.5/8 (about 0.7 s a move). Naming alike at every
 level kept the levels together until the weaker ones named with their
 temperature: Beginner scored 5.5/10 against Novice before.
+
+**Hidden Armies** is ours: each player sets up the usual sixteen pieces
+anywhere on their own three nearest ranks, in secret, no pawn on the back
+rank, and sees the other army only as blank tokens until a piece captures.
+
+- **Rules** (`isHidden`): taking the king wins (`"king captured"`); no check,
+  no castling, and no en passant, which would say which token is a pawn; a
+  pawn steps two from its own second rank only; a side with no legal move
+  has lost (`"out of moves"`); threefold, fifty moves and two bare kings
+  draw. A setup is 24 characters, the back rank first
+  (`Chess.hiddenSetupError`, `hiddenSetupFen`, `isHiddenSetupFen`,
+  `randomHiddenSetup`).
+- **What each side sees** (`hiddenView`): its own pieces, the other side's
+  revealed ones, and tokens (`U`/`u` in the view's FEN, `{ t: 'u' }` on the
+  board) for the rest; no en passant or fifty-move count (that would tell
+  of a pawn move). A capture reveals the taker for good (`revealed` on the
+  piece, which a promotion keeps and undo takes back) and the victim, so
+  `taken`, what each side has lost, is known to both. A page loads a view
+  with `loadHiddenView` (`hiddenSeen`), moves its own pieces against the
+  tokens (the same moves as on the real board: only squares taken matter)
+  and never ends the game.
+- **Setting up** between people: the game is made with no start
+  (`start_fen` NULL; `startOf` says `'setup'`) and a setup phase on the room
+  (`rooms.newSetup`, two minutes). Each player sends their setup once
+  (`setup:submit`, checked); everyone hears only `setup:ready`. When both
+  have, or time is up plus three seconds (what isn't sent is the usual
+  setup; a page sends its board as its own clock runs out), the start is
+  written (`queries.updateGameStart`), each side gets `setup:done` with its
+  view, and the clocks start as for any game. A restart mid-setup starts
+  setting up again. Against LorFish the page sets up, and Ready starts the
+  game from your setup and a random one for LorFish; the AI game route
+  checks it is a pair of setups (`isHiddenSetupFen`).
+- **On the wire** it goes through Fog of War's rooms (`sidesApart`): each
+  side's sockets, and a spectator's chosen side, get that side's view
+  (`hiddenState`, `hiddenMoveFor`): the other side's move as its squares
+  (a token is seen to go) without promotion, and its SAN only if it
+  captured. No moves, start or position in the join state, the game list or
+  `GET /api/games/:id` while it is on (`hidden_view` there); the lobby has
+  no preview. At the end `game:over` carries everything, the start
+  included. Against LorFish the page holds the whole game and draws
+  LorFish's army as tokens, its quiet moves as "?", and the PGN without its
+  start until the end.
+- **LorFish plays from what it sees.** Each piece keeps `could`, the types
+  its quiet moves so far allow (`Chess.hiddenCould`: a knight's jump is a
+  knight, a long diagonal a bishop or queen; nothing on its own back rank
+  starts as a pawn), and `moves`. `LorFish.hiddenGuess` builds a board from
+  that alone, never a token's type: the other side's sixteen less what is
+  taken or shown, the king to the token that could be one and has moved
+  least, deepest and most central, the pawns to the most advanced tokens
+  that could be pawns, the rest strongest first to the tokens with fewest
+  possibilities. It searches that board and plays the move found there,
+  legal on the real one too. Its setups are random. Beginner beat Novice
+  9/10, Casual Beginner 8/10, Intermediate Casual 7.5/10 and Advanced
+  Intermediate 15.5/24 (about 0.6 s a move), with random setups for both.
+- Casual, no review; tokens are `/assets/token-w.svg` and `token-b.svg`.
+  Win badge: `hidden_wins`, "Ambush".
 
 **Capture the Flag** is ours: each king is a flag that never moves,
 captures or castles, and taking it wins, recorded as `"flag captured"`. There
@@ -1638,7 +1694,8 @@ Events:
   `black`/`black_name`, `tc`, `rated`, `variant`; a four-player game has
   `seats`, its four user ids in turn order, instead of white and black),
   `game.over` (`result`,
-  `termination`), `game.player_out` (a free-for-all player out while the
+  `termination`), `game.setup_done` (a Hidden Armies game whose players
+  have set up: `game` only, never the setups), `game.player_out` (a free-for-all player out while the
   game goes on: `game`, `color`, `how`), `game.rematch` (`game`, `new_game`),
   `game.restart_sweep` (`aborted` count), `game.corrupt_record` (`error`:
   `ply`, `move`, `fen`; a Bughouse board's adds `match` and `board`). A

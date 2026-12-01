@@ -232,10 +232,10 @@ function snapshot() {
       // For the lobby's board previews. Kept fresh by nudge() below rather
       // than by a broadcast on every single move. A Fog of War game has none:
       // its board is for each player to see only their side of.
-      fen: r.chess.isFog ? null : r.chess.fen(),
+      fen: r.chess.isFog || r.chess.isHidden ? null : r.chess.fen(),
       handicap: r.handicap,
       ply: r.sans.length,
-      last: r.chess.isFog ? null : lastMoveOf(r),
+      last: r.chess.isFog || r.chess.isHidden ? null : lastMoveOf(r),
     }))
     .sort((a, b) => b.gameId - a.gameId);
 

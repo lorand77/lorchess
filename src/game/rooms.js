@@ -41,6 +41,15 @@ function dealTurn(room) {
   return room.chess.dealRandom((n) => randomInt(n));
 }
 
+// Hidden Armies: how long the players have to set up their armies, from
+// when the game is made (or rebuilt after a restart, which starts it again).
+const SETUP_MS = 120000;
+// A setup phase: each side's setup once sent (Chess.hiddenSetupError), and
+// when the time is up; whatever isn't sent by then is the usual setup.
+function newSetup() {
+  return { w: null, b: null, endsAt: Date.now() + SETUP_MS };
+}
+
 function createRoom(
   gameId,
   { whiteId, blackId, whiteName, blackName, startFen, initialMs, incrementMs, rated,
@@ -139,6 +148,10 @@ function createRoom(
     botTimer: null,
     // Plays a move LorFish is holding (botTimer) at once (socket.js botTurn).
     botHurry: null,
+    // Hidden Armies: the setup phase still on (newSetup), and its timer
+    // (socket.js); null once the game is under way.
+    setup: null,
+    setupTimer: null,
   };
   // LorFish's seats: a Bughouse board's, a four-player game's, or a Hand and
   // Brain game's.
@@ -195,6 +208,10 @@ function clearTimers(room) {
   }
   // LorFish holding a move it has found until its time to play it.
   room.botHurry = null;
+  if (room.setupTimer) {
+    clearTimeout(room.setupTimer);
+    room.setupTimer = null;
+  }
   if (room.botTimer) {
     clearTimeout(room.botTimer);
     room.botTimer = null;
@@ -310,6 +327,9 @@ function loadRoomFromDb(gameId) {
   room.status = game.status;
   room.result = game.result;
   room.termination = game.termination;
+  // Hidden Armies with no start yet: the setups were lost with the old
+  // process, so the players set up again.
+  if (room.chess.isHidden && room.status === "active" && !game.start_fen) room.setup = newSetup();
   // Gambling Madness: the turn keeps the type it was dealt, as stored with the
   // position, so a restart is no second deal; dealt afresh only if there is
   // none (or it can't move here).
@@ -441,6 +461,8 @@ module.exports = {
   resumableGames,
   liveGameOf,
   dealTurn,
+  newSetup,
+  SETUP_MS,
   sweepUnresumed,
   STANDARD_START,
 };

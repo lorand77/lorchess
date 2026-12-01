@@ -312,6 +312,11 @@ html[data-board-style="slate"] :is(.square, .mini-square).dark   { background: v
 /* Hand and Brain: the Brain's piece picker (ui.js renderBrainPicker). */
 .brain-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
 .brain-picker[hidden] { display: none; }
+/* Hidden Armies: the setup panel, and your three ranks while you arrange them. */
+.setup-panel { margin: 6px 0; }
+.setup-panel[hidden] { display: none; }
+.setup-buttons { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.square.setup-zone { box-shadow: inset 0 0 0 2px rgba(240, 180, 25, 0.55); }
 .brain-pieces { display: flex; gap: 4px; }
 .brain-pieces button { padding: 2px; line-height: 0; }
 .brain-pieces button img { width: 36px; height: 36px; }

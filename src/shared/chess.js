@@ -40,7 +40,8 @@ class Chess {
     // in Gambling Madness); 'handbrainduel' has each player name the type
     // the other must move next; 'shadow' leaves a shadow where a piece
     // stood, which nothing may land on for a while; 'captureflag' makes each
-    // king a flag that never moves, won by taking it; 'duck' adds a duck each
+    // king a flag that never moves, won by taking it; 'hidden' hides each
+    // army from the other, set up freely, won by taking the king; 'duck' adds a duck each
     // side must move after its move, blocking every piece; 'bughouse' is one board
     // of a two-board team game, its captures passed to a partner. Set it with
     // setVariant(), then reset() or loadFen(): those two deliberately leave the
@@ -51,7 +52,7 @@ class Chess {
   }
 
   setVariant(name) {
-    this.variant = ['atomic', 'pawnwars', 'crazyhouse', 'antichess', 'kingofthehill', 'threecheck', 'horde', 'racingkings', 'gambling', 'handbrain', 'handbrainduel', 'fog', 'shadow', 'captureflag', 'duck', 'bughouse'].includes(name) ? name : 'standard';
+    this.variant = ['atomic', 'pawnwars', 'crazyhouse', 'antichess', 'kingofthehill', 'threecheck', 'horde', 'racingkings', 'gambling', 'handbrain', 'handbrainduel', 'fog', 'shadow', 'captureflag', 'hidden', 'duck', 'bughouse'].includes(name) ? name : 'standard';
     return this;
   }
 
@@ -346,6 +347,171 @@ class Chess {
   // castling rights.
   get isCaptureFlag() { return this.variant === 'captureflag'; }
 
+  // Hidden Armies (ours): each player arranges the usual sixteen pieces on
+  // their own three nearest ranks however they like, no pawn on the back rank
+  // (hiddenSetupError), and sees the other's pieces only as blank tokens
+  // until one captures, which shows it for good (`revealed` on the piece). A
+  // capture shows both pieces: the taker keeps the victim's type. Taking the
+  // king wins; there is no check, castling or en passant (a pawn's double
+  // step taken en passant would say which token was a pawn), and a side with
+  // no legal move has lost. Threefold and the fifty-move rule draw, and so
+  // do two bare kings. The server holds the real board and sends each player
+  // hiddenView(colour); a page loads it with loadHiddenView, and a view
+  // never decides the end of the game.
+  //
+  // For LorFish, which plays from what it sees, each piece also keeps
+  // `could`, the types its moves so far allow (a token that went like a
+  // knight is a knight), and `moves`, how often it has moved.
+  get isHidden() { return this.variant === 'hidden'; }
+
+  // Hidden Armies: every pseudo-legal move is legal; none once a king is
+  // taken (on the real board: in a view the other king is a token).
+  hiddenMoves(c) {
+    if (!this.hiddenSeen && (this.kingMissing(W) || this.kingMissing(B))) return [];
+    const moves = [];
+    for (let sq = 0; sq < 64; sq++) {
+      const p = this.squares[sq];
+      if (p && p.c === c && p.t !== 'u') moves.push(...this.pseudoMovesFrom(sq, c));
+    }
+    return moves;
+  }
+
+  // Hidden Armies: the position as `c` sees it. Its own pieces and the other
+  // side's revealed ones as they are, the rest as tokens ("U" White's, "u"
+  // Black's), no en passant, no castling and the fifty-move count at nought
+  // (it would say when the other side last moved a pawn). `taken` is every
+  // piece each side has lost, which both know: a capture shows the victim.
+  hiddenView(c) {
+    let board = '';
+    for (let r = 7; r >= 0; r--) {
+      let empty = 0;
+      for (let f = 0; f < 8; f++) {
+        const p = this.squares[sqIdx(f, r)];
+        if (!p) { empty++; continue; }
+        if (empty) { board += empty; empty = 0; }
+        const t = p.c === c || p.revealed ? p.t : 'u';
+        board += p.c === W ? t.toUpperCase() : t;
+      }
+      if (empty) board += empty;
+      if (r > 0) board += '/';
+    }
+    const taken = { [W]: [], [B]: [] };
+    for (const h of this.history) if (h.captured) taken[h.captured.c].push(h.captured.t);
+    return { hidden: true, fen: `${board} ${this.turn === W ? 'w' : 'b'} - - 0 ${this.fullmove}`, taken };
+  }
+
+  // Hidden Armies: start every piece's record afresh: it has not moved, and
+  // could be any type but a pawn on its own back rank (no pawn starts there).
+  markSetup() {
+    for (let sq = 0; sq < 64; sq++) {
+      const p = this.squares[sq];
+      if (!p) continue;
+      p.moves = 0;
+      p.could = rankOf(sq) === (p.c === W ? 0 : 7) ? 'nbrqk' : 'pnbrqk';
+    }
+  }
+
+  // Hidden Armies: the types that could have made a quiet move from `from`
+  // to `to` for colour `c`, as the other side sees it (a capture shows the
+  // piece, so only quiet moves are ever read this way).
+  static hiddenCould(c, from, to) {
+    const df = Math.abs(fileOf(to) - fileOf(from));
+    const dr = (rankOf(to) - rankOf(from)) * (c === W ? 1 : -1);
+    const ar = Math.abs(dr);
+    if ((df === 1 && ar === 2) || (df === 2 && ar === 1)) return 'n';
+    if (df === 0) {
+      if (dr === 1) return 'prqk';
+      if (dr === 2) return rankOf(from) === (c === W ? 1 : 6) ? 'prq' : 'rq';
+      return ar === 1 ? 'rqk' : 'rq';
+    }
+    if (ar === 0) return df === 1 ? 'rqk' : 'rq';
+    if (df === ar) return df === 1 ? 'bqk' : 'bq';
+    return 'pnbrqk';
+  }
+
+  // Hidden Armies setups. A setup is one side's three nearest ranks as 24
+  // characters, its back rank first, each file a to h: a type ("p", "n",
+  // ...) or "." for empty. The usual sixteen pieces, one king, no pawn on
+  // the back rank; anything else goes. The reason a setup is refused, or null.
+  static hiddenSetupError(setup) {
+    if (typeof setup !== 'string' || !/^[pnbrqk.]{24}$/.test(setup)) return 'A setup is 24 squares: your three nearest ranks.';
+    const count = {};
+    for (const ch of setup) count[ch] = (count[ch] || 0) + 1;
+    for (const [t, n] of Object.entries(HIDDEN_ARMY)) {
+      if ((count[t] || 0) !== n) return 'Place all sixteen pieces: eight pawns, two knights, two bishops, two rooks, a queen and a king.';
+    }
+    if (setup.slice(0, 8).includes('p')) return 'No pawn may stand on your back rank.';
+    return null;
+  }
+
+  // The start position from both setups: White to move, no castling, no en
+  // passant.
+  static hiddenSetupFen(white, black) {
+    const squares = new Array(64).fill('');
+    for (let i = 0; i < 24; i++) {
+      const f = i % 8, off = Math.floor(i / 8);
+      if (white[i] !== '.') squares[sqIdx(f, off)] = white[i].toUpperCase();
+      if (black[i] !== '.') squares[sqIdx(f, 7 - off)] = black[i];
+    }
+    const ranks = [];
+    for (let r = 7; r >= 0; r--) {
+      let row = '', empty = 0;
+      for (let f = 0; f < 8; f++) {
+        const ch = squares[sqIdx(f, r)];
+        if (!ch) { empty++; continue; }
+        if (empty) { row += empty; empty = 0; }
+        row += ch;
+      }
+      ranks.push(row + (empty || ''));
+    }
+    return `${ranks.join('/')} w - - 0 1`;
+  }
+
+  // Is `fen` a Hidden Armies start: two legal setups and nothing else?
+  static isHiddenSetupFen(fen) {
+    const c = new Chess().setVariant('hidden');
+    try { c.loadFen(fen); } catch (e) { return false; }
+    const side = (col) => {
+      let out = '';
+      for (let i = 0; i < 24; i++) {
+        const p = c.squares[sqIdx(i % 8, col === W ? Math.floor(i / 8) : 7 - Math.floor(i / 8))];
+        out += p && p.c === col && p.t !== 'u' ? p.t : '.';
+      }
+      return out;
+    };
+    const w = side(W), b = side(B);
+    return !Chess.hiddenSetupError(w) && !Chess.hiddenSetupError(b) && Chess.hiddenSetupFen(w, b) === String(fen).trim();
+  }
+
+  // A random legal setup: the pawns anywhere off the back rank, then the
+  // rest anywhere left. `pick(n)` gives a whole number below n.
+  static randomHiddenSetup(pick) {
+    const choose = pick || ((n) => Math.floor(Math.random() * n));
+    const shuffle = (list) => {
+      for (let i = list.length - 1; i > 0; i--) {
+        const j = choose(i + 1);
+        [list[i], list[j]] = [list[j], list[i]];
+      }
+      return list;
+    };
+    const out = new Array(24).fill('.');
+    const front = shuffle([...Array(16).keys()].map((i) => i + 8));
+    for (let i = 0; i < 8; i++) out[front[i]] = 'p';
+    const rest = shuffle([...Array(24).keys()].filter((i) => out[i] === '.'));
+    ['n', 'n', 'b', 'b', 'r', 'r', 'q', 'k'].forEach((t, i) => { out[rest[i]] = t; });
+    return out.join('');
+  }
+
+  // Load a hiddenView: the position as one side sees it, the other side's
+  // unrevealed pieces as tokens ({ t: 'u' }), which block and can be taken.
+  // A piece shown in the view is a revealed one.
+  loadHiddenView(view) {
+    this.loadFen(view.fen);
+    for (const p of this.squares) if (p && p.t !== 'u') p.revealed = true;
+    this.hiddenSeen = view;
+    return this;
+  }
+
   // Capture the Flag: every pseudo-legal move of every piece but the flag is
   // legal; none once a flag is taken.
   flagMoves(c) {
@@ -576,12 +742,14 @@ class Chess {
     this.fogVisible = null;
     this.shadows = this.isShadow ? { [W]: [], [B]: [] } : null;
     this.duck = null;
+    this.hiddenSeen = null;
+    if (this.isHidden) this.markSetup();
     this.turn = W;
     // Nothing to castle with in Pawn Wars, and claiming rights would put a
     // meaningless "KQkq" in every FEN it produces. Antichess forbids it, and
     // a Capture the Flag king never moves.
     // In Horde only Black has a king to castle with; Racing Kings has none.
-    this.castling = this.isPawnWars || this.isAntichess || this.isRacingKings || this.isCaptureFlag
+    this.castling = this.isPawnWars || this.isAntichess || this.isRacingKings || this.isCaptureFlag || this.isHidden
       ? { K: false, Q: false, k: false, q: false }
       : { K: !this.isHorde, Q: !this.isHorde, k: true, q: true };
     // Standard chess fixes the king on e1/e8 and the castling rooks in the
@@ -637,6 +805,12 @@ class Chess {
           last = { t: ch.toLowerCase(), c };
           newSquares[sqIdx(f, r)] = last;
           f++;
+        } else if ((ch === 'u' || ch === 'U') && this.isHidden) {
+          // Hidden Armies: a token, a piece of the other side's not yet seen.
+          if (f >= 8) throw new Error(`FEN rank ${8 - i} overflows 8 files`);
+          newSquares[sqIdx(f, r)] = { t: 'u', c: ch === 'U' ? W : B };
+          last = null;
+          f++;
         } else if (ch === '*' && this.isDuck) {
           // Duck Chess: the duck, one at most.
           if (f >= 8) throw new Error(`FEN rank ${8 - i} overflows 8 files`);
@@ -669,7 +843,7 @@ class Chess {
     // sight (a fogView), so at most one; so may a Capture the Flag flag. In
     // Horde White has none.
     const kingsWrong = this.isPawnWars ? (wKings || bKings)
-      : this.isFog || this.isDuck || this.isCaptureFlag ? (wKings > 1 || bKings > 1)
+      : this.isFog || this.isDuck || this.isCaptureFlag || this.isHidden ? (wKings > 1 || bKings > 1)
         : this.isHorde ? (wKings !== 0 || bKings !== 1)
           : (wKings !== 1 || bKings !== 1);
     if (!this.isAntichess && kingsWrong) {
@@ -739,7 +913,7 @@ class Chess {
     this.turn = turn;
     // Antichess, Racing Kings and Capture the Flag have no castling, whatever
     // the FEN claims.
-    const cr = this.isAntichess || this.isRacingKings || this.isCaptureFlag ? '-' : parts[2] || '-';
+    const cr = this.isAntichess || this.isRacingKings || this.isCaptureFlag || this.isHidden ? '-' : parts[2] || '-';
     this.castling = {
       K: cr.includes('K'),
       Q: cr.includes('Q'),
@@ -754,6 +928,8 @@ class Chess {
     this.fogVisible = null;
     this.shadows = this.isShadow ? { [W]: [], [B]: [] } : null;
     this.duck = duckAt;
+    this.hiddenSeen = null;
+    if (this.isHidden) this.markSetup();
     this.history = [];
     this.positionCounts = new Map();
     this.positionCounts.set(this.positionKey(), 1);
@@ -956,7 +1132,8 @@ class Chess {
         } else {
           add(to);
           if (r === startRank && !this.squares[sqIdx(f, r + 2*dir)]) {
-            add(sqIdx(f, r + 2*dir), { ep_set: sqIdx(f, r + dir) });
+            // Hidden Armies: no en passant, so no square for one.
+            add(sqIdx(f, r + 2*dir), this.isHidden ? {} : { ep_set: sqIdx(f, r + dir) });
           } else if (this.isHorde && c === W && r === 0 && !this.squares[sqIdx(f, 2)]) {
             // Horde: White's pawns on the first rank may step two as well,
             // and can't be taken en passant for it (Lichess's rule).
@@ -1117,7 +1294,7 @@ class Chess {
 
   inCheck(c) {
     if (this.isAntichess) return false; // no king to keep safe
-    if (this.isFog || this.isDuck || this.isCaptureFlag) return false; // no check: a king may be taken
+    if (this.isFog || this.isDuck || this.isCaptureFlag || this.isHidden) return false; // no check: a king may be taken
     if (c === undefined) c = this.turn;
     const king = this.findKing(c);
     if (king === -1) return false;
@@ -1165,6 +1342,7 @@ class Chess {
     if (this.isFog) return this.fogMoves(c);
     if (this.isDuck) return this.duckMoves(c);
     if (this.isCaptureFlag) return this.flagMoves(c);
+    if (this.isHidden) return this.hiddenMoves(c);
     // With a king already gone the game is over; offering moves would let a
     // search play on past the end.
     if (this.isAtomic && (this.kingMissing(W) || this.kingMissing(B))) return [];
@@ -1257,7 +1435,7 @@ class Chess {
   // legalMoves' own list, filtered.
   legalCaptures() {
     const c = this.turn;
-    if (this.isAtomic || this.isAntichess || this.isPawnWars || this.isFog || this.isRacingKings || this.isCaptureFlag) {
+    if (this.isAtomic || this.isAntichess || this.isPawnWars || this.isFog || this.isRacingKings || this.isCaptureFlag || this.isHidden) {
       return this.legalMoves(c).filter((m) => m.capture || m.enpassant);
     }
     const out = [];
@@ -1437,6 +1615,18 @@ class Chess {
 
     this.ep = (m.ep_set != null) ? m.ep_set : null;
 
+    // Hidden Armies: a capture shows the taker for good; a quiet move narrows
+    // what the other side can tell it is. Kept for undoMove.
+    if (this.isHidden && !m.drop && !m.castle) {
+      const landed = this.squares[m.to];
+      histEntry.hidden = { piece, revealed: piece.revealed, could: piece.could, moves: piece.moves };
+      landed.moves = (piece.moves || 0) + 1;
+      landed.revealed = !!piece.revealed || !!captured;
+      const could = Chess.hiddenCould(piece.c, m.from, m.to);
+      const narrowed = [...(piece.could || 'pnbrqk')].filter((t) => could.includes(t)).join('');
+      landed.could = m.promo ? 'nbrq' : narrowed || could;
+    }
+
     if (piece.t === 'p' || captured) this.halfmove = 0;
     else this.halfmove++;
 
@@ -1467,6 +1657,7 @@ class Chess {
     if (h.checks) this.checks = h.checks;
     if (h.shadows) this.shadows = { ...this.shadows, [h.shadows.c]: h.shadows.list };
     if (h.duck !== undefined) this.duck = h.duck;
+    if (h.hidden) Object.assign(h.hidden.piece, { revealed: h.hidden.revealed, could: h.hidden.could, moves: h.hidden.moves });
     this.dealt = h.dealt || null;
     this.castling = h.castling;
     this.ep = h.ep;
@@ -1496,7 +1687,8 @@ class Chess {
       this.squares[rookFrom] = rook;
     } else {
       const movedPiece = this.squares[m.to];
-      this.squares[m.from] = m.promo ? { t: 'p', c: movedPiece.c } : movedPiece;
+      // Hidden Armies keeps the pawn itself, with what it has shown.
+      this.squares[m.from] = m.promo ? (h.hidden ? h.hidden.piece : { t: 'p', c: movedPiece.c }) : movedPiece;
       if (m.enpassant) {
         this.squares[m.to] = null;
         this.squares[sqIdx(fileOf(m.to), rankOf(m.from))] = h.captured;
@@ -1513,8 +1705,9 @@ class Chess {
     // Racing Kings: a bare king can still race.
     if (this.isPawnWars || this.isKingOfTheHill || this.isBughouse || this.isFog || this.isDuck || this.isHorde ||
         this.isRacingKings) return false;
-    // Capture the Flag: anything but a flag can still take one.
-    if (this.isCaptureFlag) return this.squares.every((p) => !p || p.t === 'k');
+    // Capture the Flag: anything but a flag can still take one. Hidden
+    // Armies: anything but a king can still take one; a token is a piece.
+    if (this.isCaptureFlag || this.isHidden) return this.squares.every((p) => !p || p.t === 'k');
     // Three-check: any piece but a king can give check, so only bare kings.
     if (this.isThreeCheck) return this.squares.every((p) => !p || p.t === 'k');
     if (this.pockets) return this.crazyhouseMaterialDead();
@@ -1581,6 +1774,8 @@ class Chess {
         this.isRacingKings) return true;
     // Capture the Flag: any piece but the flag might still take the other.
     if (this.isCaptureFlag) return this.squares.some((p) => p && p.c === c && p.t !== 'k');
+    // Hidden Armies: a king can take a king, so anything left can.
+    if (this.isHidden) return true;
     // Three-check: a side that can still give check can still win.
     if (this.isThreeCheck) return this.squares.some((p) => p && p.c === c && p.t !== 'k');
     // Antichess has no mate: a flag loses unless the game could no longer be
@@ -1667,7 +1862,7 @@ class Chess {
   // Fog of War has none: a side with no move at all draws, as termination()
   // names it.
   isStalemate() {
-    if (this.isAntichess || this.isBughouse || this.isFog || this.isDuck || this.isCaptureFlag) return false;
+    if (this.isAntichess || this.isBughouse || this.isFog || this.isDuck || this.isCaptureFlag || this.isHidden) return false;
     if (this.isKingOfTheHill && this.kingOnHill()) return false;
     // Horde: a White with nothing left has lost, not been stalemated.
     if (this.hordeCaptured()) return false;
@@ -1687,9 +1882,11 @@ class Chess {
     return (this.positionCounts.get(this.positionKey()) || 0) >= 5;
   }
   isGameOver() {
-    // Capture the Flag: a flag taken, a side with no move (which has lost),
-    // the two bare flags, or the usual two draws.
-    if (this.isCaptureFlag) {
+    // Capture the Flag and Hidden Armies: a king taken, a side with no move
+    // (which has lost), the two bare kings, or the usual two draws. A view
+    // never ends the game: the real board does.
+    if (this.isHidden && this.hiddenSeen) return false;
+    if (this.isCaptureFlag || this.isHidden) {
       return this.kingMissing(W) || this.kingMissing(B)
           || this.legalMoves().length === 0
           || this.isInsufficientMaterial()
@@ -1736,9 +1933,9 @@ class Chess {
   // AI games with it, so the two can't name the same ending differently.
   termination() {
     if (this.isBughouse) return this.isCheckmate() ? 'checkmate' : null;
-    if (this.isCaptureFlag) {
+    if (this.isCaptureFlag || this.isHidden) {
       if (!this.isGameOver()) return null;
-      if (this.kingMissing(W) || this.kingMissing(B)) return 'flag captured';
+      if (this.kingMissing(W) || this.kingMissing(B)) return this.isHidden ? 'king captured' : 'flag captured';
       if (this.isInsufficientMaterial()) return 'insufficient';
       if (this.legalMoves().length === 0) return 'out of moves';
       if (this.isThreefoldRepetition()) return 'threefold';
@@ -1780,7 +1977,7 @@ class Chess {
   result() {
     // Capture the Flag: whoever still has a flag has won, and a side out of
     // moves has lost; the two bare flags and the rule draws are draws.
-    if (this.isCaptureFlag) {
+    if (this.isCaptureFlag || this.isHidden) {
       if (!this.isGameOver()) return '*';
       if (this.kingMissing(W)) return '0-1';
       if (this.kingMissing(B)) return '1-0';
@@ -1896,6 +2093,8 @@ const PAWN_WARS_START = 'pppppppp/8/8/8/8/8/8/PPPPPPPP w - - 0 1';
 const ANTICHESS_START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w - - 0 1';
 // Racing Kings: both armies on the first two ranks, no pawns.
 const RACING_KINGS_START = '8/8/8/8/8/8/krbnNBRK/qrbnNBRQ w - - 0 1';
+// Hidden Armies: the sixteen pieces each side sets up.
+const HIDDEN_ARMY = { p: 8, n: 2, b: 2, r: 2, q: 1, k: 1 };
 // Horde: Black's army against 36 white pawns.
 const HORDE_START = 'rnbqkbnr/pppppppp/8/1PP2PP1/PPPPPPPP/PPPPPPPP/PPPPPPPP/PPPPPPPP w kq - 0 1';
 

@@ -126,6 +126,14 @@ const VARIANTS = [
   // Casual while new.
   { key: 'captureflag', label: 'Capture the Flag', standardSetup: true, reviewable: false, rateable: false,
     materialBadges: true, moveBadges: true, bot: true },
+  // Ours: each player sets up their army on their own three ranks, in secret,
+  // and sees the other's only as blank tokens until one captures; taking the
+  // king wins (chess.js isHidden). The start is the two setups (`freeSetup`:
+  // startOf says 'setup', and the server holds a setup phase). Each player is
+  // sent only their side's view, as in Fog of War. No review; casual while new.
+  // LorFish plays from what it sees (LorFish.hiddenGuess).
+  { key: 'hidden', label: 'Hidden Armies', standardSetup: false, reviewable: false, rateable: false,
+    materialBadges: true, moveBadges: true, bot: true, freeSetup: true },
   // A move, then the duck to an empty square; the duck blocks every piece, and
   // taking the king wins (chess.js isDuck, chess.com's rules). Opens from the
   // standard setup; a handicap leaves the rule alone. Casual while new.
@@ -233,12 +241,13 @@ function hasSeatBots(name) {
 }
 
 // Where a game of this variant opens: null means the standard setup (or a
-// handicap built from it), a FEN is a fixed start of the variant's own, and
-// 'shuffled' tells the caller to draw one per game. Matchmaking reads this, so
-// a new variant with its own start needs no change there.
+// handicap built from it), a FEN is a fixed start of the variant's own,
+// 'shuffled' tells the caller to draw one per game, and 'setup' that the
+// players arrange their own (Hidden Armies). Matchmaking reads this, so a new
+// variant with its own start needs no change there.
 function startOf(name) {
   const v = VARIANTS_BY_KEY.get(resolveVariant(name));
-  return v.shuffled ? 'shuffled' : v.startFen || null;
+  return v.shuffled ? 'shuffled' : v.freeSetup ? 'setup' : v.startFen || null;
 }
 
 if (typeof module !== 'undefined' && module.exports) {

@@ -97,7 +97,9 @@ function analyze(game, moves) {
   // start: its fixed one, or a Chess960 back rank (the AI game route checks
   // it is one). Anything else is a pasted FEN, whatever the client says.
   const opening = startOf(game.variant || "standard");
-  const ownStart = opening === "shuffled" ? chess960.isStartFen(startFen) : !!opening && startFen === opening;
+  const ownStart = opening === "shuffled" ? chess960.isStartFen(startFen)
+    : opening === "setup" ? Chess.isHiddenSetupFen(startFen)
+      : !!opening && startFen === opening;
   const trustedStart =
     standardStart || ownStart ||
     (changes !== null && typeof changes === "object" && Object.keys(changes).length > 0);
@@ -503,6 +505,7 @@ function evaluateStats(userId, ref) {
     ["fog_wins", tierFor("fog_wins", byVariant.fog || 0)],
     ["shadow_wins", tierFor("shadow_wins", byVariant.shadow || 0)],
     ["captureflag_wins", tierFor("captureflag_wins", byVariant.captureflag || 0)],
+    ["hidden_wins", tierFor("hidden_wins", byVariant.hidden || 0)],
     ["duck_wins", tierFor("duck_wins", byVariant.duck || 0)],
     ["bughouse_wins", tierFor("bughouse_wins", byVariant.bughouse || 0)],
     ["fourplayer_wins", tierFor("fourplayer_wins", byVariant.fourplayer || 0)],
