@@ -38,11 +38,6 @@ let moveSource = null;
 let pvpMode = false;
 let spectating = false;   // watching someone else's PvP game (?watch=<id>)
 let pvpResult = null;            // {result, termination} once a PvP game ends
-// Hand and Brain: this player's role, 'hand' or 'brain' (null watching, and in
-// every other game), and the four seats' { id, name, member, bot } by seat
-// ('w' and 'b' the Hands, 'W' and 'B' the Brains).
-let hbRole = null;
-let hbSeats = null;
 let whiteName = 'Human';
 let blackName = 'LorFish';
 let whiteMember = false; // PvP only: these come from the server's game state
@@ -237,8 +232,6 @@ function revealFog(final) {
 // and `fromServer` is what it sent with the move or the game state. Before
 // any premove is tried: the dealt type decides whether it is legal.
 function dealTurn(fromServer) {
-  // Hand and Brain: the server says what a Brain named (brain:picked), and a
-  // move clears it.
   if (!chess.hasDeal) return;
   // Hand and Brain Duel against LorFish: the move itself named the type.
   if (chess.isHandBrainDuel && !pvpMode) return;
@@ -261,34 +254,24 @@ function renderDealBadge() {
   document.getElementById('dealPiece').src = pieceImgSrc({ c: chess.turn, t: dealt });
   const piece = dealt === 'k' ? 'the king' : 'a ' + PIECE_NAMES[dealt];
   const ours = !spectating && chess.turn === humanColor;
-  // Hand and Brain: what the Brain named, said as it would be over the board.
+  // Hand and Brain Duel: the type the other side named, its 🧠.
   document.getElementById('dealIcon').textContent = chess.isGambling ? '🎲' : '🧠';
   const mover = ours ? 'You' : chess.turn === W ? 'White' : 'Black';
   document.getElementById('dealText').textContent = chess.isHandBrainDuel
     ? `${mover} must move ${piece}: ${spectating ? (chess.turn === W ? "Black's" : "White's") + ' choice' : ours ? 'your opponent\'s choice' : 'your choice'}`
-    : !chess.isHandBrain
-    ? `${mover} must move ${piece}`
-    : ours && hbRole === 'brain' ? `You named ${piece}: your Hand moves it`
-      : `${ours ? 'Your' : chess.turn === W ? "White's" : "Black's"} Brain says: ${piece}`;
+    : `${mover} must move ${piece}`;
 }
 
-// Hand and Brain: on its side's turn, before it has named one, the Brain picks
-// the piece type its Hand must move, from the types that can move.
-let brainPick = null;   // (type) => void: sends the pick (initPvp sets it)
+// Hand and Brain Duel: after your move, the row of piece types to name the one
+// your opponent must move, from those offered (duckPick, kind 'name').
 function renderBrainPicker() {
   const el = document.getElementById('brainPicker');
   if (!el) return;
-  // Hand and Brain Duel: after your move, the type your opponent must move.
-  const naming = !!(duckPick && duckPick.kind === 'name');
-  const show = naming || (chess.isHandBrain && hbRole === 'brain' && !spectating && !gameIsOver() &&
-    chess.turn === humanColor && !chess.dealt && !!brainPick);
+  const show = !!(duckPick && duckPick.kind === 'name');
   el.hidden = !show;
   if (!show) return;
-  document.getElementById('brainPickerTitle').textContent = naming
-    ? '🧠 Name the piece your opponent must move:' : '🧠 Name a piece for your Hand:';
-  const movable = new Set(naming ? duckPick.types : chess.movableTypes());
-  const colour = naming ? (humanColor === W ? B : W) : humanColor;
-  const choose = naming ? finishNamePick : brainPick;
+  const movable = new Set(duckPick.types);
+  const colour = humanColor === W ? B : W;
   const box = document.getElementById('brainPieces');
   box.innerHTML = '';
   for (const t of ['p', 'n', 'b', 'r', 'q', 'k']) {
@@ -301,7 +284,7 @@ function renderBrainPicker() {
     img.src = pieceImgSrc({ c: colour, t });
     img.alt = PIECE_NAMES[t];
     b.appendChild(img);
-    b.addEventListener('click', () => choose(t));
+    b.addEventListener('click', () => finishNamePick(t));
     box.appendChild(b);
   }
 }
@@ -787,12 +770,7 @@ function render() {
     turnEl.className = 'duck-turn';
   } else {
     let t = 'Turn: ' + (chess.turn === W ? 'White' : 'Black');
-    if (pvpMode && !spectating && chess.isHandBrain && chess.turn === humanColor) {
-      // Hand and Brain: whose part of the turn it is.
-      t += !chess.dealt
-        ? hbRole === 'brain' ? ' — name a piece' : ' — your Brain is choosing a piece…'
-        : hbRole === 'brain' ? ' — your Hand is moving…' : ' — your move';
-    } else if (pvpMode && !spectating) t += chess.turn === humanColor ? ' — your move' : ' — waiting…';
+    if (pvpMode && !spectating) t += chess.turn === humanColor ? ' — your move' : ' — waiting…';
     if (premove) t += ' · premove ' + premoveText(premove);
     turnEl.textContent = t;
     turnEl.className = '';
@@ -805,15 +783,6 @@ function render() {
   if (counted) checksLineEl.textContent = `Checks: White ${chess.checks[W]} of 3 · Black ${chess.checks[B]} of 3`;
 
   renderDealBadge();
-
-  // Hand and Brain: the players say nothing while it is on (the server
-  // refuses it too); the Brain's word is the piece it names.
-  const chatInput = document.getElementById('chatInput');
-  if (chatInput && pvpMode && !spectating) {
-    const quiet = chess.isHandBrain && !gameIsOver();
-    chatInput.disabled = quiet;
-    chatInput.placeholder = quiet ? 'No talking until the game is over' : 'Say something…';
-  }
 
   // Status line
   if (chess.isGameOver()) {
@@ -995,9 +964,6 @@ function canPickUp(sq) {
   // Gambling Madness: on your turn, only the type dealt. A premove may be any
   // piece: the next deal isn't known yet.
   if ((chess.isGambling || chess.isHandBrainDuel) && chess.dealt && canMoveNow() && piece.t !== chess.dealt) return false;
-  // Hand and Brain: only the Hand moves, once its Brain has named a type, and
-  // only that type.
-  if (chess.isHandBrain && (hbRole !== 'hand' || !chess.dealt || piece.t !== chess.dealt)) return false;
   return true;
 }
 
@@ -1016,8 +982,6 @@ function canMoveNow() {
 // The opponent is on move, so anything we pick up becomes a premove.
 function canPremove() {
   if (spectating || !moveSource || moveSource.kind === 'spectator') return false;
-  // Hand and Brain: no premoves, since nobody knows what the Brain will name.
-  if (chess.isHandBrain) return false;
   if (promotionPending || gameIsOver()) return false;
   return chess.turn !== humanColor;
 }
@@ -1609,20 +1573,6 @@ function syncUndoButton() {
 function setLabels() {
   const youW = humanColor === W;
   const you = (isYou) => (isYou && !spectating ? ' (you)' : '');
-  if (hbSeats) {
-    // Hand and Brain: each side's Hand and Brain.
-    const pair = (node, side, label) => {
-      const hand = hbSeats[side], brain = hbSeats[side.toUpperCase()];
-      const mine = !spectating && side === humanColor;
-      fillLabel(node, label + ': ', hand.name, hand.bot ? null : hand.id, hand.member, ' (Hand' + (mine && hbRole === 'hand' ? ', you' : '') + ') & ');
-      const rest = document.createElement('span');
-      fillLabel(rest, '', brain.name, brain.bot ? null : brain.id, brain.member, ' (Brain' + (mine && hbRole === 'brain' ? ', you' : '') + ')');
-      node.appendChild(rest);
-    };
-    pair(whiteLabelEl, W, 'White');
-    pair(blackLabelEl, B, 'Black');
-    return;
-  }
   fillLabel(whiteLabelEl, 'White: ', whiteName, whiteId, whiteMember, you(youW));
   fillLabel(blackLabelEl, 'Black: ', blackName, blackId, blackMember, you(!youW));
 }
@@ -1936,9 +1886,8 @@ function hideOffer() {
 function setOfferButtons(over) {
   const drawBtn = document.getElementById('drawBtn');
   const rematchBtn = document.getElementById('rematchBtn');
-  // No draw offers or rematches in Bughouse or Hand and Brain yet: they would
-  // need all four.
-  const team = !!(lastPvpState && (lastPvpState.match || lastPvpState.variant === 'handbrain'));
+  // No draw offers or rematches in Bughouse yet: they would need all four.
+  const team = !!(lastPvpState && lastPvpState.match);
   if (drawBtn) drawBtn.style.display = over || team ? 'none' : '';
   if (rematchBtn) rematchBtn.style.display = over && !team ? '' : 'none';
 }
@@ -2196,9 +2145,7 @@ function initChat(socket, gameId) {
   if (audience) {
     audience.textContent = spectating
       ? 'Other spectators only — the players cannot see this.'
-      : chess.isHandBrain
-        ? 'The other three players, once the game is over — spectators cannot see this.'
-        : 'Your opponent only — spectators cannot see this.';
+      : 'Your opponent only — spectators cannot see this.';
   }
 
   if (chatBound === socket) return;
@@ -2507,16 +2454,6 @@ function initPvp(gameId) {
     render();
   });
 
-  // Hand and Brain: the Brain names a piece; everyone hears it.
-  brainPick = (type) => socket.emit('brain:pick', { gameId, type }, (resp) => {
-    if (!resp || !resp.ok) pvpNotice((resp && resp.error) || 'Could not name that piece.', undefined, 3000);
-  });
-  socket.on('brain:picked', (info) => {
-    if (!info || info.gameId !== gameId || !chess.isHandBrain || info.ply !== chess.history.length) return;
-    chess.deal(info.type);
-    render();
-  });
-
   // Bughouse: the other board, the pieces that arrive from it, and calls.
   socket.on('bughouse:partner', applyPartner);
   socket.on('bughouse:received', receivePiece);
@@ -2644,8 +2581,6 @@ function applyPvpState(socket, state) {
   blackMember = !!state.blackMember;
   whiteId = state.whiteId || null;
   blackId = state.blackId || null;
-  hbRole = state.variant === 'handbrain' ? state.role || null : null;
-  hbSeats = state.variant === 'handbrain' ? state.seats || null : null;
   lastPvpState = state;
   renderFriendRow();
   setChatHistory(state.chat);
@@ -2709,9 +2644,7 @@ function applyPvpState(socket, state) {
   // Clock labels (top = opponent, bottom = you; for a spectator top = Black,
   // bottom = White, or the other way up watching Fog of War through Black's
   // eyes) + initial snapshot.
-  const oppSide = humanColor === W ? B : W;
-  const oppName = hbSeats ? hbSeats[oppSide].name + ' & ' + hbSeats[oppSide.toUpperCase()].name
-    : humanColor === W ? blackName : whiteName;
+  const oppName = humanColor === W ? blackName : whiteName;
   const topWho = document.getElementById('clockTopWho');
   const botWho = document.getElementById('clockBottomWho');
   if (topWho) topWho.textContent = oppName;

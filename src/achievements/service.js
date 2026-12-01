@@ -497,7 +497,6 @@ function evaluateStats(userId, ref) {
     ["antichess_wins", tierFor("antichess_wins", byVariant.antichess || 0)],
     ["kingofthehill_wins", tierFor("kingofthehill_wins", byVariant.kingofthehill || 0)],
     ["threecheck_wins", tierFor("threecheck_wins", byVariant.threecheck || 0)],
-    ["handbrain_wins", tierFor("handbrain_wins", byVariant.handbrain || 0)],
     ["handbrainduel_wins", tierFor("handbrainduel_wins", byVariant.handbrainduel || 0)],
     ["horde_wins", tierFor("horde_wins", byVariant.horde || 0)],
     ["racingkings_wins", tierFor("racingkings_wins", byVariant.racingkings || 0)],
@@ -594,13 +593,6 @@ function onGameFinished(gameId, extra) {
     }
     if (!(extra && extra.skipStats)) earned.push(...evaluateStats(uid, { gameId, at: extra && extra.at }));
     out[uid] = earned;
-  }
-  // Hand and Brain: the Brains made no move of their own, so they earn no
-  // feats, only the stats (their side's win among them).
-  if (game.variant === "handbrain" && !(extra && extra.skipStats)) {
-    for (const { user_id: uid } of queries.getBrains.all(gameId)) {
-      if (isHuman(uid) && !out[uid]) out[uid] = evaluateStats(uid, { gameId, at: extra && extra.at });
-    }
   }
   return out;
 }

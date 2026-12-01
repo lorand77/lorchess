@@ -35,10 +35,9 @@ class Chess {
     // pawns, and no white king, against an army; 'racingkings' is a race of
     // the kings to the eighth rank, with no check allowed; 'gambling' deals each
     // turn the piece type to move; 'fog' hides what your pieces can't reach
-    // and is won by taking the king; 'handbrain' is ordinary chess played by
-    // two a side, one naming the piece type the other must move (the deal, as
-    // in Gambling Madness); 'handbrainduel' has each player name the type
-    // the other must move next; 'shadow' leaves a shadow where a piece
+    // and is won by taking the king; 'handbrainduel' has each player name the
+    // piece type the other must move next (the deal, as in Gambling Madness);
+    // 'shadow' leaves a shadow where a piece
     // stood, which nothing may land on for a while; 'captureflag' makes each
     // king a flag that never moves, won by taking it; 'hidden' hides each
     // army from the other, set up freely, won by taking the king; 'duck' adds a duck each
@@ -52,7 +51,7 @@ class Chess {
   }
 
   setVariant(name) {
-    this.variant = ['atomic', 'pawnwars', 'crazyhouse', 'antichess', 'kingofthehill', 'threecheck', 'horde', 'racingkings', 'gambling', 'handbrain', 'handbrainduel', 'fog', 'shadow', 'captureflag', 'hidden', 'duck', 'bughouse'].includes(name) ? name : 'standard';
+    this.variant = ['atomic', 'pawnwars', 'crazyhouse', 'antichess', 'kingofthehill', 'threecheck', 'horde', 'racingkings', 'gambling', 'handbrainduel', 'fog', 'shadow', 'captureflag', 'hidden', 'duck', 'bughouse'].includes(name) ? name : 'standard';
     return this;
   }
 
@@ -108,14 +107,9 @@ class Chess {
   // at its root only. FEN writes it as a seventh field ("… 0 1 n").
   get isGambling() { return this.variant === 'gambling'; }
 
-  // Hand and Brain: ordinary chess for two teams of two. Each turn the side's
-  // Brain names a piece type and its Hand must move a piece of that type: the
-  // deal, as above, named rather than drawn (deal, never dealRandom). The
-  // server holds who plays which seat; the rules are only the deal's.
-  get isHandBrain() { return this.variant === 'handbrain'; }
-
-  // Hand and Brain Duel (ours): Hand and Brain for two, each the other's
-  // Brain. A turn is a move and then the type of piece the opponent must move
+  // Hand and Brain Duel (ours): Hand and Brain for two, each player the
+  // other's Brain: the deal, as above, named rather than drawn (deal, never
+  // dealRandom). A turn is a move and then the type of piece the opponent must move
   // next (`name` on the move, which makeMove deals), from the types they can
   // move then (nameTypes), but never the king unless it is all they can move,
   // and never the one you named last time — the type they have just moved —
@@ -127,9 +121,8 @@ class Chess {
   // doesn't, as the piece moved next says what it was.
   get isHandBrainDuel() { return this.variant === 'handbrainduel'; }
 
-  // Is a turn dealt a type to move: Gambling Madness, Hand and Brain, or its
-  // duel?
-  get hasDeal() { return this.isGambling || this.isHandBrain || this.isHandBrainDuel; }
+  // Is a turn dealt a type to move: Gambling Madness, or Hand and Brain Duel?
+  get hasDeal() { return this.isGambling || this.isHandBrainDuel; }
 
   // Hand and Brain Duel: the types the opponent could be named after move
   // `m`, in the order p n b r q k; none once the game is over. Not the king,
@@ -193,7 +186,7 @@ class Chess {
     return this.dealt;
   }
 
-  // The dealt type a Gambling Madness or Hand and Brain FEN carries (its
+  // The dealt type a Gambling Madness or Hand and Brain Duel FEN carries (its
   // seventh field), or null.
   static dealtIn(fen) {
     const m = /^\S+ [wb] \S+ \S+ \d+ \d+ ([pnbrqk])$/.exec(String(fen || '').trim());
@@ -933,7 +926,7 @@ class Chess {
     this.history = [];
     this.positionCounts = new Map();
     this.positionCounts.set(this.positionKey(), 1);
-    // Gambling Madness and Hand and Brain: the type dealt, if the FEN has one
+    // Gambling Madness and Hand and Brain Duel: the type dealt, if the FEN has one
     // that can move here; anything else leaves the turn undealt.
     if (this.hasDeal && /^[pnbrqk]$/.test(counters[2] || '')) this.deal(counters[2]);
   }

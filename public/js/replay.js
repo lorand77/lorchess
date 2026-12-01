@@ -104,8 +104,6 @@ async function init() {
   const played = (id) => id === game.white_id || id === game.black_id;
   const side = played(me.id) ? me.id : played(asId) ? asId : null;
   flip = side != null && side === game.black_id;
-  // Hand and Brain: a Brain sees it from their own side too.
-  if (side == null && game.brains) flip = !!(game.brains.b && game.brains.b.id === me.id);
   // The other board from your partner's side when it is your match (they play
   // the other colour), else the same way up as this one.
   otherFlip = played(me.id) ? !flip : flip;
@@ -123,10 +121,8 @@ async function init() {
   }
   titleEl.textContent = match ? `Bughouse · board ${myBoard + 1} of 2`
     : game.mode !== "ai" ? "PvP game" : strength ? `vs LorFish · ${strength.full}` : "vs LorFish";
-  // Hand and Brain: each side's Hand and Brain.
-  const brain = (c) => (game.brains && game.brains[c] ? ` (Hand) & ${game.brains[c].username} (Brain)` : "");
   metaEl.textContent =
-    `White: ${game.white_username}${brain("w")}  ·  Black: ${game.black_username}${brain("b")}  ·  ${fmtDate(game.created_at)}`;
+    `White: ${game.white_username}  ·  Black: ${game.black_username}  ·  ${fmtDate(game.created_at)}`;
   statusEl.textContent = outcomeText(game) + (match ? matchText(match) : "");
   statusEl.className = "game-over";
   showStar(game);

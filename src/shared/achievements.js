@@ -77,8 +77,6 @@ const ACHIEVEMENTS = [
     desc: "Win {n} Gambling Madness games.", tiers: [1, 10, 50] },
   { key: "handbrainduel_wins", name: "Mind Games", icon: "🎭", group: "formats",
     desc: "Win {n} Hand and Brain Duel games.", tiers: [1, 10, 50] },
-  { key: "handbrain_wins", name: "Mind Meld", icon: "🧠", group: "formats",
-    desc: "Win {n} Hand and Brain games, as Hand or Brain.", tiers: [1, 10, 50] },
   { key: "fog_wins", name: "Into the Fog", icon: "🌫️", group: "formats",
     desc: "Win {n} Fog of War games.", tiers: [1, 10, 50] },
   { key: "shadow_wins", name: "Shadow Walker", icon: "🌑", group: "formats",

@@ -20,7 +20,6 @@ const matches = require("./matches");
 const { Bughouse } = require("../shared/bughouse");
 const fourGames = require("./fourGames");
 const { FourPlayer } = require("../shared/fourPlayer");
-const handBrain = require("./handBrain");
 
 // Every authenticated socket joins its user's room (see socket.js), so a game
 // can be announced to the PERSON rather than to one guessed socket. A user
@@ -283,48 +282,4 @@ function startFourPlayer(io, seats, opts) {
   return gameId;
 }
 
-// Start a Hand and Brain game, `seats` mapping each of its seats (handBrain.js
-// SEATS: 'w' and 'b' the Hands, 'W' and 'B' the Brains) to { userId,
-// username }. A seat may be LorFish, played by the server at `opts.botLevel`
-// and `opts.botPace`. One room, casual, from the standard setup; each person
-// is sent their side, their role and everyone's names. The start hooks run
-// once with all four user ids, as for four-player chess. Returns the game id.
-function startHandBrain(io, seats, opts) {
-  const tc = resolveTimeControl(DEFAULT_TC);
-  const initialMs = opts && opts.initialMs != null ? opts.initialMs : tc.initialMs;
-  const incrementMs = opts && opts.incrementMs != null ? opts.incrementMs : tc.incrementMs;
-  const each = (fn) => Object.fromEntries(handBrain.SEATS.map((s) => [s, fn(seats[s])]));
-  const botLevel = opts && opts.botLevel;
-  const botPace = opts && opts.botPace;
-  const gameId = handBrain.createGame({ seats: each((s) => s.userId), initialMs, incrementMs, botLevel, botPace });
-  rooms.createRoom(gameId, {
-    seats: each((s) => s.userId),
-    seatNames: each((s) => s.username),
-    startFen: rooms.STANDARD_START,
-    variant: handBrain.VARIANT,
-    initialMs,
-    incrementMs,
-    rated: false,
-    botLevel,
-    botPace,
-  });
-  const ids = handBrain.SEATS.map((s) => seats[s].userId);
-  for (const id of ids) leaveUser(id);
-  for (const fn of startHooks) fn(io, gameId, ...ids);
-  const names = each((s) => s.username);
-  for (const seat of handBrain.SEATS) {
-    io.to(userRoom(seats[seat].userId)).emit("game:start", {
-      gameId, color: handBrain.sideOf(seat), role: handBrain.isBrainSeat(seat) ? "brain" : "hand", players: names,
-    });
-  }
-  log.info("game.start", {
-    game: gameId,
-    seats: ids.join(","),
-    tc: `${initialMs / 60000}+${incrementMs / 1000}`,
-    rated: false,
-    variant: handBrain.VARIANT,
-  });
-  return gameId;
-}
-
-module.exports = { join, leave, startMatch, startBughouse, startFourPlayer, startHandBrain, onMatchStarted, userRoom };
+module.exports = { join, leave, startMatch, startBughouse, startFourPlayer, onMatchStarted, userRoom };

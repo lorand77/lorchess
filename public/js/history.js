@@ -54,12 +54,11 @@ const FOUR_COLOURS = { r: "Red", b: "Blue", y: "Yellow", g: "Green" };
 
   // Each game's cells, and what each sortable column sorts it by.
   const toRows = (list) => list.map((g) => {
-    const mine = !!g.seat || !!g.brain || g.white_id === user.id || g.black_id === user.id;
+    const mine = !!g.seat || g.white_id === user.id || g.black_id === user.id;
     if (!mine) return otherRow(g);
     if (g.seat && isFreeForAll(g.variant)) return ffaRow(g);
     if (g.seat) return fourRow(g);
-    // Hand and Brain: a Brain played the side its Hand moved for.
-    const asWhite = g.white_id === user.id || g.brain === "w";
+    const asWhite = g.white_id === user.id;
     const opp = asWhite ? g.black_username : g.white_username;
     const oppId = Number(asWhite ? g.black_id : g.white_id);
     let oppCell = g.mode === "pvp" && oppId
@@ -70,8 +69,7 @@ const FOUR_COLOURS = { r: "Red", b: "Blue", y: "Yellow", g: "Green" };
     const res = outcome(g, asWhite);
     const mode = g.mode === "ai" ? "vs AI" : "PvP";
     const variant = variantLabel(g.variant);
-    const role = g.brains ? (g.brain ? " (Brain)" : " (Hand)") : "";
-    const side = (asWhite ? "White" : "Black") + role;
+    const side = asWhite ? "White" : "Black";
     return row(g, mode, variant, side, oppCell, opp || "", res);
   });
   let rows = toRows(games);

@@ -112,10 +112,9 @@ for (const level of AI_LEVELS) {
 // measured in standard chess, so in any other variant they go by name alone.
 // A team game whose seats LorFish can take (Bughouse, four-player chess) is
 // here too, as a match rather than an AI game: you and LorFish against two
-// more LorFish (in four-player free-for-all, you against three; in Hand and
-// Brain, you as White's Hand or Brain), timed, which the server starts and
-// plays (bughouse:bots, fourplayer:bots, with the variant, handbrain:bots,
-// with the role) instead of the game page's own worker.
+// more LorFish (in four-player free-for-all, you against three), timed,
+// which the server starts and plays (bughouse:bots, fourplayer:bots, with the
+// variant) instead of the game page's own worker.
 const aiVariantSelect = document.getElementById("aiVariantSelect");
 for (const v of VARIANTS.filter((v) => v.lobby !== false && (v.bot || hasSeatBots(v.key)))) {
   aiVariantSelect.add(new Option(v.label, v.key, v.key === "standard", v.key === "standard"));
@@ -133,9 +132,7 @@ fillPaces(aiPaceSelect);
 function renderAiVariant() {
   for (const opt of aiLevelSelect.options) opt.textContent = aiLevelLabel(opt.value, aiVariantSelect.value);
   const team = isTeamGame(aiVariantSelect.value);
-  const hb = aiVariantSelect.value === "handbrain";
   document.getElementById("aiColorField").style.display = team ? "none" : "";
-  document.getElementById("aiRoleField").style.display = hb ? "" : "none";
   document.getElementById("aiClockField").style.display = team ? "" : "none";
   document.getElementById("aiPaceField").style.display = team ? "" : "none";
   document.getElementById("aiNote").textContent = !team ? "Untimed and unrated."
@@ -143,9 +140,7 @@ function renderAiVariant() {
       ? "You as Red, LorFish your partner as Yellow, against two more LorFish. Timed and casual."
       : aiVariantSelect.value === "fourplayer_ffa"
         ? "You as Red against three LorFish, everyone for themselves. Timed and casual."
-        : hb
-          ? "You and LorFish as White, one naming the piece and one moving it, against two more LorFish. Timed and casual."
-          : "You and LorFish against two more LorFish, on two boards. Timed and casual.";
+        : "You and LorFish against two more LorFish, on two boards. Timed and casual.";
 }
 aiVariantSelect.addEventListener("change", renderAiVariant);
 document.querySelector("#aiPanel form").addEventListener("submit", (e) => {
@@ -153,11 +148,9 @@ document.querySelector("#aiPanel form").addEventListener("submit", (e) => {
   e.preventDefault();
   const errEl = document.getElementById("aiError");
   errEl.textContent = "";
-  const event = isFourPlayer(aiVariantSelect.value) ? "fourplayer:bots"
-    : aiVariantSelect.value === "handbrain" ? "handbrain:bots" : "bughouse:bots";
+  const event = isFourPlayer(aiVariantSelect.value) ? "fourplayer:bots" : "bughouse:bots";
   socket.emit(event, {
     tc: aiClockSelect.value, level: aiLevelSelect.value, pace: aiPaceSelect.value, variant: aiVariantSelect.value,
-    role: document.getElementById("aiRoleSelect").value,
   }, (resp) => {
     if (!resp || !resp.ok) errEl.textContent = (resp && resp.error) || "Could not start the game.";
   });
@@ -489,15 +482,6 @@ function renderGames() {
       side(b);
       vs.appendChild(document.createTextNode(" & "));
       side(gr);
-    } else if (g.brains) {
-      // Hand and Brain: each side's Hand & Brain.
-      side(g.white);
-      vs.appendChild(document.createTextNode(" & "));
-      side(g.brains.w);
-      vs.appendChild(document.createTextNode(" vs "));
-      side(g.black);
-      vs.appendChild(document.createTextNode(" & "));
-      side(g.brains.b);
     } else {
       side(g.white);
       vs.appendChild(document.createTextNode(" vs "));
@@ -519,8 +503,7 @@ function renderGames() {
       (g.spectators ? " · 👁 " + g.spectators : "")));
 
     const page = four ? "four.html" : "game.html";
-    const mine = four ? g.seats.some((p) => p.userId === me)
-      : g.white.userId === me || g.black.userId === me || !!(g.brains && (g.brains.w.userId === me || g.brains.b.userId === me));
+    const mine = four ? g.seats.some((p) => p.userId === me) : g.white.userId === me || g.black.userId === me;
     meta.appendChild(mine
       ? button("Rejoin", "primary", () => { location.href = "/" + page + "?id=" + g.gameId; })
       : watchButton(g.gameId, page));
@@ -716,7 +699,7 @@ document.getElementById("tableOpenBtn").addEventListener("click", () => {
 // Bughouse: board 1 is A0 (White) against B0, board 2 B1 (White) against A1;
 // team A is A0 and A1, team B the other two. Four-player chess: a row per
 // team, Red and Yellow, then Blue and Green; in free-for-all, two rows of
-// two in turn order. Hand and Brain: a row per side, Hand then Brain.
+// two in turn order.
 const TABLE_ROWS = {
   bughouse: [
     ["Board 1", [["A0", "White, team A"], ["B0", "Black, team B"]]],
@@ -730,11 +713,6 @@ const TABLE_ROWS = {
   fourplayer_ffa: [
     ["Each for themselves", [["r", "Red"], ["b", "Blue"]]],
     ["", [["y", "Yellow"], ["g", "Green"]]],
-  ],
-  // Hand and Brain: a row per side, its Hand and its Brain.
-  handbrain: [
-    ["White", [["w", "White's Hand"], ["W", "White's Brain"]]],
-    ["Black", [["b", "Black's Hand"], ["B", "Black's Brain"]]],
   ],
 };
 
@@ -816,8 +794,7 @@ async function checkActiveGame() {
     const games = await res.json();
     const me = myId();
     if (me == null) return;
-    // A Hand and Brain Brain is neither White nor Black: `brain` is its side.
-    const mine = (g) => g.white_id === me || g.black_id === me || !!g.brain;
+    const mine = (g) => g.white_id === me || g.black_id === me;
     const activePvp = games.find((g) => g.status === "active" && g.mode === "pvp" && mine(g));
     // An AI game row is created as soon as game.html opens, so only offer to
     // resume ones that actually have moves in them.
@@ -828,7 +805,7 @@ async function checkActiveGame() {
 
     rejoinEl.innerHTML = "";
     if (activePvp) {
-      const opp = activePvp.white_id === me || activePvp.brain === "w" ? activePvp.black_username : activePvp.white_username;
+      const opp = activePvp.white_id === me ? activePvp.black_username : activePvp.white_username;
       const line = el("div");
       line.appendChild(document.createTextNode("You have a game in progress. "));
       const a = el("a", "rejoin-link", "↩ Rejoin vs " + (opp || "opponent"));

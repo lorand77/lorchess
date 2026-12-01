@@ -309,7 +309,7 @@ html[data-board-style="slate"] :is(.square, .mini-square).dark   { background: v
 .deal-badge[hidden] { display: none; }
 .deal-die { font-size: 20px; }
 .deal-badge img { width: 32px; height: 32px; }
-/* Hand and Brain: the Brain's piece picker (ui.js renderBrainPicker). */
+/* Hand and Brain Duel: the row of piece types to name (ui.js renderBrainPicker). */
 .brain-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
 .brain-picker[hidden] { display: none; }
 /* Hidden Armies: the setup panel, and your three ranks while you arrange them. */

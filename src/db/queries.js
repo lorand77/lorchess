@@ -100,8 +100,7 @@ module.exports = {
   deletionSummary: db.prepare(`
     SELECT
       (SELECT COUNT(*) FROM games WHERE mode = 'pvp' AND (white_id = @id OR black_id = @id
-         OR id IN (SELECT game_id FROM game_seats WHERE user_id = @id)
-         OR id IN (SELECT game_id FROM game_brains WHERE user_id = @id))) AS pvpGames,
+         OR id IN (SELECT game_id FROM game_seats WHERE user_id = @id))) AS pvpGames,
       (SELECT COUNT(*) FROM games WHERE mode = 'ai' AND (white_id = @id OR black_id = @id)) AS aiGames,
       (SELECT COUNT(*) FROM chat_messages WHERE user_id = @id) AS chat,
       (SELECT COUNT(*) FROM friendships WHERE requester_id = @id OR addressee_id = @id) AS friendships,
@@ -199,14 +198,12 @@ module.exports = {
            bu.username AS black_username,
            (SELECT COUNT(*) FROM moves m WHERE m.game_id = g.id) AS move_count,
            s.color AS seat,
-           br.color AS brain,
            EXISTS (SELECT 1 FROM game_stars st WHERE st.user_id = @viewer AND st.game_id = g.id) AS starred
     FROM games g
     LEFT JOIN users wu ON wu.id = g.white_id
     LEFT JOIN users bu ON bu.id = g.black_id
     LEFT JOIN game_seats s ON s.game_id = g.id AND s.user_id = @me
-    LEFT JOIN game_brains br ON br.game_id = g.id AND br.user_id = @me
-    WHERE g.white_id = @me OR g.black_id = @me OR s.user_id = @me OR br.user_id = @me
+    WHERE g.white_id = @me OR g.black_id = @me OR s.user_id = @me
     ORDER BY g.id DESC
   `),
   // --- starred games (src/game/routes.js) ---
@@ -219,14 +216,12 @@ module.exports = {
            bu.username AS black_username,
            (SELECT COUNT(*) FROM moves m WHERE m.game_id = g.id) AS move_count,
            s.color AS seat,
-           br.color AS brain,
            1 AS starred
     FROM game_stars st
     JOIN games g ON g.id = st.game_id
     LEFT JOIN users wu ON wu.id = g.white_id
     LEFT JOIN users bu ON bu.id = g.black_id
     LEFT JOIN game_seats s ON s.game_id = g.id AND s.user_id = @me
-    LEFT JOIN game_brains br ON br.game_id = g.id AND br.user_id = @me
     WHERE st.user_id = @me
     ORDER BY g.id DESC
   `),
@@ -275,26 +270,20 @@ module.exports = {
   ),
   // The live PvP game one user is in, if any. The lobby keeps it to one at a
   // time, hence LIMIT 1. Both params are the user id.
-  // Any seat counts, a four-player game's and a Hand and Brain Brain's too —
-  // but not a free-for-all player's who is out: they are free while the
-  // others play on.
+  // Any seat counts, a four-player game's too — but not a free-for-all
+  // player's who is out: they are free while the others play on.
   liveGameForUser: db.prepare(`
     SELECT id FROM games
      WHERE status = 'active' AND mode = 'pvp'
        AND (white_id = @user OR black_id = @user
-            OR id IN (SELECT game_id FROM game_seats WHERE user_id = @user AND eliminated IS NULL)
-            OR id IN (SELECT game_id FROM game_brains WHERE user_id = @user))
+            OR id IN (SELECT game_id FROM game_seats WHERE user_id = @user AND eliminated IS NULL))
      LIMIT 1
   `),
-  // The seats of every live four-player game still in play, and the Brains
-  // of every live Hand and Brain game; the lobby marks these users as busy,
-  // as it does playersInLiveGames' white and black.
+  // The seats of every live four-player game still in play; the lobby marks
+  // these users as busy, as it does playersInLiveGames' white and black.
   seatsInLiveGames: db.prepare(`
     SELECT g.id, s.user_id FROM game_seats s JOIN games g ON g.id = s.game_id
      WHERE g.status = 'active' AND g.mode = 'pvp' AND s.eliminated IS NULL
-    UNION ALL
-    SELECT g.id, br.user_id FROM game_brains br JOIN games g ON g.id = br.game_id
-     WHERE g.status = 'active' AND g.mode = 'pvp'
   `),
 
   // --- four-player seats (src/game/fourGames.js) ---
@@ -306,11 +295,6 @@ module.exports = {
   updateSeatOut: db.prepare("UPDATE game_seats SET eliminated = ? WHERE game_id = ? AND color = ? AND eliminated IS NULL"),
   updateSeatResult: db.prepare("UPDATE game_seats SET points = ?, place = ? WHERE game_id = ? AND color = ?"),
   isSeated: db.prepare("SELECT color FROM game_seats WHERE game_id = ? AND user_id = ?"),
-
-  // --- Hand and Brain's Brains (src/game/handBrain.js) ---
-  insertBrain: db.prepare("INSERT INTO game_brains (game_id, color, user_id) VALUES (?, ?, ?)"),
-  getBrains: db.prepare("SELECT color, user_id FROM game_brains WHERE game_id = ?"),
-  isBrain: db.prepare("SELECT color FROM game_brains WHERE game_id = ? AND user_id = ?"),
 
   // --- friendships ---
   // The one row (if any) linking two users, in either direction.
@@ -632,8 +616,7 @@ module.exports = {
   // Wins per variant, for the variant badges. Every mode counts; AI games are
   // always standard, so the other variants are PvP wins anyway.
   // A four-player win is a seat on the winning team: Red or Yellow for 1-0;
-  // in free-for-all, a seat placed first (shared or not). A Hand and Brain
-  // win is the Brain's too.
+  // in free-for-all, a seat placed first (shared or not).
   achievementWinsByVariant: db.prepare(`
     SELECT variant, COUNT(*) AS n FROM (
       SELECT variant FROM games
@@ -644,10 +627,6 @@ module.exports = {
       WHERE g.status = 'finished' AND s.user_id = @me
         AND ((g.result = '1-0' AND s.color IN ('r', 'y')) OR (g.result = '0-1' AND s.color IN ('b', 'g'))
              OR s.place = 1)
-      UNION ALL
-      SELECT g.variant FROM games g JOIN game_brains br ON br.game_id = g.id
-      WHERE g.status = 'finished' AND br.user_id = @me
-        AND ((g.result = '1-0' AND br.color = 'w') OR (g.result = '0-1' AND br.color = 'b'))
     )
     GROUP BY variant
   `),

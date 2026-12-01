@@ -25,8 +25,7 @@ time.
   tokens), Duck Chess (a duck both sides move, blocking everything)
   and Infinite Chess (a board with no edges), and
   games for four with LorFish in any empty seat, playing on the server:
-  Hand and Brain (one names the piece, the other moves it), Bughouse (two
-  boards, two teams) and Four-Player Chess on chess.com's rules,
+  Bughouse (two boards, two teams) and Four-Player Chess on chess.com's rules,
   as Teams or Free-for-All (everyone for themselves, for points)
 - Puzzles, achievements, friends, a leaderboard, spectating, in-game chat,
   game replays, and stars to find games again
