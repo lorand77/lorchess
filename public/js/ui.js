@@ -336,7 +336,10 @@ function recordApplied(san, move, premove) {
       if (resp && resp.achievements && typeof AchievementToast !== 'undefined') {
         AchievementToast.show(resp.achievements);
       }
+      if (resp && resp.achievements && typeof ResultCard !== 'undefined') ResultCard.addBadges(resp.achievements);
     });
+    // Once the board has caught up with the move (render runs next).
+    setTimeout(() => showResultCard({ result: chess.result(), termination: terminationReason() }), 0);
     playOutcomeSound(chess.result());
     showReviewLink(gameStore.currentId());
     showStar(gameStore.currentId());
@@ -2273,6 +2276,7 @@ function initSpectate(gameId) {
     showRatingChange(info.ratings);
     render();
     renderPartner(); // no more calls; the other board's clocks stop
+    showResultCard(info);
   });
   socket.on('opponent:disconnected', (info) => {
     const secs = Math.round((info.graceMs || 0) / 1000);
@@ -2390,6 +2394,7 @@ function initPvp(gameId) {
 
   socket.on('rematch:offered', (info) => {
     const who = (info && info.username) || 'Opponent';
+    if (typeof ResultCard !== 'undefined') ResultCard.setNote(`${who} wants a rematch — press Rematch to accept.`);
     showOffer(
       who + ' wants a rematch.',
       // Offering back is what accepts: the server pairs on mutual offers.
@@ -2414,6 +2419,7 @@ function initPvp(gameId) {
     hideOffer();
     resetRematchButton();
     pvpNotice('Rematch declined.');
+    if (typeof ResultCard !== 'undefined') ResultCard.setNote('Rematch declined.');
   });
   // Sent to both players once a rematch is agreed — jump into the new game.
   socket.on('game:start', (info) => {
@@ -2435,6 +2441,15 @@ function initPvp(gameId) {
       if (resp.state.match) initBughouseCalls(socket, gameId);
     });
   });
+
+  // A team game's "Play again".
+  teamAgain = (event, btn) => socket.emit(event, { gameId }, (resp) => {
+    if (!resp || !resp.ok) return ResultCard.setNote((resp && resp.error) || 'Could not ask.');
+    btn.disabled = true;
+    if (event === 'again:request') ResultCard.setNote('Waiting for the others…');
+  });
+  socket.on('again:status', againNote);
+  socket.on('again:off', againNote);
 
   // Hidden Armies: sending a setup, hearing the other is ready, and the start.
   setupSend = (draft) => socket.emit('setup:submit', { gameId, setup: draft }, (resp) => {
@@ -2490,10 +2505,12 @@ function initPvp(gameId) {
     showRatingChange(info.ratings);
     render();
     renderPartner(); // no more calls; the other board's clocks stop
+    showResultCard(info);
   });
   // Sent to each player individually once the result is in the database.
   socket.on('achievements:earned', (info) => {
     if (info && typeof AchievementToast !== 'undefined') AchievementToast.show(info.list);
+    if (info && typeof ResultCard !== 'undefined') ResultCard.addBadges(info.list);
   });
   socket.on('opponent:disconnected', (info) => {
     const secs = Math.round((info.graceMs || 0) / 1000);
@@ -2740,6 +2757,94 @@ function showReviewLink(id) {
     link.href = '/membership.html';
   }
   wrap.style.display = '';
+}
+
+// ---- the result card (resultCard.js) ----
+// What the card says at the end of a game, from this page's side: the
+// headline and how it ended, both players (with their ratings in a rated
+// game), and what to do next. `info` is the PvP game:over ({ result,
+// termination, ratings, match }); against LorFish it is built from the board.
+// Bughouse reads as the match: your team's result, decided on either board.
+function showResultCard(info) {
+  if (typeof ResultCard === 'undefined' || !info || !info.result) return;
+  const gameId = pvpMode ? (lastPvpState && lastPvpState.gameId) : gameStore.currentId();
+  const match = info.match && info.match.result ? info.match : null;
+  let outcome = 'over', headline;
+  if (info.result === '*') headline = 'Game aborted';
+  else if (match) {
+    const team = !spectating && lastPvpState && lastPvpState.match ? lastPvpState.match.team : null;
+    if (match.result === 'draw') { outcome = 'draw'; headline = 'Match drawn'; }
+    else if (!team) headline = `Team ${match.result} won the match`;
+    else { outcome = match.result === team ? 'win' : 'loss'; headline = outcome === 'win' ? 'Your team won!' : 'Your team lost'; }
+  } else if (info.result === '1/2-1/2') { outcome = 'draw'; headline = 'Draw'; }
+  else {
+    const whiteWon = info.result === '1-0';
+    if (spectating) headline = whiteWon ? 'White won' : 'Black won';
+    else { outcome = whiteWon === (humanColor === W) ? 'win' : 'loss'; headline = outcome === 'win' ? 'You won!' : 'You lost'; }
+  }
+  const rating = (c) => (info.ratings && info.ratings[c] ? info.ratings[c] : {});
+  const players = [
+    { label: 'White', name: whiteName, ...rating('w') },
+    { label: 'Black', name: blackName, ...rating('b') },
+  ];
+  ResultCard.show({
+    outcome,
+    headline,
+    how: ResultCard.howText(match ? match.termination : info.termination),
+    players,
+    buttons: resultButtons(gameId, !!match),
+  });
+}
+
+// The card's buttons. Against LorFish: a new game with the same settings,
+// the review and the replay. Between two people: a rematch (the same offer
+// as the Rematch button), a new game in the lobby with the same time control
+// and variant, the review and the replay. Bughouse: play again with the same
+// four (teamAgain), or a new table in the lobby. Watching: the replay.
+function resultButtons(gameId, team) {
+  const out = [];
+  const replay = gameId ? { label: 'Replay', href: '/replay.html?id=' + gameId } : null;
+  const member = !!(window.currentUser && window.currentUser.member_since);
+  const review = gameId && isReviewable(gameVariant)
+    ? { label: member ? '🔍 Review' : '🔒 Review', href: member ? '/replay.html?id=' + gameId + '&review=1' : '/membership.html' }
+    : null;
+  const lobby = () => {
+    const q = new URLSearchParams({ variant: gameVariant });
+    if (lastPvpState && lastPvpState.initialMs != null) q.set('tc', `${lastPvpState.initialMs / 60000}+${lastPvpState.incrementMs / 1000}`);
+    return '/lobby.html?' + q;
+  };
+  if (spectating) return replay ? [replay] : [];
+  if (!pvpMode) {
+    out.push({ label: 'New game', primary: true, onClick: () => { ResultCard.hide(); startNewGame(); } });
+  } else if (team) {
+    out.push({ label: 'Play again', primary: true, id: 'resultAgainBtn', onClick: (btn) => teamAgain('again:request', btn) });
+    out.push({ label: 'No thanks', id: 'resultNoBtn', onClick: (btn) => teamAgain('again:decline', btn) });
+    out.push({ label: 'New game', href: lobby() });
+  } else {
+    const rematchBtn = document.getElementById('rematchBtn');
+    if (rematchBtn) out.push({ label: 'Rematch', primary: true, onClick: (btn) => { btn.disabled = true; rematchBtn.click(); ResultCard.setNote('Rematch offered…'); } });
+    out.push({ label: 'New game', href: lobby() });
+  }
+  if (review) out.push(review);
+  if (replay) out.push(replay);
+  return out;
+}
+
+// A team game's "Play again" (again.js on the server): ask, or say no. Set
+// by initPvp with its socket; the answers arrive as again:status and
+// again:off, which say on the card who is in and what happened.
+let teamAgain = () => {};
+function againNote(info) {
+  if (!info || typeof ResultCard === 'undefined') return;
+  if (info.reason !== undefined) {
+    ResultCard.setNote(info.reason + (info.table ? ' Your table is open in the lobby, with the seats of those who said yes.' : ''));
+    for (const id of ['resultAgainBtn', 'resultNoBtn']) {
+      const b = document.getElementById(id);
+      if (b) b.disabled = true;
+    }
+    return;
+  }
+  ResultCard.setNote(`Playing again: ${info.accepted.join(', ')}` + (info.waiting.length ? ` · waiting for ${info.waiting.join(', ')}` : ''));
 }
 
 // ---- entry point ----

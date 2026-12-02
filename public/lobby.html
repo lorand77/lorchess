@@ -49,6 +49,14 @@
           <!-- How fast it moves there (BOT_PACES in /js/aiLevels.js). -->
           <select id="tablePaceSelect" aria-label="LorFish's pace"></select>
         </span>
+        <!-- A team game's table: seats as people pick them, or shuffled at the start. -->
+        <span class="field" id="tableSeatingField" style="display:none;">
+          <label for="tableSeatingSelect">Seats</label>
+          <select id="tableSeatingSelect">
+            <option value="chosen" selected>As chosen</option>
+            <option value="random">Random</option>
+          </select>
+        </span>
       </div>
       <!-- Material odds; setting one forces the game casual. -->
       <div class="handicap-row" id="handicapRow">
@@ -85,6 +93,15 @@
         <!-- Filled in from /js/aiLevels.js, the list the server resolves against. -->
         <select id="aiLevelSelect" name="level"></select>
         <!-- A team game only: how fast LorFish moves in its seats. -->
+        <!-- A team game against LorFish: your seat fixed (White on board 1, or
+             Red) or drawn at random. -->
+        <span class="field" id="aiSeatingField" style="display:none;">
+          <label for="aiSeatingSelect">Your seat</label>
+          <select id="aiSeatingSelect">
+            <option value="chosen" selected>Fixed</option>
+            <option value="random">Random</option>
+          </select>
+        </span>
         <span class="field" id="aiPaceField" style="display:none;">
           <select id="aiPaceSelect" aria-label="LorFish's pace"></select>
         </span>

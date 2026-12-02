@@ -135,6 +135,7 @@ function renderAiVariant() {
   document.getElementById("aiColorField").style.display = team ? "none" : "";
   document.getElementById("aiClockField").style.display = team ? "" : "none";
   document.getElementById("aiPaceField").style.display = team ? "" : "none";
+  document.getElementById("aiSeatingField").style.display = team ? "" : "none";
   document.getElementById("aiNote").textContent = !team ? "Untimed and unrated."
     : aiVariantSelect.value === "fourplayer"
       ? "You as Red, LorFish your partner as Yellow, against two more LorFish. Timed and casual."
@@ -151,6 +152,7 @@ document.querySelector("#aiPanel form").addEventListener("submit", (e) => {
   const event = isFourPlayer(aiVariantSelect.value) ? "fourplayer:bots" : "bughouse:bots";
   socket.emit(event, {
     tc: aiClockSelect.value, level: aiLevelSelect.value, pace: aiPaceSelect.value, variant: aiVariantSelect.value,
+    seating: document.getElementById("aiSeatingSelect").value,
   }, (resp) => {
     if (!resp || !resp.ok) errEl.textContent = (resp && resp.error) || "Could not start the game.";
   });
@@ -205,6 +207,7 @@ function renderVariant() {
   show("ratedField", !team);
   show("handicapRow", !team);
   show("tableLevelField", team && hasSeatBots(variantSelect.value));
+  show("tableSeatingField", team);
   renderPlayers(); // the Challenge buttons follow
   // A handicap edits the standard opening setup, so it only means anything in
   // variants that start from it.
@@ -285,6 +288,17 @@ handicapClear.addEventListener("click", () => {
   handicapChanges = null;
   renderHandicap();
 });
+
+// A game page's "New game" (the result card) links here with the game's
+// variant and time control, ?variant=atomic&tc=5+0: the Play panel opens set
+// to them. Anything unknown is left as it was.
+(function presetFromUrl() {
+  const q = new URLSearchParams(location.search);
+  const v = q.get("variant");
+  if (v && [...variantSelect.options].some((o) => o.value === v)) variantSelect.value = v;
+  const tc = q.get("tc");
+  if (tc && [...tcSelect.options].some((o) => o.value === tc)) tcSelect.value = tc;
+})();
 
 // --- socket ---
 
@@ -692,6 +706,7 @@ async function loadTrainCard() {
 document.getElementById("tableOpenBtn").addEventListener("click", () => {
   socket.emit("table:create", {
     variant: variantSelect.value, tc: tcSelect.value, level: tableLevelSelect.value, pace: tablePaceSelect.value,
+    seating: document.getElementById("tableSeatingSelect").value,
   });
 });
 
@@ -735,6 +750,8 @@ function renderTables() {
     head.appendChild(el("span", "tag", tcLabel(t.tc)));
     head.appendChild(el("span", "tag casual", "casual"));
     head.appendChild(el("span", "tag variant", variantLabel(t.variant)));
+    // Random seats: where you sit now is only a place at the table.
+    if (t.seating === "random") head.appendChild(el("span", "tag", "random seats"));
     const bots = hasSeatBots(t.variant);
     head.appendChild(el("span", "muted small", bots
       ? "empty seats: LorFish " + aiLevelLabel(t.level, t.variant) + (t.pace === "quick" ? ", quick" : "")

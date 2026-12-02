@@ -33,6 +33,7 @@ const matches = require("./matches");
 const fourGames = require("./fourGames");
 const { FourPlayer } = require("../shared/fourPlayer");
 const bots = require("./bots");
+const again = require("./again");
 const { thinkTime } = require("./botPace");
 const { aiLevelOf, resolveAiLevel, resolveBotPace } = require("../shared/aiLevels");
 const { resolveTimeControl, DEFAULT_TC } = require("../shared/timeControls");
@@ -232,6 +233,9 @@ function attachSockets(httpServer) {
     on("draw:respond", (payload) => handleDrawRespond(io, socket, payload));
     on("rematch:offer", (payload) => handleRematchOffer(io, socket, payload));
     on("rematch:decline", (payload) => handleRematchDecline(io, socket, payload));
+    // A team game's rematch: everyone at the table again (again.js).
+    on("again:request", (payload, ack) => reply(ack, again.request(io, socket, Number(payload && payload.gameId))));
+    on("again:decline", (payload, ack) => reply(ack, again.decline(io, socket, Number(payload && payload.gameId))));
 
     on("disconnect", (reason) => handleDisconnect(io, socket, reason));
   });
@@ -1148,7 +1152,8 @@ function handleBughouseCall(io, socket, payload, ack) {
 
 // A Bughouse match against LorFish: the player on board 0 with White, LorFish
 // their partner on board 1, and two more LorFish for the other team, at a time
-// control and a LorFish level and pace from the allowlists.
+// control and a LorFish level and pace from the allowlists. With `seating`
+// 'random' the player's seat is drawn instead: any board, either colour.
 function handleBughouseBots(io, socket, payload, ack) {
   if (rooms.liveGameOf(socket.userId)) return reply(ack, { ok: false, error: "Finish your current game first." });
   const tc = resolveTimeControl((payload && payload.tc) || DEFAULT_TC);
@@ -1156,15 +1161,19 @@ function handleBughouseBots(io, socket, payload, ack) {
   const ai = queries.getUserByUsername.get(config.AI_USERNAME);
   const bot = { userId: ai.id, username: ai.username };
   const me = { userId: socket.userId, username: socket.username };
-  const { matchId, boards } = matchmaking.startBughouse(io, { teamA: [me, bot], teamB: [bot, bot] },
+  const seats = [me, bot, bot, bot];   // A0, A1, B0, B1
+  if (payload && payload.seating === "random") lobby.shuffle(seats);
+  const { matchId, boards } = matchmaking.startBughouse(io, { teamA: [seats[0], seats[1]], teamB: [seats[2], seats[3]] },
     { initialMs: tc.initialMs, incrementMs: tc.incrementMs, botLevel: level, botPace: resolveBotPace(payload && payload.pace) });
-  reply(ack, { ok: true, matchId, gameId: boards[0] });
+  const mine = seats.indexOf(me);
+  reply(ack, { ok: true, matchId, gameId: boards[mine === 0 || mine === 2 ? 0 : 1] });
 }
 
 // A four-player game against LorFish: the player as Red, LorFish their
 // partner as Yellow, and two more LorFish as Blue and Green (in free-for-all,
 // `variant` 'fourplayer_ffa', three LorFish for themselves), at a time control
-// and a LorFish level and pace from the allowlists.
+// and a LorFish level and pace from the allowlists. With `seating` 'random'
+// the player's colour is drawn instead.
 function handleFourPlayerBots(io, socket, payload, ack) {
   if (rooms.liveGameOf(socket.userId)) return reply(ack, { ok: false, error: "Finish your current game first." });
   const tc = resolveTimeControl((payload && payload.tc) || DEFAULT_TC);
@@ -1172,7 +1181,9 @@ function handleFourPlayerBots(io, socket, payload, ack) {
   const ai = queries.getUserByUsername.get(config.AI_USERNAME);
   const bot = { userId: ai.id, username: ai.username };
   const me = { userId: socket.userId, username: socket.username };
-  const gameId = matchmaking.startFourPlayer(io, { r: me, b: bot, y: bot, g: bot }, {
+  const order = [me, bot, bot, bot];   // r, b, y, g
+  if (payload && payload.seating === "random") lobby.shuffle(order);
+  const gameId = matchmaking.startFourPlayer(io, { r: order[0], b: order[1], y: order[2], g: order[3] }, {
     initialMs: tc.initialMs, incrementMs: tc.incrementMs, botLevel: level, botPace: resolveBotPace(payload && payload.pace),
     variant: resolveVariant(payload && payload.variant) === fourGames.FFA ? fourGames.FFA : fourGames.VARIANT,
   });

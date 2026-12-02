@@ -649,6 +649,29 @@ anything but a team game, as an older page sends, opens a Bughouse table),
 team games LorFish can fill (`seatBots`) as a match against LorFish
 (`bughouse:bots`, `fourplayer:bots`).
 
+**Random seats.** The host may open a table with "Seats: Random" (`seating`
+on the table). Where people sit is then only their place at it: when the
+game starts, everyone seated and LorFish's empty seats are shuffled into the
+seats with crypto's numbers (`lobby.shuffle`), which in Bughouse mixes the
+teams as well as the boards and colours. "Play the computer" offers the same
+for a team game ("Your seat: Random"): your board and colour, or your colour
+in four-player chess, are drawn rather than White on board 1, or Red.
+
+**Playing again** (`src/game/again.js`) is a team game's rematch, for
+Bughouse and both kinds of four-player chess. At the end, any player may
+ask (`again:request`); everyone who played hears who is in and who is still
+to answer (`again:status`). Once every person at the table has said yes,
+the next game starts at once, with the same time control and LorFish level
+and pace, LorFish keeping its seats, and the seats turned round as a
+rematch swaps colours: Bughouse partners swap boards (so each plays the
+other colour, against the other opponent), four-player Teams swap colours,
+Red & Yellow taking Blue & Green's seats, and in free-for-all everyone
+moves one seat on in turn order. A no (`again:decline`), 60 seconds without
+everyone's answer, or someone busy in another game by then calls it off
+(`again:off`): those who said yes find the table open in the lobby, in their
+new seats, the rest free (`lobby.openTable`). Nothing of it outlives a
+restart.
+
 On the server a match is two ordinary rooms, one per board, that know each
 other (`matchId`, `board`, `boardIds`), so legality, clocks, premoves, chat
 and spectating are a board's as for any game. `matchmaking.startBughouse`
@@ -670,8 +693,8 @@ players their board, colour, opponent and partner. What joins the boards:
   the first player back starts the absence clock against the partner board's
   players too, since nobody may ever rejoin it. The restart sweep aborts a
   match whole.
-- No draw offers and no rematch yet: a draw would need all four players' word,
-  and a rematch a way to gather all four again.
+- No draw offers yet: a draw would need all four players' word. A rematch
+  is "Play again" (see "Playing again" below).
 
 **LorFish in Bughouse seats** (and four-player seats, the same way: see
 "Four-player chess") is the one place LorFish runs on the server: a
@@ -753,7 +776,8 @@ other board. Beside it:
   and never logged. Calls show under the buttons, out of the notice line,
   which the passing pieces keep busy.
 - **Waiting**: with no move on your turn, the status line says to wait for a
-  piece and that the clock is running. No draw or rematch buttons. A finished
+  piece and that the clock is running. No draw button, and no Rematch:
+  the result card's "Play again" gathers all four instead. A finished
   board's status adds the match's outcome ("your team loses the match").
 
 **Watching and replaying.** A spectator watches one board and sees the other
@@ -1030,8 +1054,8 @@ Corners".
     reconnect grace ends the game for both teams (`FourPlayer.lossFor`).
     There is no dead-material rule for a flag: a flag always loses. A game
     nobody moved in, or that a player never joined, aborts.
-  - Casual only, with no draw offers and no rematch: both would need all
-    four players' word. The players' chat is shared by all four, and a
+  - Casual only, with no draw offers: they would need all four players'
+    word. The rematch is "Play again" (see "Playing again"). The players' chat is shared by all four, and a
     spectator's is kept apart as in any game. Achievements are checked for
     the four seats, but only the stats run: the game and record feats read
     a game's white and black. A win is a seat on the winning team
@@ -1310,8 +1334,8 @@ Corners".
       earns "Lone Wolf", and the game is in the history and replays.
     - A piece taken by the move that puts its player out fades in its own
       colour, not grey: it was taken while its army was live.
-- *Not done:* draw offers, rematches, and a preview in the lobby's live
-  games.
+- *Not done:* draw offers, and a preview in the lobby's live games.
+  Rematches are "Play again" (see "Playing again").
 
 The engine and the catalogues next to it (`achievements.js`, `aiLevels.js`,
 `timeControls.js`, `variants.js`, `chess960.js`, `handicap.js`, `uci.js`,
@@ -1643,6 +1667,9 @@ Events:
   `termination`), `game.setup_done` (a Hidden Armies game whose players
   have set up: `game` only, never the setups), `game.player_out` (a free-for-all player out while the
   game goes on: `game`, `color`, `how`), `game.rematch` (`game`, `new_game`),
+  `game.play_again` (a team game played again by everyone at it: `from`, the
+  old match or game as `match:<id>` or `game:<id>`, and `variant`),
+  `again.timer_failed` (`error`: `err`),
   `game.restart_sweep` (`aborted` count), `game.corrupt_record` (`error`:
   `ply`, `move`, `fen`; a Bughouse board's adds `match` and `board`). A
   Bughouse match: `match.start` (`match`, `boards`, `team_a`/`team_b` as user
@@ -2006,6 +2033,25 @@ in the member's browser, so reviews cost the server nothing.
 Only Standard and Chess960 are reviewable (`reviewable` in `variants.js`);
 Stockfish does not know the Atomic, Pawn Wars, Crazyhouse, Antichess, King of
 the Hill, Three-check, Horde, Racing Kings or infinite-chess rules.
+
+## The result card
+
+When a game ends, a card over the board says how it went, as chess.com's
+does (`public/js/resultCard.js`, used by the game page and the four-player
+page, which decide what it says). A headline from the viewer's side ("You
+won!", "You lost", "Draw", "Your team won!", "You finished 2nd", or "White
+won" for a spectator) and how it ended in words ("by checkmate", "on time",
+`ResultCard.HOW`); each player with their rating before and after and the
+change, in a rated game, or in free-for-all their place and points; the
+badges earned in the game as they arrive (the same lists the toasts show);
+and what next. Against LorFish: a new game with the same settings, the
+review and the replay. Between two people: Rematch (the same offer as the
+Rematch button, its answer shown on the card), a new game, which opens the
+lobby set to the same variant and time control (`?variant=…&tc=…`), the
+review and the replay. A team game: Play again, No thanks and a new game.
+Watching: the replay. A win brings a short burst of confetti, unless the
+viewer has asked for less motion. The card closes with its ×, and a "Show
+result" chip under the board brings it back.
 
 ## Analysis board
 

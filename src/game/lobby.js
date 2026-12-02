@@ -25,6 +25,7 @@ const { resolveAiLevel, resolveBotPace } = require("../shared/aiLevels");
 const matchmaking = require("./matchmaking");
 const rooms = require("./rooms");
 const { resolveTimeControl } = require("../shared/timeControls");
+const { randomInt } = require("crypto");
 const { Chess } = require("../shared/chess");
 const handicap = require("../shared/handicap");
 const chess960 = require("../shared/chess960");
@@ -253,6 +254,7 @@ function snapshot() {
     tc: t.tc,
     level: t.level,
     pace: t.pace,
+    seating: t.seating,
     seats: Object.fromEntries(seatsAt(t).map((s) => [s, seated(t.seats[s])])),
   }));
   return { players, seeks: open, games, tables: open4 };
@@ -526,7 +528,11 @@ function cancelChallenge(io, socket, payload) {
 // how a friend partners you. The fourth person to sit starts the game. Where
 // LorFish can take a seat (hasSeatBots: every team game), the host may start
 // it sooner, LorFish in the empty seats at the table's level; elsewhere a
-// table waits for four people. A player holds one seat anywhere (sitting elsewhere
+// table waits for four people. The host may ask for random seats (`seating`
+// 'random'): then where people sit is only their place at the table, and the
+// start shuffles everyone, LorFish's seats too, into the seats at random —
+// in Bughouse that mixes the teams as well as the boards and colours. A
+// player holds one seat anywhere (sitting elsewhere
 // gives up the old one), loses it on going offline or starting another game,
 // and a table closes when its host leaves it. Like seeks, nothing here
 // outlives a restart.
@@ -574,10 +580,39 @@ function createTable(io, socket, payload) {
     // LorFish's level and pace for the empty seats, where it may take them.
     level: hasSeatBots(variant) ? resolveAiLevel(payload && payload.level) : null,
     pace: hasSeatBots(variant) ? resolveBotPace(payload && payload.pace) : null,
+    seating: payload && payload.seating === "random" ? "random" : "chosen",
     seats,
   };
   tables.set(table.id, table);
   broadcastState(io);
+}
+
+// A table opened for people rather than by one: "Play again" after a team
+// game that not everyone wanted (again.js). `seats` maps each seat to the
+// user id sitting there, or null; the first seated is the host. Whoever is
+// offline or already in a game is left out, and loses any seat they held
+// elsewhere. Returns the table, or null if nobody is left to sit.
+function openTable(io, { variant, tc, level, pace, seats }) {
+  const placed = Object.fromEntries(SEATS[variant].map((s) => [s, null]));
+  for (const s of SEATS[variant]) {
+    const id = seats[s];
+    if (id == null || !socketFor(id) || rooms.liveGameOf(id)) continue;
+    leaveSeat(id);
+    const entry = presence.get(id);
+    placed[s] = { userId: id, username: entry.username, rating: entry.rating };
+  }
+  const host = SEATS[variant].map((s) => placed[s]).find(Boolean);
+  if (!host) return null;
+  const table = {
+    id: genId(), hostId: host.userId, variant, tc: resolveTimeControl(tc).key,
+    level: hasSeatBots(variant) ? resolveAiLevel(level) : null,
+    pace: hasSeatBots(variant) ? resolveBotPace(pace) : null,
+    seating: "chosen",
+    seats: placed,
+  };
+  tables.set(table.id, table);
+  broadcastState(io);
+  return table;
 }
 
 function sitAtTable(io, socket, payload) {
@@ -624,9 +659,13 @@ function startTable(io, table) {
   }
   tables.delete(table.id);
   const ai = queries.getUserByUsername.get(config.AI_USERNAME);
-  const sit = (s) => (table.seats[s]
+  const placed = (s) => (table.seats[s]
     ? { userId: table.seats[s].userId, username: table.seats[s].username }
     : { userId: ai.id, username: ai.username });
+  // Random seats: everyone, LorFish too, shuffled into the seats.
+  const order = seatsAt(table).map(placed);
+  if (table.seating === "random") shuffle(order);
+  const sit = (s) => order[seatsAt(table).indexOf(s)];
   const tc = resolveTimeControl(table.tc);
   if (isFourPlayer(table.variant)) {
     const seats = Object.fromEntries(seatsAt(table).map((s) => [s, sit(s)]));
@@ -637,6 +676,16 @@ function startTable(io, table) {
   }
   matchmaking.startBughouse(io, { teamA: [sit("A0"), sit("A1")], teamB: [sit("B0"), sit("B1")] },
     { initialMs: tc.initialMs, incrementMs: tc.incrementMs, botLevel: table.level, botPace: table.pace });
+}
+
+// Shuffle a list in place with crypto's numbers: seats are drawn on the
+// server, where nobody can steer them.
+function shuffle(list) {
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [list[i], list[j]] = [list[j], list[i]];
+  }
+  return list;
 }
 
 // Called when a game starts or ends so the lobby's "playing" badges refresh
@@ -692,11 +741,13 @@ module.exports = {
   declineChallenge,
   cancelChallenge,
   createTable,
+  openTable,
   sitAtTable,
   leaveTable,
   startTableNow,
   refresh,
   nudge,
+  shuffle,
   notifyUser,
   ratingChanged,
 };

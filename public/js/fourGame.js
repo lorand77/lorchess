@@ -466,6 +466,66 @@ function moveSound(entry) {
   if (checked().length) return play(sounds.Check);
   play(entry.captured ? sounds.Capture : sounds.Move);
 }
+// The result card (resultCard.js) at the end: your team's result, or in
+// free-for-all your place, each seat with its player (and points), and what
+// next: play again with the same four (again.js on the server), say no, a new
+// table in the lobby, or the replay. Watching: the replay only.
+function showResultCard(info) {
+  if (typeof ResultCard === 'undefined' || !info) return;
+  let outcome = 'over', headline;
+  const players = COLORS.map((c) => ({ label: NAMES[c], name: (seats && seats[c] && seats[c].name) || '?' }));
+  if (info.result === '*') headline = 'Game aborted';
+  else if (ffa) {
+    const places = game.standings();
+    const mine = me && places.find((x) => x.color === me);
+    const first = places.filter((x) => x.place === 1).map((x) => NAMES[x.color]);
+    if (mine) {
+      outcome = mine.place === 1 ? 'win' : 'loss';
+      headline = mine.place === 1 ? (first.length > 1 ? 'You shared first!' : 'You won!') : `You finished ${FourPlayer.placeText(mine.place)}`;
+    } else headline = `${first.join(' and ')} won`;
+    for (const p of players) {
+      const st = places.find((x) => NAMES[x.color] === p.label);
+      if (st) p.name += ` · ${FourPlayer.placeText(st.place)}, ${pointsText(st.points)}`;
+    }
+  } else {
+    const winners = info.result === '1-0' ? 0 : info.result === '0-1' ? 1 : null;
+    if (winners === null) { outcome = 'draw'; headline = 'Draw'; }
+    else if (me) {
+      outcome = FourPlayer.teamOf(me) === winners ? 'win' : 'loss';
+      headline = outcome === 'win' ? 'Your team won!' : 'Your team lost';
+    } else headline = `${TEAM_NAMES[winners]} won`;
+  }
+  const buttons = [];
+  if (me) {
+    buttons.push({ label: 'Play again', primary: true, id: 'resultAgainBtn', onClick: (btn) => teamAgain('again:request', btn) });
+    buttons.push({ label: 'No thanks', id: 'resultNoBtn', onClick: (btn) => teamAgain('again:decline', btn) });
+    buttons.push({ label: 'New game', href: '/lobby.html?' + new URLSearchParams({ variant: ffa ? 'fourplayer_ffa' : 'fourplayer' }) });
+  }
+  if (info.result !== '*') buttons.push({ label: 'Replay', href: '/fourReplay.html?id=' + gameId });
+  ResultCard.show({ outcome, headline, how: ResultCard.howText(info.termination), players, buttons });
+}
+
+// "Play again": ask, or say no; the answers come as again:status and again:off.
+function teamAgain(event, btn) {
+  socket.emit(event, { gameId }, (resp) => {
+    if (!resp || !resp.ok) return ResultCard.setNote((resp && resp.error) || 'Could not ask.');
+    btn.disabled = true;
+    if (event === 'again:request') ResultCard.setNote('Waiting for the others…');
+  });
+}
+function againNote(info) {
+  if (!info) return;
+  if (info.reason !== undefined) {
+    ResultCard.setNote(info.reason + (info.table ? ' Your table is open in the lobby, with the seats of those who said yes.' : ''));
+    for (const id of ['resultAgainBtn', 'resultNoBtn']) {
+      const b = document.getElementById(id);
+      if (b) b.disabled = true;
+    }
+    return;
+  }
+  ResultCard.setNote(`Playing again: ${info.accepted.join(', ')}` + (info.waiting.length ? ` · waiting for ${info.waiting.join(', ')}` : ''));
+}
+
 function outcomeSound(res) {
   if (ffa) {
     const mine = me && game.standings().find((s) => s.color === me);
@@ -646,7 +706,10 @@ function start() {
     if (info.clocks) setClocks(info.clocks, false);
     outcomeSound(info.result);
     render();
+    showResultCard(info);
   });
+  socket.on('again:status', againNote);
+  socket.on('again:off', againNote);
   const seatName = (c) => (!ffa && me && c === FourPlayer.partnerOf(me) ? 'Your partner' : NAMES[c] || 'A player');
   socket.on('opponent:disconnected', (info) => {
     const secs = Math.round((info.graceMs || 0) / 1000);
@@ -657,6 +720,7 @@ function start() {
   socket.on('lobby:error', (info) => notice((info && info.error) || 'Request refused.'));
   socket.on('achievements:earned', (info) => {
     if (info && typeof AchievementToast !== 'undefined') AchievementToast.show(info.list);
+    if (info && typeof ResultCard !== 'undefined') ResultCard.addBadges(info.list);
   });
   // A player on this page who opens another game elsewhere goes there.
   socket.on('game:start', (info) => {

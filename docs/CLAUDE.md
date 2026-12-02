@@ -31,7 +31,8 @@ under `src/game/`, `src/shared/` or `public/js/ui.js`.
   boards), `src/game/bots.js` runs LorFish on the server, in worker threads,
   for the seats it fills. Four-player chess (Teams, or free-for-all):
   `src/game/fourGames.js` stores a game's four seats and clocks; its room is
-  an ordinary room with four colours.
+  an ordinary room with four colours. `src/game/again.js` plays a team game
+  again with everyone who was at it.
   `src/log.js` is the logger; `src/health.js` answers
   `GET /health` for the uptime check, ahead of the session middleware.
 - `src/shared/` — engine and catalogues loaded by browser, Web Worker and Node
