@@ -156,9 +156,11 @@ function applyMove(rmove, record, opts) {
   // Our turn now: the queued premove is consumed here, played or not.
   const queued = chess.turn === humanColor ? premove : null;
   if (queued) premove = null;
+  // Recorded before anything is drawn: a page that fails to draw must not
+  // also lose the move, or the end of the game, from the record.
+  if (record) recordApplied(san, move, !!(opts && opts.premove));
   render();
   syncUndoButton();
-  if (record) recordApplied(san, move, !!(opts && opts.premove));
   // A premove played at once leaves no turn to spin the wheel for.
   if (!(queued && playPremove(queued))) spinDeal();
 }
@@ -814,9 +816,9 @@ function render() {
     } else if ((chess.isCaptureFlag || chess.isHidden) && !chess.isInsufficientMaterial() && chess.legalMoves().length === 0) {
       // A side with no move has lost.
       s += ` — ${chess.turn === W ? 'Black' : 'White'} wins: ${chess.turn === W ? 'White' : 'Black'} is out of moves!`;
-    } else if (chess.hordeCaptured()) {
+    } else if (chess.isHorde && chess.hordeCaptured()) {
       s += ' — Black wins: the horde is captured!';
-    } else if (chess.raceOutcome()) {
+    } else if (chess.isRacingKings && chess.raceOutcome()) {
       // Racing Kings: a king on the eighth rank, or both.
       const race = chess.raceOutcome();
       s += race === 'draw' ? ' — Both kings reached the eighth rank' : ` — ${race === W ? 'White' : 'Black'} wins the race!`;

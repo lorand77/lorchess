@@ -242,3 +242,28 @@ test("a premove plays when the turn comes, or is dropped", async (t) => {
   assert.match(await black.locator("#turn").textContent(), /^Turn: Black — your move$/);
 });
 
+
+// A game against LorFish that ends in mate is recorded as over, the mating
+// move with it. (Drawing the result used to throw — it asked the engine about
+// Horde and Racing Kings, which infinite chess's engine knows nothing of —
+// before the page had recorded the move, so the game stayed in progress
+// without it.)
+test("mating LorFish records the move and the result", async (t) => {
+  const { page } = await signedInPage(browser, srv.baseUrl, t);
+  await page.goto(srv.baseUrl + "/game.html?mode=ai&level=beginner&color=w&variant=infinite");
+  await page.waitForFunction(() => gameStore.currentId() != null && !thinking);
+  const gameId = await page.evaluate(() => gameStore.currentId());
+  // The rook cage: Black's king boxed in by four far rooks, a fifth to mate.
+  await page.evaluate(() => {
+    chess.loadFen("w 0/100 1 (8|1) checkmate k5,5|R4,100|R6,100|R100,4|R100,6|R150,10|K-50,-50");
+    const mate = chess.findMove({ x: 150, y: 10 }, { x: 150, y: 5 });
+    doHumanMove(mate);
+  });
+  await page.waitForFunction(() => pvpResult === null && chess.isGameOver());
+  assert.match(await page.locator("#status").textContent(), /White wins/);
+  const row = () => db().prepare("SELECT status, result, termination FROM games WHERE id = ?").get(gameId);
+  const end = Date.now() + 5000;
+  while (row().status === "active" && Date.now() < end) await new Promise((r) => setTimeout(r, 50));
+  assert.deepEqual(row(), { status: "finished", result: "1-0", termination: "checkmate" });
+  assert.equal(db().prepare("SELECT uci FROM moves WHERE game_id = ? ORDER BY ply DESC LIMIT 1").get(gameId).uci, "150,10>150,5");
+});
