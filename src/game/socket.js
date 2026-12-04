@@ -70,7 +70,6 @@ const sidesApart = (room) => room.chess.isFog || room.chess.isHidden;
 // Hidden Armies: what isn't sent by the end of setup time, plus this much for
 // a page that sends its board as its own clock runs out, is the usual setup.
 const SETUP_GRACE_MS = 3000;
-const STANDARD_SETUP = "rnbqkbnrpppppppp........";
 
 // Pending rematch offers for FINISHED games, keyed by the old gameId. The room
 // is gone by then (concludeGame drops it), so this holds the offering sockets
@@ -673,7 +672,9 @@ function hiddenState(state, room, side) {
     };
   }
   const view = room.chess.hiddenView(side);
-  const sans = room.sans.map((san, i) => (room.chess.history[i].turn === side || room.chess.history[i].captured ? san : null));
+  // Hidden Fortress: a piece a mine destroyed is shown too.
+  const shown = (h) => h.turn === side || !!h.captured || !!h.mine;
+  const sans = room.sans.map((san, i) => (shown(room.chess.history[i]) ? san : null));
   return { ...state, fen: view.fen, view, sees: side, sans, moves: null, startFen: null };
 }
 
@@ -683,7 +684,9 @@ function hiddenState(state, room, side) {
 function hiddenMoveFor(room, side, mover, move, san, sent) {
   const view = room.chess.hiddenView(side);
   const mine = side === mover;
-  const captured = !!room.chess.history[room.chess.history.length - 1].captured;
+  const last = room.chess.history[room.chess.history.length - 1];
+  // A capture shows the piece that made it, and so does a mine that destroys it.
+  const captured = !!last.captured || !!last.mine;
   return {
     from: mine && sent.from !== undefined ? sent.from : move.from,
     to: mine && sent.to !== undefined ? sent.to : move.to,
@@ -699,7 +702,7 @@ function hiddenMoveFor(room, side, mover, move, san, sent) {
 }
 
 // ---- Hidden Armies: setting up ----
-// Each player sends their setup once (Chess.hiddenSetupError says whether it
+// Each player sends their setup once (Chess.setupError says whether it
 // may stand); everyone hears who is ready, never what they set up. When both
 // have, or setup time runs out (anything not sent then is the usual setup),
 // the start is made from the two, written to the games row, and each side
@@ -717,7 +720,7 @@ function handleSetup(io, socket, payload, ack) {
   if (!color) return reply(ack, { ok: false, error: "You are not a player in this game." });
   if (room.setup[color]) return reply(ack, { ok: false, error: "Your army is set up already." });
   const setup = payload && payload.setup;
-  const error = Chess.hiddenSetupError(setup);
+  const error = Chess.setupError(room.variant, setup);
   if (error) return reply(ack, { ok: false, error });
   room.setup[color] = setup;
   io.to(`game:${room.gameId}`).emit("setup:ready", { gameId: room.gameId, color });
@@ -727,7 +730,8 @@ function handleSetup(io, socket, payload, ack) {
 
 function finishSetup(io, room) {
   if (!room.setup || room.status !== "active" || rooms.getRoom(room.gameId) !== room) return;
-  const fen = Chess.hiddenSetupFen(room.setup.w || STANDARD_SETUP, room.setup.b || STANDARD_SETUP);
+  const usual = Chess.standardSetup(room.variant);
+  const fen = Chess.setupFen(room.variant, room.setup.w || usual, room.setup.b || usual);
   room.chess.loadFen(fen);
   room.startFen = fen;
   queries.updateGameStart.run(fen, fen, room.gameId);

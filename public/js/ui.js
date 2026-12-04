@@ -747,8 +747,10 @@ function render() {
     hints: infinite ? infiniteHints() : duckPick ? new Map([...duckPick.squares].map((sq) => [sq, 'duck'])) : selectionHints(),
     // Duck Chess: the duck, where it stands until this turn moves it.
     duck: !infinite && chess.isDuck ? chess.duck : null,
-    // Capture the Flag: each king is a flag.
-    flags: !infinite && chess.isCaptureFlag,
+    // Capture the Flag and Hidden Fortress: each king is a flag.
+    flags: !infinite && (chess.isCaptureFlag || chess.isFortress || (!!setupMode && gameVariant === 'fortress')),
+    // Hidden Fortress: your own mines, never the other side's.
+    mines: infinite ? null : setupMode ? setupMines() : chess.mines ? new Set(chess.mines[humanColor]) : null,
     animation: moveAnim,
   });
   if (!animating) moveAnim = null;
@@ -758,7 +760,8 @@ function render() {
   if (setupMode) {
     turnEl.textContent = spectating ? 'The players are setting up their armies…'
       : setupMode.sent ? 'Your army is ready — waiting for your opponent…'
-        : 'Set up your army: click two squares in your three ranks to swap them';
+        : gameVariant === 'fortress' ? 'Set up your fortress: pick from the palette and click a square, or click two squares to swap them'
+          : 'Set up your army: click two squares in your three ranks to swap them';
     turnEl.className = '';
   } else if (thinking) {
     turnEl.textContent = 'LorFish is thinking…'
@@ -808,7 +811,7 @@ function render() {
       s += ` — ${chess.turn === W ? 'White' : 'Black'} wins with ${how} left!`;
     } else if ((chess.isFog || chess.isDuck || chess.isHidden) && (chess.kingMissing(W) || chess.kingMissing(B))) {
       // Fog of War and Duck Chess are won by taking the king.
-      s += ` — ${chess.kingMissing(B) ? 'White' : 'Black'} wins: king captured!`;
+      s += ` — ${chess.kingMissing(B) ? 'White' : 'Black'} wins: ${chess.isFortress ? 'flag' : 'king'} captured!`;
     } else if (chess.isFog && chess.legalMoves().length === 0) {
       s += ' — no moves left';
     } else if (chess.isDuck && chess.legalMoves().length === 0) {
@@ -1313,12 +1316,13 @@ function doHumanMove(move, opts) {
 // Before move 1 each player arranges their sixteen pieces on their own three
 // nearest ranks: click one square and another to swap them, or start from the
 // usual setup or a random one. The draft is 24 characters, the back rank
-// first (Chess.hiddenSetupError). Against LorFish, Ready starts the game with
+// first (Chess.setupError). Against LorFish, Ready starts the game with
 // a random army for LorFish; between people it is sent to the server, which
 // starts the game once both are in (setup:done) or the setup time is up, and
 // the page sends whatever it has as its own clock runs out.
-const HIDDEN_STANDARD = 'rnbqkbnrpppppppp........';
-let setupMode = null;   // { draft, picked: index or null, ai, sent, ready: { w, b }, endsAt }
+// Hidden Fortress sets up the same way, plus a palette to buy pieces with
+// (a type, the flag "k", a mine "*", or "." to clear) on its 39 points.
+let setupMode = null;   // { draft, picked: index or null, tool, ai, sent, ready: { w, b }, endsAt }
 let setupSend = null;   // (draft) => void: sends it to the server (initPvp sets it)
 let setupTimer = null;
 
@@ -1335,15 +1339,27 @@ function setupPieces() {
   if (spectating) return pieces;
   setupSquares(humanColor).forEach((sq, i) => {
     const t = setupMode.draft[i];
-    if (t !== '.') pieces[sq] = { t, c: humanColor };
+    if (t !== '.' && t !== '*') pieces[sq] = { t, c: humanColor };
   });
   return pieces;
+}
+
+// Hidden Fortress: the mines in the draft, while setting up.
+function setupMines() {
+  if (!setupMode || spectating) return null;
+  return new Set(setupSquares(humanColor).filter((sq, i) => setupMode.draft[i] === '*'));
 }
 
 function setupClick(sq) {
   if (spectating || setupMode.sent) return;
   const i = setupSquares(humanColor).indexOf(sq);
-  if (i < 0) setupMode.picked = null;
+  if (i >= 0 && setupMode.tool) {
+    // Hidden Fortress: place what the palette holds (or clear the square).
+    const d = setupMode.draft.split('');
+    d[i] = setupMode.tool;
+    setupMode.draft = d.join('');
+    setupMode.picked = null;
+  } else if (i < 0) setupMode.picked = null;
   else if (setupMode.picked == null) setupMode.picked = i;
   else {
     const d = setupMode.draft.split('');
@@ -1359,11 +1375,16 @@ function renderSetupPanel() {
   if (!el) return;
   el.hidden = !setupMode;
   if (!setupMode) return;
-  const error = Chess.hiddenSetupError(setupMode.draft);
+  const error = Chess.setupError(gameVariant, setupMode.draft);
   const theirs = humanColor === W ? B : W;
+  const fortress = gameVariant === 'fortress';
+  const task = fortress
+    ? 'Buy your army on 39 points and place it, your flag and two mines on your three nearest ranks — no pawn on the back rank.'
+    : 'Arrange your sixteen pieces on your three nearest ranks — no pawn on the back rank.';
   document.getElementById('setupText').textContent = spectating ? 'Each player arranges their army in secret.'
-    : setupMode.ai ? 'Arrange your sixteen pieces on your three nearest ranks — no pawn on the back rank. LorFish sets up at random.'
-      : `Arrange your sixteen pieces on your three nearest ranks — no pawn on the back rank. Your opponent ${setupMode.ready[theirs] ? 'is ready' : 'is still setting up'}.`;
+    : setupMode.ai ? `${task} LorFish sets up at random.`
+      : `${task} Your opponent ${setupMode.ready[theirs] ? 'is ready' : 'is still setting up'}.`;
+  renderSetupPalette(fortress && !spectating && !setupMode.sent);
   document.getElementById('setupError').textContent = setupMode.sent ? '' : error || '';
   for (const id of ['setupStandardBtn', 'setupRandomBtn', 'setupReadyBtn']) {
     const b = document.getElementById(id);
@@ -1372,6 +1393,43 @@ function renderSetupPanel() {
   }
   document.getElementById('setupReadyBtn').disabled = setupMode.sent || !!error;
   renderSetupClock();
+}
+
+// Hidden Fortress: the palette (each piece with its price, the flag, a mine,
+// and Remove) and what the army costs so far. A tool picked is placed with a
+// click on a square; picked again, it is put down, and clicks swap again.
+const PALETTE = [['p', 1], ['n', 3], ['b', 3], ['r', 5], ['q', 9], ['k', 0], ['*', 0], ['.', 0]];
+function renderSetupPalette(on) {
+  const box = document.getElementById('setupPalette');
+  const budget = document.getElementById('setupBudget');
+  box.hidden = !on;
+  budget.hidden = !on;
+  if (!on) return;
+  box.innerHTML = '';
+  for (const [t, price] of PALETTE) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.tool = t;
+    b.classList.toggle('on', setupMode.tool === t);
+    if (t === '*') b.textContent = '💣 Mine';
+    else if (t === '.') b.textContent = '✕ Remove';
+    else {
+      const img = document.createElement('img');
+      img.src = pieceImgSrc({ c: humanColor, t });
+      img.alt = t === 'k' ? 'flag' : PIECE_NAMES[t];
+      b.appendChild(img);
+      b.appendChild(document.createTextNode(t === 'k' ? 'Flag' : String(price)));
+    }
+    b.addEventListener('click', () => {
+      setupMode.tool = setupMode.tool === t ? null : t;
+      setupMode.picked = null;
+      render();
+    });
+    box.appendChild(b);
+  }
+  const d = setupMode.draft;
+  const count = (ch) => [...d].filter((x) => x === ch).length;
+  budget.textContent = `Army: ${Chess.fortressCost(d)} of 39 points · flag ${count('k') === 1 ? '✓' : count('k')} · mines ${count('*')} of 2`;
 }
 
 function renderSetupClock() {
@@ -1383,12 +1441,12 @@ function renderSetupClock() {
   // Out of time: send what is on the board, or the usual setup if that
   // can't stand.
   if (left === 0 && !setupMode.sent && !spectating && setupSend) {
-    setupReady(Chess.hiddenSetupError(setupMode.draft) ? HIDDEN_STANDARD : setupMode.draft);
+    setupReady(Chess.setupError(gameVariant, setupMode.draft) ? Chess.standardSetup(gameVariant) : setupMode.draft);
   }
 }
 
 function setupReady(draft) {
-  if (!setupMode || setupMode.sent || Chess.hiddenSetupError(draft)) return;
+  if (!setupMode || setupMode.sent || Chess.setupError(gameVariant, draft)) return;
   setupMode.draft = draft;
   setupMode.picked = null;
   if (setupMode.ai) return beginHiddenAiGame(draft);
@@ -1400,8 +1458,8 @@ function setupReady(draft) {
 // Against LorFish: the game starts from your setup and a random one for
 // LorFish, and is stored like any AI game from its start position.
 function beginHiddenAiGame(draft) {
-  const lorfish = Chess.randomHiddenSetup();
-  const fen = humanColor === W ? Chess.hiddenSetupFen(draft, lorfish) : Chess.hiddenSetupFen(lorfish, draft);
+  const lorfish = Chess.randomSetup(gameVariant);
+  const fen = humanColor === W ? Chess.setupFen(gameVariant, draft, lorfish) : Chess.setupFen(gameVariant, lorfish, draft);
   setupMode = null;
   chess.loadFen(fen);
   startFullmove = chess.fullmove;
@@ -1415,20 +1473,20 @@ function beginHiddenAiGame(draft) {
 function applySetupState(setup) {
   if (!setup) { setupMode = null; return; }
   setupMode = {
-    draft: setup.mine || HIDDEN_STANDARD, picked: null, ai: false, sent: !!setup.mine,
+    draft: setup.mine || Chess.standardSetup(gameVariant), picked: null, tool: null, ai: false, sent: !!setup.mine,
     ready: { ...setup.ready }, endsAt: Date.now() + setup.msLeft,
   };
 }
 
 document.getElementById('setupStandardBtn').addEventListener('click', () => {
   if (!setupMode || setupMode.sent) return;
-  setupMode.draft = HIDDEN_STANDARD;
+  setupMode.draft = Chess.standardSetup(gameVariant);
   setupMode.picked = null;
   render();
 });
 document.getElementById('setupRandomBtn').addEventListener('click', () => {
   if (!setupMode || setupMode.sent) return;
-  setupMode.draft = Chess.randomHiddenSetup();
+  setupMode.draft = Chess.randomSetup(gameVariant);
   setupMode.picked = null;
   render();
 });
@@ -1641,7 +1699,7 @@ async function startNewGame() {
   if (opening === 'setup') {
     chess.reset();
     startFen = null;
-    setupMode = { draft: HIDDEN_STANDARD, picked: null, ai: true, sent: false, ready: { w: false, b: false }, endsAt: null };
+    setupMode = { draft: Chess.standardSetup(gameVariant), picked: null, tool: null, ai: true, sent: false, ready: { w: false, b: false }, endsAt: null };
     refreshGameState();
     return Promise.resolve();
   }
@@ -2192,7 +2250,7 @@ function showFogSides(state, pick) {
   const box = document.getElementById('fogSides');
   if (!box) return;
   if (pick) fogSidePick = pick;
-  const on = !!state && (state.variant === 'fog' || state.variant === 'hidden') && state.status === 'active';
+  const on = !!state && (state.variant === 'fog' || startOf(state.variant) === 'setup') && state.status === 'active';
   box.hidden = !on;
   if (!on) return;
   for (const b of box.querySelectorAll('button[data-side]')) {

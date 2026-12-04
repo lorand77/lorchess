@@ -649,10 +649,13 @@ const LorFish = {
       const san = chess.moveToSan(m);
       chess.makeMove(m);
       const floor = prune ? top - reach - 1 : -Infinity;
-      const raw = -this.negamax(chess, effDepth - 1, -Infinity, -floor);
+      let raw = -this.negamax(chess, effDepth - 1, -Infinity, -floor);
       chess.undoMove();
       if (raw > top) top = raw;
       // Skip the jitter on mate scores so the fastest mate is always chosen.
+      // Hidden Fortress: what landing there may cost (mineRisk), as the
+      // board searched can't know it.
+      if (o.rootRisk) raw -= o.rootRisk(m);
       const jitter = (noise && raw < 99000) ? Math.floor(rng() * 21) - 10 : 0;
       const v = raw + jitter;
       if (!best || v > best.v) best = { move: m, san, raw, v };
@@ -686,7 +689,8 @@ const LorFish = {
     // found there, which is legal on the real board too: its own pieces and
     // the squares taken are the same.
     if (chess.isHidden && !chess.hiddenSeen && !chess.guessed) {
-      const m = this.getBestMove(this.hiddenGuess(chess, chess.turn), depth, opts);
+      const risk = chess.isFortress ? this.mineRisk(chess, chess.turn) : null;
+      const m = this.getBestMove(this.hiddenGuess(chess, chess.turn), depth, risk ? { ...opts, rootRisk: risk } : opts);
       return m && chess.findMove(m.from, m.to, m.promo);
     }
     const t0 = performance.now();
@@ -708,6 +712,30 @@ const LorFish = {
     // Hand and Brain Duel: the move, then the type the other side must move.
     if (chess.isHandBrainDuel) return chess.withName(best.move, this.pickName(chess, best.move, opts));
     return best.move;
+  },
+
+  // Hidden Fortress: the other side's mines are hidden, so a root move that
+  // lands where one may be is charged the moving piece's value times the
+  // chance of one there. Only what `side` may know: a mine lies on a square
+  // of the other side's three ranks that was empty at the start
+  // (chess.startEmpty) and that none of `side`'s pieces has landed on since
+  // (it would have gone off), and there are two less those already set off.
+  mineRisk(chess, side) {
+    const enemy = side === W ? B : W;
+    const zone = (sq) => (enemy === W ? sq >> 3 : 7 - (sq >> 3)) < 3;
+    const safe = new Set();
+    let spent = 0;
+    for (const h of chess.history) {
+      if (h.turn === side) safe.add(h.move.to);
+      if (h.mine && h.mine.color === enemy) spent++;
+    }
+    const empty = chess.startEmpty || [];
+    const could = new Set();
+    for (let sq = 0; sq < 64; sq++) if (zone(sq) && empty[sq] && !safe.has(sq)) could.add(sq);
+    const left = Math.max(0, 2 - spent);
+    if (!left || !could.size) return null;
+    const chance = Math.min(1, left / could.size);
+    return (m) => (could.has(m.to) ? Math.round(chance * (this.pieceValues[chess.squares[m.from].t] || 0)) : 0);
   },
 
   // Hidden Armies: the board as `side` might guess it, from what it has seen
@@ -735,15 +763,16 @@ const LorFish = {
     const guess = new Map();
     const give = (tok, t) => { guess.set(tok.sq, t); pool[t]--; };
     const open = () => tokens.filter((tok) => !guess.has(tok.sq));
-    if (pool.k > 0) {
+    if (chess.isFortress) this.fortressGuess(chess, enemy, tokens, guess);
+    else if (pool.k > 0) {
       const kings = open().filter((tok) => tok.could.includes('k'))
         .sort((a, b) => a.moves - b.moves || a.depth - b.depth || Math.abs((a.sq & 7) - 3.5) - Math.abs((b.sq & 7) - 3.5));
       if (kings.length) give(kings[0], 'k');
     }
-    for (const tok of open().filter((x) => x.could.includes('p')).sort((a, b) => b.depth - a.depth)) {
+    for (const tok of chess.isFortress ? [] : open().filter((x) => x.could.includes('p')).sort((a, b) => b.depth - a.depth)) {
       if (pool.p > 0) give(tok, 'p');
     }
-    for (const tok of open().sort((a, b) => a.could.length - b.could.length)) {
+    for (const tok of chess.isFortress ? [] : open().sort((a, b) => a.could.length - b.could.length)) {
       const t = ['q', 'r', 'b', 'n', 'k', 'p'].find((x) => pool[x] > 0 && tok.could.includes(x))
         || ['q', 'r', 'b', 'n'].find((x) => pool[x] > 0) || 'n';
       guess.set(tok.sq, t);
@@ -762,10 +791,43 @@ const LorFish = {
       if (empty) board += empty;
       if (r > 0) board += '/';
     }
-    const out = new Chess().setVariant('hidden');
-    out.loadFen(`${board} ${chess.turn === W ? 'w' : 'b'} - - ${chess.halfmove} ${chess.fullmove}`);
+    const out = new Chess().setVariant(chess.variant);
+    // Hidden Fortress: `side`'s own mines, which it knows, and none of the other's.
+    const mines = chess.mines ? ' ' + chess.minesField(side) : '';
+    out.loadFen(`${board} ${chess.turn === W ? 'w' : 'b'} - - ${chess.halfmove} ${chess.fullmove}${mines}`);
     out.guessed = true;
     return out;
+  },
+
+  // Hidden Fortress: the army was bought, so there is no list of sixteen to
+  // share out, only the budget: 39 less what the other side has lost and what
+  // it has shown. The flag never moves, so it is a token that hasn't, the
+  // deepest and most central. The rest, those its moves narrow down most
+  // first: pawns for tokens that could be pawns, off the back rank, while
+  // what is left to spend is under 3.5 a token; otherwise the cheapest piece
+  // its moves allow.
+  FORTRESS_COST: { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 },
+  fortressGuess(chess, enemy, tokens, guess) {
+    const cost = this.FORTRESS_COST;
+    let budget = 39;
+    for (const h of chess.history) {
+      if (h.captured && h.captured.c === enemy) budget -= cost[h.captured.t] || 0;
+      if (h.mine && h.mine.piece && h.mine.piece.c === enemy) budget -= cost[h.mine.piece.t] || 0;
+    }
+    for (const p of chess.squares) if (p && p.c === enemy && p.revealed) budget -= cost[p.t] || 0;
+    const flag = tokens.filter((tok) => tok.moves === 0 && tok.could.includes('k'))
+      .sort((a, b) => a.depth - b.depth || Math.abs((a.sq & 7) - 3.5) - Math.abs((b.sq & 7) - 3.5))[0];
+    if (flag) guess.set(flag.sq, 'k');
+    const rest = tokens.filter((tok) => !guess.has(tok.sq))
+      .sort((a, b) => a.could.length - b.could.length || b.depth - a.depth);
+    rest.forEach((tok, i) => {
+      const per = Math.max(0, budget) / (rest.length - i);
+      const t = tok.could.length === 1 ? tok.could
+        : tok.could.includes('p') && tok.depth > 0 && per < 3.5 ? 'p'
+          : ['n', 'b', 'r', 'q', 'p'].find((x) => tok.could.includes(x)) || 'n';
+      guess.set(tok.sq, t === 'k' ? 'n' : t);
+      budget -= cost[t] || 0;
+    });
   },
 
   // Hand and Brain Duel: which type to name for the other side after `move`.

@@ -395,6 +395,15 @@ html[data-board-style="slate"] :is(.square, .mini-square).dark   { background: v
 /* Duck Chess: the duck, and the squares it may be put on once a move is chosen. */
 .square img.duck-piece { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35)); }
 /* Capture the Flag: the marker on each king, which is a flag (gridBoardView flags). */
+.square .mine-marker {
+  position: absolute; bottom: 3%; left: 5%; z-index: 3; pointer-events: none;
+  font-size: calc(var(--sq) * 0.28); line-height: 1;
+}
+.setup-palette { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.setup-palette[hidden] { display: none; }
+.setup-palette button { margin: 0; padding: 2px 6px; display: inline-flex; align-items: center; gap: 3px; font-size: 12px; }
+.setup-palette button img { width: 28px; height: 28px; }
+.setup-palette button.on { outline: 2px solid var(--gold); }
 .square .flag-marker {
   position: absolute; top: 2%; right: 4%; z-index: 3; pointer-events: none;
   font-size: calc(var(--sq) * 0.26); line-height: 1;

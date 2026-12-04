@@ -9,7 +9,7 @@ repo are in `docs/CLAUDE.md`.
 LorChess is a chess web app. Signed-in users play **LorFish** (the built-in
 engine) or **each other in real time**, with server-side clocks and Elo, in
 standard chess, Chess960, Atomic, Pawn Wars, Crazyhouse, Antichess, King of
-the Hill, Three-check, Horde, Racing Kings, Gambling Madness, Hand and Brain Duel, Fog of War, Shadow Chess, Capture the Flag, Hidden Armies, Duck Chess or infinite chess, on a board with no edges, and in
+the Hill, Three-check, Horde, Racing Kings, Gambling Madness, Hand and Brain Duel, Fog of War, Shadow Chess, Capture the Flag, Hidden Armies, Hidden Fortress, Duck Chess or infinite chess, on a board with no edges, and in
 teams of two: Bughouse and four-player chess. Around the games: puzzles, an
 analysis board, achievements, friends, a leaderboard, spectating, in-game chat
 and a promo-code membership. Node.js + SQLite on the server, vanilla JS in the
@@ -31,7 +31,7 @@ browser, no build step.
 `src/shared/chess.js` is a framework-agnostic `Chess` class: move generation,
 legality, FEN, SAN, draw/mate detection, Chess960 castling from arbitrary
 squares, and the Atomic, Pawn Wars, Crazyhouse, Antichess, King of the Hill,
-Three-check, Horde, Racing Kings, Gambling Madness, Hand and Brain Duel, Fog of War, Shadow Chess, Capture the Flag, Hidden Armies, Duck Chess and Bughouse rule sets.
+Three-check, Horde, Racing Kings, Gambling Madness, Hand and Brain Duel, Fog of War, Shadow Chess, Capture the Flag, Hidden Armies, Hidden Fortress, Duck Chess and Bughouse rule sets.
 Infinite chess, whose board has no edges, has an engine of its own,
 `src/shared/infiniteChess.js`; `src/shared/engines.js` gives each game the one
 its variant needs. Four-player chess has a third, `src/shared/fourPlayer.js`. `src/shared/lorfish.js` is **LorFish**, a synchronous search
@@ -509,6 +509,54 @@ rank, and sees the other army only as blank tokens until a piece captures.
   Intermediate 15.5/24 (about 0.6 s a move), with random setups for both.
 - Casual, no review; tokens are `/assets/token-w.svg` and `token-b.svg`.
   Win badge: `hidden_wins`, "Ambush".
+
+**Hidden Fortress** is ours: Hidden Armies with three things more. Each
+player buys their army on 39 points (pawn 1, knight and bishop 3, rook 5,
+queen 9; the usual army costs exactly that), their king is a flag that
+never moves or captures and looks like any other token, and two mines a
+side lie hidden on empty squares of their owner's three ranks.
+
+- **Rules** (`isFortress`; `isHidden` is true for it too, so everything of
+  Hidden Armies' applies: tokens, reveals, no check, castling or en passant,
+  views, the setup phase, LorFish playing from what it sees). Taking the
+  flag wins (`"flag captured"`); a side with nothing but its flag, or no
+  move, has lost. An enemy piece that lands on a mine, by a quiet move or a
+  capture, is destroyed with it and the mine is spent (`histEntry.mine`,
+  which undo puts back); passing over one does nothing, and the owner's
+  pieces are safe on their own. SAN marks a blast "^" (`Nf6^`), and a blast
+  shows the piece destroyed to both, as a capture does (`taken` in the
+  view, and its SAN). The mines are part of the position (`positionKey`).
+- **Setups** are Hidden Armies' 24 characters with `k` the flag and `*` a
+  mine (`fortressSetupError`: one flag, two mines, the cost within the
+  budget, a piece besides the flag, no pawn on the back rank). The FEN
+  carries the mines as a last field, `m=c3,f3;c6,f6`, White's then Black's
+  (`readMines`, `minesField`); a side's view carries only its own. The
+  server and the pages ask `Chess.setupError` / `setupFen` / `isSetupFen` /
+  `standardSetup` / `randomSetup` with the variant, so the setup phase,
+  the AI game route and the badges serve both hidden variants alike. A
+  random setup is one of a few armies, the flag on the back rank with pawns
+  before it (a flag in the open went in a few moves in self-play).
+- **The page**: the setup board adds a palette (each piece with its price,
+  the flag, a mine, Remove) and the running cost ("Army: 37 of 39 points ·
+  flag ✓ · mines 2 of 2"); a tool picked is placed with a click. In play,
+  your mines are marked 💣 and your flag 🚩.
+- **LorFish**: its guess (`fortressGuess`) has no list of sixteen to share
+  out, only the budget less what is taken and shown: the flag is a token
+  that has never moved, deepest and most central; the rest are pawns where
+  they could be and points are short, else the cheapest piece their moves
+  allow. Its own mines are on the board it searches, the other side's not;
+  instead each root move is charged its piece's value times the chance of a
+  mine where it lands (`mineRisk`, through `searchRoot`'s `rootRisk`): two
+  less those set off, over the squares of the other side's ranks that were
+  empty at the start (`startEmpty`) and that none of its pieces has landed
+  on. Against itself without that charge it scored 19 of 40, about even:
+  most games are decided at the flag before many mines are in play. The
+  levels part only at the bottom: Beginner beat Novice 19/22, Casual
+  Beginner 22/32; Intermediate and Advanced played Casual and each other
+  about evenly (13/24, 9/16), random armies and hidden flags leaving much to
+  luck.
+- Casual, no review, no material badges (the armies differ by design). Win
+  badge: `fortress_wins`, "Siege Breaker".
 
 **Capture the Flag** is ours: each king is a flag that never moves,
 captures or castles, and taking it wins, recorded as `"flag captured"`. There

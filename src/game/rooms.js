@@ -40,7 +40,7 @@ function dealTurn(room) {
 // Hidden Armies: how long the players have to set up their armies, from
 // when the game is made (or rebuilt after a restart, which starts it again).
 const SETUP_MS = 120000;
-// A setup phase: each side's setup once sent (Chess.hiddenSetupError), and
+// A setup phase: each side's setup once sent (Chess.setupError), and
 // when the time is up; whatever isn't sent by then is the usual setup.
 function newSetup() {
   return { w: null, b: null, endsAt: Date.now() + SETUP_MS };

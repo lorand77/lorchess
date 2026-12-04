@@ -97,7 +97,7 @@ router.post("/", (req, res) => {
   else if (opening === "setup") {
     // Hidden Armies: both armies as the page set them up (the player's, and
     // LorFish's drawn at random).
-    if (!Chess.isHiddenSetupFen(given)) {
+    if (!Chess.isSetupFen(variant, given)) {
       return res.status(400).json({ error: `${aGame(variant)} starts from both armies' setups.` });
     }
     fen = given;
@@ -160,7 +160,7 @@ function withSeats(games) {
     ...(isFourPlayer(g.variant) ? { seats: seatsOf(g) } : {}),
     ...(g.variant === "fog" && g.mode === "pvp" && g.status === "active" ? { current_fen: null } : {}),
     // Hidden Armies likewise, and its start, which shows the other army.
-    ...(g.variant === "hidden" && g.mode === "pvp" && g.status === "active" ? { current_fen: null, start_fen: null } : {}),
+    ...(startOf(g.variant) === "setup" && g.mode === "pvp" && g.status === "active" ? { current_fen: null, start_fen: null } : {}),
   }));
 }
 
@@ -224,10 +224,10 @@ router.get("/:id", (req, res) => {
   // Hidden Armies between people, still being played: the position as the
   // player sees it (the other army as tokens), no start and no moves, which
   // would show the other army. Before both have set up there is no position.
-  if (game.variant === "hidden" && game.mode === "pvp" && game.status === "active") {
+  if (startOf(game.variant) === "setup" && game.mode === "pvp" && game.status === "active") {
     let view = null;
     if (game.start_fen) {
-      const real = createEngine("hidden");
+      const real = createEngine(game.variant);
       real.loadFen(game.start_fen);
       for (const m of queries.getMovesForGame.all(game.id)) real.makeMove(moveFromUci(real, m.uci));
       view = real.hiddenView(game.white_id === uid ? "w" : "b");

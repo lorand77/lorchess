@@ -124,6 +124,12 @@ const VARIANTS = [
   // LorFish plays from what it sees (LorFish.hiddenGuess).
   { key: 'hidden', label: 'Hidden Armies', standardSetup: false, reviewable: false, rateable: false,
     materialBadges: true, moveBadges: true, bot: true, freeSetup: true },
+  // Ours: Hidden Armies with an army bought on points, the king a hidden flag
+  // that never moves (taking it wins), and two hidden mines a side (chess.js
+  // isFortress). Set up in secret like Hidden Armies (`freeSetup`). The
+  // armies differ by design, so no material badges. Casual while new.
+  { key: 'fortress', label: 'Hidden Fortress', standardSetup: false, reviewable: false, rateable: false,
+    materialBadges: false, moveBadges: true, bot: true, freeSetup: true },
   // A move, then the duck to an empty square; the duck blocks every piece, and
   // taking the king wins (chess.js isDuck, chess.com's rules). Opens from the
   // standard setup; a handicap leaves the rule alone. Casual while new.

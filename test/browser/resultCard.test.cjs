@@ -9,6 +9,8 @@ const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const { startServer, openBrowser, signedInPage } = require("./helpers.cjs");
 const matchmaking = require("../../src/game/matchmaking");
+const rooms = require("../../src/game/rooms");
+const { db } = require("./helpers.cjs");
 const bots = require("../../src/game/bots");
 
 let srv, browser;
@@ -95,4 +97,10 @@ test("Bughouse against LorFish: the team's result, and Play again", async (t) =>
   await page.waitForURL((u) => u.href !== first && /game\.html\?id=\d+/.test(u.href));
   await page.waitForFunction(() => lastPvpState && lastPvpState.match && lastPvpState.match.board === 1);
   assert.equal(await page.evaluate(() => lastPvpState.yourColor), "b", "Black on board 2 this time");
+  // The new match's clocks and LorFish would keep running after the test.
+  const matchId = await page.evaluate(() => lastPvpState.match.id);
+  for (const { id } of db().prepare("SELECT id FROM games WHERE match_id = ?").all(matchId)) {
+    const room = rooms.getRoom(id);
+    if (room) { room.bots = null; rooms.clearTimers(room); rooms.deleteRoom(id); }
+  }
 });

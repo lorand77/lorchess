@@ -85,6 +85,8 @@ const ACHIEVEMENTS = [
     desc: "Win {n} Capture the Flag games.", tiers: [1, 10, 50] },
   { key: "hidden_wins", name: "Ambush", icon: "🥷", group: "formats",
     desc: "Win {n} Hidden Armies games.", tiers: [1, 10, 50] },
+  { key: "fortress_wins", name: "Siege Breaker", icon: "🏰", group: "formats",
+    desc: "Win {n} Hidden Fortress games.", tiers: [1, 10, 50] },
   { key: "duck_wins", name: "Odd Duck", icon: "🦆", group: "formats",
     desc: "Win {n} Duck Chess games.", tiers: [1, 10, 50] },
   { key: "bughouse_wins", name: "Tag Team", icon: "🤝", group: "formats",

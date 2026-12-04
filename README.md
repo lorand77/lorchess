@@ -22,7 +22,7 @@ time.
   only what your pieces reach), Shadow Chess (a moved piece leaves a square no one may land
   on for a while), Capture the Flag (the king is a flag that never moves;
   take it to win), Hidden Armies (set up in secret, play against blank
-  tokens), Duck Chess (a duck both sides move, blocking everything)
+  tokens), Hidden Fortress (buy your army, hide your flag and two mines), Duck Chess (a duck both sides move, blocking everything)
   and Infinite Chess (a board with no edges), and
   games for four with LorFish in any empty seat, playing on the server:
   Bughouse (two boards, two teams) and Four-Player Chess on chess.com's rules,
