@@ -36,7 +36,7 @@ const ACHIEVEMENTS = [
   { key: "puzzle_rating", name: "Puzzle Climber", icon: "📈", group: "milestones",
     desc: "Reach a puzzle rating of {n}.", tiers: [1400, 1600, 1800, 2100] },
   { key: "rating", name: "Rated Climber", icon: "🚀", group: "milestones",
-    desc: "Reach a game rating of {n}.", tiers: [1300, 1500, 1700, 2000] },
+    desc: "Reach a game rating of {n}, in any rated variant.", tiers: [1300, 1500, 1700, 2000] },
   { key: "daily_streak", name: "Daily Devotee", icon: "🔥", group: "milestones",
     desc: "Keep a daily puzzle streak of {n} days.", tiers: [3, 7, 30, 100] },
   { key: "sharpshooter", name: "Sharpshooter", icon: "🎯", group: "milestones",
@@ -52,7 +52,7 @@ const ACHIEVEMENTS = [
   { key: "rapid_wins", name: "Rapid Regular", icon: "⏱️", group: "formats",
     desc: "Win {n} rapid games (8 to 25 minutes).", tiers: [1, 10, 50] },
   { key: "well_rounded", name: "Well Rounded", icon: "🧭", group: "formats",
-    desc: "Win a game in every time control." },
+    desc: "Win a game at every speed: bullet, blitz, rapid and classical." },
   // One per variant in variants.js except Standard, which "Victorious" covers;
   // a unit test holds the two lists together.
   { key: "chess960_wins", name: "Shuffle Master", icon: "🔀", group: "formats",

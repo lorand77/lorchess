@@ -17,6 +17,10 @@
 //
 // The client is never trusted for the clock: `tc` is a key into the shared
 // time-control allowlist, and the resolved milliseconds are what get stored.
+//
+// Each rated variant has its own rating (ratings.js). The player list shows
+// Standard's; a seek, a challenge or a live game shows the one for its
+// variant, so a Chess960 seek carries its owner's Chess960 rating.
 
 const queries = require("../db/queries");
 const log = require("../log");
@@ -30,10 +34,11 @@ const { Chess } = require("../shared/chess");
 const handicap = require("../shared/handicap");
 const chess960 = require("../shared/chess960");
 const { resolveVariant, variantLabel, usesStandardSetup, isRateable, isTeamGame, isFourPlayer, hasSeatBots } = require("../shared/variants");
+const ratings = require("./ratings");
 
 const LOBBY_ROOM = "lobby";
 
-// userId -> { userId, username, rating, sockets: Map<socketId, socket> }
+// userId -> { userId, username, ratings: { <rated variant>: rating }, sockets: Map<socketId, socket> }
 const presence = new Map();
 // seekId -> { id, userId, username, rating, tc, rated, color, socketId }
 const seeks = new Map();
@@ -62,11 +67,10 @@ function connected(io, socket) {
 
   let entry = presence.get(socket.userId);
   if (!entry) {
-    const user = queries.getUserById.get(socket.userId);
     entry = {
       userId: socket.userId,
       username: socket.username,
-      rating: user ? user.rating : 1200,
+      ratings: ratingMap(socket.userId),
       sockets: new Map(),
     };
     presence.set(socket.userId, entry);
@@ -119,11 +123,21 @@ function dropOffersFor(io, userId) {
   for (const other of touched) pushChallenges(io, other);
 }
 
+// { <rated variant>: rating } for a user, as a presence entry caches it.
+function ratingMap(userId) {
+  return Object.fromEntries(Object.entries(ratings.ratingsOf(userId)).map(([v, r]) => [v, r.rating]));
+}
+
+// A presence entry's rating for a game in `variant`.
+function ratingIn(entry, variant) {
+  return entry ? entry.ratings[ratings.ratedVariant(variant)] : ratings.START;
+}
+
 // Elo moved: keep the cached rating in step, so the player list and any offer
 // made from now on carry the new number without waiting for a reconnect.
-function ratingChanged(userId, rating) {
+function ratingChanged(userId, variant, rating) {
   const entry = presence.get(userId);
-  if (entry) entry.rating = rating;
+  if (entry) entry.ratings[variant] = rating;
 }
 
 // Any socket belonging to a user (they may have several tabs open).
@@ -175,20 +189,19 @@ function snapshot() {
     .map((p) => ({
       userId: p.userId,
       username: p.username,
-      rating: p.rating,
+      rating: p.ratings.standard,
       member: members.has(p.userId),
       playing: busy.has(p.userId),
       gameId: busy.get(p.userId) || null,
     }))
     .sort((a, b) => b.rating - a.rating || a.username.localeCompare(b.username));
 
-  // Live games anyone may watch. Ratings come from presence when the player is
-  // connected (the usual case) and from the DB otherwise.
-  const ratingOf = (userId) => {
+  // Live games anyone may watch, each player with their rating in the game's
+  // variant: from presence when they are connected (the usual case) and from
+  // the DB otherwise.
+  const ratingOf = (userId, variant) => {
     const p = presence.get(userId);
-    if (p) return p.rating;
-    const u = queries.getUserById.get(userId);
-    return u ? u.rating : null;
+    return p ? ratingIn(p, variant) : ratings.ratingOf(userId, variant);
   };
   const ai = queries.getUserByUsername.get(config.AI_USERNAME).id;
   // A four-player game has its four `seats`, in turn order, where the others
@@ -201,7 +214,7 @@ function snapshot() {
       gameId: r.gameId,
       seats: r.colors.map((c) => Object.assign({
         color: c, userId: r.players[c], username: r.names[c], member: members.has(r.players[c]),
-        bot: r.players[c] === ai, rating: r.players[c] === ai ? null : ratingOf(r.players[c]),
+        bot: r.players[c] === ai, rating: r.players[c] === ai ? null : ratingOf(r.players[c], r.variant),
       }, r.ffa ? { points: r.chess.points[c], out: !!r.chess.out[c] } : {})),
       tc: r.timeControl,
       rated: false,
@@ -211,11 +224,11 @@ function snapshot() {
     } : {
       gameId: r.gameId,
       white: {
-        userId: r.players.w, username: r.names.w, rating: ratingOf(r.players.w),
+        userId: r.players.w, username: r.names.w, rating: ratingOf(r.players.w, r.variant),
         member: members.has(r.players.w),
       },
       black: {
-        userId: r.players.b, username: r.names.b, rating: ratingOf(r.players.b),
+        userId: r.players.b, username: r.names.b, rating: ratingOf(r.players.b, r.variant),
         member: members.has(r.players.b),
       },
       tc: r.timeControl,
@@ -398,7 +411,7 @@ function createSeek(io, socket, payload) {
     id: genId(),
     userId: socket.userId,
     username: socket.username,
-    rating: entry ? entry.rating : 1200,
+    rating: ratingIn(entry, norm.offer.variant),
     socketId: socket.id,
     ...norm.offer,
   };
@@ -467,7 +480,7 @@ function createChallenge(io, socket, payload) {
     id: genId(),
     fromId: socket.userId,
     fromName: socket.username,
-    fromRating: entry ? entry.rating : 1200,
+    fromRating: ratingIn(entry, norm.offer.variant),
     toId,
     toName: target.username,
     ...norm.offer,
@@ -557,7 +570,7 @@ function leaveSeat(userId) {
 
 function seatFor(socket) {
   const entry = presence.get(socket.userId);
-  return { userId: socket.userId, username: socket.username, rating: entry ? entry.rating : 1200 };
+  return { userId: socket.userId, username: socket.username, rating: ratingIn(entry, "standard") };
 }
 
 function createTable(io, socket, payload) {
@@ -599,7 +612,7 @@ function openTable(io, { variant, tc, level, pace, seats }) {
     if (id == null || !socketFor(id) || rooms.liveGameOf(id)) continue;
     leaveSeat(id);
     const entry = presence.get(id);
-    placed[s] = { userId: id, username: entry.username, rating: entry.rating };
+    placed[s] = { userId: id, username: entry.username, rating: entry.ratings.standard };
   }
   const host = SEATS[variant].map((s) => placed[s]).find(Boolean);
   if (!host) return null;

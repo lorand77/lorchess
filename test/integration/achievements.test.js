@@ -292,22 +292,25 @@ describe("awarding", () => {
 });
 
 describe("aggregate achievements", () => {
-  test("wins in every time control, both colours, and the tiers", () => {
+  test("wins at every speed, both colours, and the tiers", () => {
     const me = makeUser("me");
     const foe = makeUser("foe");
-    const win = (initialMs, asWhite = true) => recordGame({
-      white: asWhite ? me.id : foe.id, black: asWhite ? foe.id : me.id, initialMs,
+    const win = (initialMs, asWhite = true, incrementMs = 0) => recordGame({
+      white: asWhite ? me.id : foe.id, black: asWhite ? foe.id : me.id, initialMs, incrementMs,
       moves: ["e2e4", "e7e5"], result: asWhite ? "1-0" : "0-1", termination: "resign",
     });
     let keys = keysOf(achievements.onGameFinished(win(60000)), me.id);
     assert.ok(has(keys, "bullet_wins") && lacks(keys, "well_rounded", "both_colours"), keys);
-    achievements.onGameFinished(win(180000));
-    achievements.onGameFinished(win(300000));
+    achievements.onGameFinished(win(120000, true, 1000));   // 2+1: bullet too
+    achievements.onGameFinished(win(180000, true, 2000));
     keys = keysOf(achievements.onGameFinished(win(600000, false)), me.id);
-    assert.ok(has(keys, "well_rounded", "both_colours", "rapid_wins"), keys);
+    assert.ok(has(keys, "both_colours", "rapid_wins") && lacks(keys, "well_rounded"), keys);
+    keys = keysOf(achievements.onGameFinished(win(1800000)), me.id);
+    assert.ok(has(keys, "well_rounded"), "classical makes four speeds");
     const tiers = tiersOf(me.id);
     assert.equal(tiers.blitz_wins, 1);
-    assert.equal(tiers.wins, 1, "4 wins: still Bronze (10 for Silver)");
+    assert.equal(tiers.bullet_wins, 1, "two bullet wins: Bronze");
+    assert.equal(tiers.wins, 1, "5 wins: still Bronze (10 for Silver)");
     assert.equal(tiers.games_played, 1);
   });
 
@@ -544,12 +547,12 @@ describe("aggregate achievements", () => {
   test("the rating rollercoaster: up a hundred and back down within a day", () => {
     const me = makeUser("me");
     for (const [before, after] of [[1200, 1260], [1260, 1310], [1310, 1250], [1250, 1205]]) {
-      queries.insertRatingHistory.run(me.id, null, before, after);
+      queries.insertRatingHistory.run(me.id, null, "standard", before, after);
     }
     achievements.onVisit(me.id);
     assert.equal(tiersOf(me.id).rating_rollercoaster, 1);
     const climber = makeUser("me");
-    for (const [before, after] of [[1200, 1260], [1260, 1330]]) queries.insertRatingHistory.run(climber.id, null, before, after);
+    for (const [before, after] of [[1200, 1260], [1260, 1330]]) queries.insertRatingHistory.run(climber.id, null, "standard", before, after);
     achievements.onVisit(climber.id);
     assert.equal(tiersOf(climber.id).rating_rollercoaster, undefined);
   });

@@ -254,16 +254,29 @@ CREATE TABLE IF NOT EXISTS user_achievements (
 
 -- Every rated-game rating change, so "what was my rating before this game" and
 -- "how did my rating move today" have an answer. Written alongside the Elo
--- update; achievements read it.
+-- update; achievements read it. `variant` is the rating it moved (each rated
+-- variant has its own, see user_ratings), and counting a user's rows in one
+-- variant says how many rated games that rating has seen.
 CREATE TABLE IF NOT EXISTS rating_history (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id       INTEGER NOT NULL REFERENCES users(id),
   game_id       INTEGER REFERENCES games(id),
+  variant       TEXT    NOT NULL DEFAULT 'standard',
   rating_before INTEGER NOT NULL,
   rating_after  INTEGER NOT NULL,
   created_at    TEXT    NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_rating_history_user ON rating_history (user_id, id);
+
+-- A player's rating in each rated variant but Standard, whose rating is
+-- users.rating (src/game/ratings.js). No row: never played that variant
+-- rated, so the starting 1200.
+CREATE TABLE IF NOT EXISTS user_ratings (
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  variant TEXT    NOT NULL,
+  rating  INTEGER NOT NULL,
+  PRIMARY KEY (user_id, variant)
+);
 
 -- Games a user has starred, to find them again: theirs or anyone's, once the
 -- game is over. Private to that user; nothing else reads them.

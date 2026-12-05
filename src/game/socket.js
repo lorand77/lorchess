@@ -21,7 +21,7 @@ const rooms = require("./rooms");
 const queries = require("../db/queries");
 const config = require("../config");
 const db = require("../db/index");
-const { elo } = require("./elo");
+const ratings = require("./ratings");
 const achievements = require("../achievements/service");
 const handicap = require("../shared/handicap");
 const { formatUci } = require("../shared/uci");
@@ -343,7 +343,7 @@ function concludeGame(io, room, result, termination) {
   // write fails (the timer wrapper logs it), the room stays live with whatever
   // timers it had and a later trigger tries again, rather than a game that is
   // over in memory but still active on disk.
-  const ratings = db.transaction(() => {
+  const change = db.transaction(() => {
     saveClocks(room, clocks);
     if (result === "*") queries.abortGame.run(termination, room.gameId);
     else queries.finishGame.run(result, termination, room.gameId);
@@ -358,7 +358,7 @@ function concludeGame(io, room, result, termination) {
   io.to(`game:${room.gameId}`).emit("game:over", {
     result,
     termination,
-    ratings,
+    ratings: change,
     clocks,
     // Free-for-all: each colour's { color, points, place, out }.
     ...(room.ffa && result !== "*" ? { standings: room.chess.standings() } : {}),
@@ -429,25 +429,16 @@ function notifyAchievements(room, extra) {
   }
 }
 
-// Update both players' Elo ratings from a decisive/drawn result.
+// Update both players' ratings in the game's variant from a decisive or
+// drawn result (ratings.js), in the caller's transaction.
 function applyElo(room, result) {
-  const w = queries.getUserById.get(room.players.w);
-  const b = queries.getUserById.get(room.players.b);
-  if (!w || !b) return null;
-  const scoreWhite = result === "1-0" ? 1 : result === "0-1" ? 0 : 0.5;
-  const { newWhite, newBlack } = elo(w.rating, b.rating, scoreWhite, config.ELO_K);
-  db.transaction(() => {
-    queries.updateRating.run(newWhite, w.id);
-    queries.updateRating.run(newBlack, b.id);
-    queries.insertRatingHistory.run(w.id, room.gameId, w.rating, newWhite);
-    queries.insertRatingHistory.run(b.id, room.gameId, b.rating, newBlack);
-  })();
-  lobby.ratingChanged(w.id, newWhite);
-  lobby.ratingChanged(b.id, newBlack);
-  return {
-    w: { id: w.id, before: w.rating, after: newWhite, delta: newWhite - w.rating },
-    b: { id: b.id, before: b.rating, after: newBlack, delta: newBlack - b.rating },
-  };
+  if (!queries.getUserById.get(room.players.w) || !queries.getUserById.get(room.players.b)) return null;
+  const out = ratings.rateGame({
+    gameId: room.gameId, variant: room.variant, whiteId: room.players.w, blackId: room.players.b, result,
+  });
+  lobby.ratingChanged(out.w.id, out.variant, out.w.after);
+  lobby.ratingChanged(out.b.id, out.variant, out.b.after);
+  return out;
 }
 
 // Start the forfeit clock against a player who isn't here. `settleMs` delays

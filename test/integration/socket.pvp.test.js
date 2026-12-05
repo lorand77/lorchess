@@ -201,6 +201,7 @@ describe("a game", () => {
     assert.equal(ow.result, "0-1");
     assert.equal(ow.termination, "checkmate");
     assert.deepEqual(ow.ratings, {
+      variant: "standard",
       w: { id: ids.w, before: 1200, after: 1184, delta: -16 },
       b: { id: ids.b, before: 1200, after: 1216, delta: 16 },
     });
@@ -222,10 +223,10 @@ describe("a game", () => {
     const rating = (id) => db().prepare("SELECT rating FROM users WHERE id = ?").get(id).rating;
     assert.equal(rating(ids.w), 1184);
     assert.equal(rating(ids.b), 1216);
-    const history = db().prepare("SELECT user_id, rating_before, rating_after FROM rating_history WHERE game_id = ? ORDER BY user_id").all(gameId);
+    const history = db().prepare("SELECT user_id, variant, rating_before, rating_after FROM rating_history WHERE game_id = ? ORDER BY user_id").all(gameId);
     assert.deepEqual(history, [
-      { user_id: Math.min(ids.w, ids.b), rating_before: 1200, rating_after: ids.w < ids.b ? 1184 : 1216 },
-      { user_id: Math.max(ids.w, ids.b), rating_before: 1200, rating_after: ids.w < ids.b ? 1216 : 1184 },
+      { user_id: Math.min(ids.w, ids.b), variant: "standard", rating_before: 1200, rating_after: ids.w < ids.b ? 1184 : 1216 },
+      { user_id: Math.max(ids.w, ids.b), variant: "standard", rating_before: 1200, rating_after: ids.w < ids.b ? 1216 : 1184 },
     ]);
     // The loser's own view agrees, over REST.
     const me = await (white === a ? alice : bob).c.get("/api/me");

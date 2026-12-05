@@ -8,13 +8,15 @@ const db = require("./index");
 
 // Leaderboard: every human account with a W/L/D record over finished rated PvP
 // games (the only games that move Elo), and a second one over finished games
-// against LorFish. Param is the reserved AI username to exclude. ORDER BY can't
+// against LorFish. Params: @ai, the reserved AI username to exclude, and
+// @variant, whose rating the Rating column shows: Standard lists everyone,
+// another rated variant only those who have a rating in it. ORDER BY can't
 // be a bound parameter, so there is one statement per sortable column and
 // direction, built from this allowlist — nothing from the request is ever
 // spliced into SQL. Ties fall back to the default ranking.
 const LEADERBOARD_SORTS = {
   player: "u.username COLLATE NOCASE",
-  rating: "u.rating",
+  rating: "rating",
   puzzles: "u.puzzle_rating",
   games: "games",
   wins: "wins",
@@ -45,19 +47,23 @@ function leaderboardStatements() {
   for (const [key, expr] of Object.entries(LEADERBOARD_SORTS)) {
     for (const dir of ["asc", "desc"]) {
       out[`${key}:${dir}`] = db.prepare(`
-        SELECT u.id, u.username, u.rating, u.puzzle_rating,
+        SELECT u.id, u.username,
+               CASE WHEN @variant = 'standard' THEN u.rating ELSE ur.rating END AS rating,
+               u.puzzle_rating,
                u.member_since IS NOT NULL AS member,
                ${recordColumns("g.mode = 'pvp'", "")},
                ${recordColumns("g.mode = 'ai'", "ai_")}
         FROM users u
+        LEFT JOIN user_ratings ur ON ur.user_id = u.id AND ur.variant = @variant
         LEFT JOIN games g
           ON (g.white_id = u.id OR g.black_id = u.id)
          AND g.status = 'finished'
          AND ((g.mode = 'pvp' AND g.rated = 1) OR g.mode = 'ai')
-        WHERE u.username <> ? AND u.deactivated_at IS NULL
+        WHERE u.username <> @ai AND u.deactivated_at IS NULL
+          AND (@variant = 'standard' OR ur.rating IS NOT NULL)
         GROUP BY u.id
         ORDER BY ${expr} ${dir.toUpperCase()},
-                 u.rating DESC, games DESC, u.username COLLATE NOCASE ASC
+                 rating DESC, games DESC, u.username COLLATE NOCASE ASC
         LIMIT 100
       `);
     }
@@ -150,6 +156,17 @@ module.exports = {
      WHERE id = @id
   `),
   updateRating: db.prepare("UPDATE users SET rating = ? WHERE id = ?"),
+  // Ratings in the rated variants but Standard (src/game/ratings.js).
+  getVariantRating: db.prepare("SELECT rating FROM user_ratings WHERE user_id = ? AND variant = ?"),
+  variantRatingsOf: db.prepare("SELECT variant, rating FROM user_ratings WHERE user_id = ?"),
+  setVariantRating: db.prepare(`
+    INSERT INTO user_ratings (user_id, variant, rating) VALUES (?, ?, ?)
+    ON CONFLICT (user_id, variant) DO UPDATE SET rating = excluded.rating
+  `),
+  // How many rated games each of a user's ratings has seen.
+  ratedGameCounts: db.prepare(
+    "SELECT variant, COUNT(*) AS n FROM rating_history WHERE user_id = ? GROUP BY variant"
+  ),
   // Ops-only (src/db/setPassword.js); there is no self-service change flow.
   updatePassword: db.prepare("UPDATE users SET password_hash = ? WHERE id = ?"),
 
@@ -504,7 +521,7 @@ module.exports = {
   // rating_history is written by applyElo (src/game/socket.js), so it covers
   // every rated PvP game since that was added — and nothing before it.
   statsRatingHistory: db.prepare(`
-    SELECT game_id, rating_before, rating_after, created_at
+    SELECT game_id, variant, rating_before, rating_after, created_at
     FROM rating_history WHERE user_id = ? ORDER BY id
   `),
   // Every first attempt; the puzzle chart plots the rated ones.
@@ -559,15 +576,15 @@ module.exports = {
 
   // --- rating history ---
   insertRatingHistory: db.prepare(`
-    INSERT INTO rating_history (user_id, game_id, rating_before, rating_after)
-    VALUES (?, ?, ?, ?)
+    INSERT INTO rating_history (user_id, game_id, variant, rating_before, rating_after)
+    VALUES (?, ?, ?, ?, ?)
   `),
   ratingHistoryForGame: db.prepare(
     "SELECT user_id, rating_before, rating_after FROM rating_history WHERE game_id = ?"
   ),
   // Today's rating changes (UTC), oldest first.
   ratingHistorySince: db.prepare(`
-    SELECT rating_before, rating_after FROM rating_history
+    SELECT variant, rating_before, rating_after FROM rating_history
     WHERE user_id = ? AND created_at >= ? ORDER BY id
   `),
 

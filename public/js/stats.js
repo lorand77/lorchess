@@ -1,8 +1,9 @@
 "use strict";
 
-// The profile's Stats tab: the headline numbers as stat tiles, the record as
-// one part-to-whole bar, two lines over time, and the record against LorFish
-// level by level. profile.js has already
+// The profile's Stats tab: the headline numbers as stat tiles (a rating for
+// each rated variant played), the record as one part-to-whole bar, two lines
+// over time (the game rating's with a picker when there are several), and the
+// record against LorFish level by level. profile.js has already
 // fetched the data (it needs the user for the page header) and passes it in.
 
 (window.profileTabs = window.profileTabs || {}).stats = function ({ data: d, you }) {
@@ -23,8 +24,11 @@
   const pct = (v) => (v == null ? "—" : v.toFixed(1) + "%");
   const u = d.user;
 
+  // Standard's is "Rating", as everywhere else; the others name their variant.
   const ratings = document.getElementById("ratingRow");
-  tile(ratings, String(u.rating), "Rating");
+  for (const r of u.ratings) {
+    tile(ratings, String(r.rating), r.variant === "standard" ? "Rating" : r.label + " rating");
+  }
   tile(ratings, u.puzzleRating == null ? "—" : String(u.puzzleRating), "Puzzle rating");
 
   // --- games ---
@@ -47,8 +51,9 @@
     rows.appendChild(tr);
   }
 
-  Chart.line(document.getElementById("ratingChart"), {
-    points: (d.games.ratingHistory || []).map((h) => ({
+  const histories = d.games.ratingHistory;
+  const drawRating = (variant) => Chart.line(document.getElementById("ratingChart"), {
+    points: (histories[variant] || []).map((h) => ({
       at: h.at,
       value: h.value,
       note: h.delta == null ? "" : "(" + (h.delta >= 0 ? "+" : "") + h.delta + ")",
@@ -59,6 +64,14 @@
       ? "Your rating history starts with your next rated game against another player."
       : "No rated games against other players yet.",
   });
+  const charted = u.ratings.filter((r) => (histories[r.variant] || []).length);
+  const pick = document.getElementById("ratingVariant");
+  if (charted.length > 1) {
+    for (const r of charted) pick.add(new Option(r.label, r.variant));
+    pick.addEventListener("change", () => drawRating(pick.value));
+    pick.hidden = false;
+  }
+  drawRating(charted.length ? charted[0].variant : "standard");
 
   // --- puzzles ---
   const p = d.puzzles;

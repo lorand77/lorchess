@@ -55,11 +55,11 @@ async function populated() {
   for (const [userId, gameId] of [[a, ai], [b, pvp]]) {
     queries.awardAchievement.run({ userId, key: "first_win", tier: 1, at: null, gameId, puzzleId: null });
   }
-  queries.insertRatingHistory.run(a, pvp, 1200, 1190);
+  queries.insertRatingHistory.run(a, pvp, "standard", 1200, 1190);
   queries.starGame.run(a, pvp);
   queries.starGame.run(b, ai);   // bob's star on her game against LorFish
   queries.starGame.run(b, pvp);
-  queries.insertRatingHistory.run(b, pvp, 1200, 1210);
+  queries.insertRatingHistory.run(b, pvp, "standard", 1200, 1210);
   queries.insertPromoCode.run("987654321");
   db.prepare("UPDATE promo_codes SET redeemed_by = ?, redeemed_at = datetime('now') WHERE code = '987654321'").run(a);
   db.prepare("UPDATE users SET member_since = datetime('now'), prefs = '{}', chat_count = 2 WHERE id = ?").run(a);

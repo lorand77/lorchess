@@ -5,7 +5,7 @@
 const { describe, test } = require("node:test");
 const assert = require("node:assert/strict");
 const {
-  TIME_CONTROLS, DEFAULT_TC, findTimeControl, resolveTimeControl, describeTimeControl, speedOf,
+  TIME_CONTROLS, SPEEDS, DEFAULT_TC, findTimeControl, resolveTimeControl, describeTimeControl, speedOf,
 } = require("../../src/shared/timeControls");
 
 describe("time controls", () => {
@@ -21,10 +21,17 @@ describe("time controls", () => {
     assert.ok(keys.includes(DEFAULT_TC));
   });
 
+  test("Lichess's eleven, with every speed among them", () => {
+    assert.deepEqual(TIME_CONTROLS.map((t) => t.key),
+      ["1+0", "1+1", "2+1", "3+0", "3+2", "5+0", "5+3", "10+0", "10+5", "15+10", "30+0"]);
+    assert.deepEqual([...new Set(TIME_CONTROLS.map((t) => speedOf(t.initialMs, t.incrementMs)))], SPEEDS);
+  });
+
   test("findTimeControl returns the entry or null", () => {
     assert.equal(findTimeControl("3+0").initialMs, 180000);
     assert.equal(findTimeControl("3+0").incrementMs, 0);
-    for (const bad of ["3+2", "", undefined, null, 42, "__proto__", "constructor"]) {
+    assert.equal(findTimeControl("15+10").incrementMs, 10000);
+    for (const bad of ["3+1", "", undefined, null, 42, "__proto__", "constructor"]) {
       assert.equal(findTimeControl(bad), null, String(bad));
     }
   });
@@ -55,8 +62,8 @@ describe("time controls", () => {
     assert.equal(describeTimeControl(600000, 0), "Rapid 10+0");
     assert.equal(describeTimeControl(600000), "Rapid 10+0", "missing increment means none");
     assert.equal(describeTimeControl(60000, 0), "Bullet 1+0");
-    assert.equal(describeTimeControl(900000, 10000), "15+10", "not a preset");
-    assert.equal(describeTimeControl(120000, 1000), "2+1");
+    assert.equal(describeTimeControl(900000, 10000), "Rapid 15+10");
+    assert.equal(describeTimeControl(120000, 2000), "2+2", "not a preset");
     assert.equal(describeTimeControl(null), "unlimited");
     assert.equal(describeTimeControl(undefined), "unlimited");
   });

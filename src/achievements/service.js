@@ -16,11 +16,12 @@
 // the caller can tell the player.
 
 const queries = require("../db/queries");
+const ratings = require("../game/ratings");
 const log = require("../log");
 const { Chess, fileOf, rankOf, sqIdx, STANDARD_START } = require("../shared/chess");
 const handicap = require("../shared/handicap");
 const { parseUci, moveFromUci } = require("../shared/uci");
-const { TIME_CONTROLS, speedOf } = require("../shared/timeControls");
+const { SPEEDS, speedOf } = require("../shared/timeControls");
 const { VARIANTS, hasMaterialBadges, hasMoveBadges, isFourPlayer, startOf } = require("../shared/variants");
 const chess960 = require("../shared/chess960");
 const { BY_KEY, describeAchievement, tierName } = require("../shared/achievements");
@@ -427,10 +428,7 @@ function ratingsBefore(game, userId) {
   const rows = queries.ratingHistoryForGame.all(game.id);
   const byUser = {};
   for (const r of rows) byUser[r.user_id] = r.rating_before;
-  const cur = (id) => {
-    const u = queries.getUserById.get(id);
-    return u ? u.rating : 1200;
-  };
+  const cur = (id) => ratings.ratingOf(id, game.variant);
   return {
     mine: byUser[userId] != null ? byUser[userId] : cur(userId),
     opp: byUser[oppId] != null ? byUser[oppId] : cur(oppId),
@@ -439,28 +437,17 @@ function ratingsBefore(game, userId) {
 
 // ---- stats ----
 
-// The catalogue key a stored clock was played on, if it is one of the presets.
-function clockKey(initialMs, incrementMs) {
-  const tc = TIME_CONTROLS.find(
-    (t) => t.initialMs === initialMs && t.incrementMs === (incrementMs || 0)
-  );
-  return tc ? tc.key : null;
-}
-
 function evaluateStats(userId, ref) {
   const user = queries.achievementUser.get(userId);
   if (!user) return [];
   const g = queries.achievementGameStats.get({ me: userId });
   const mv = queries.achievementMoveStats.get(userId);
-  // Wins by preset (for "every time control") and by speed class (for the
-  // format badges), both read off the clock each game was played on.
-  const byClock = {};
-  const bySpeed = { bullet: 0, blitz: 0, rapid: 0, classical: 0 };
+  // Wins by speed class (for the format badges and "Well Rounded"), read off
+  // the clock each game was played on.
+  const bySpeed = Object.fromEntries(SPEEDS.map((s) => [s, 0]));
   for (const r of queries.achievementWinsByClock.all({ me: userId })) {
     if (r.initial_ms == null) continue;
     bySpeed[speedOf(r.initial_ms, r.increment_ms)] += r.n;
-    const k = clockKey(r.initial_ms, r.increment_ms);
-    if (k) byClock[k] = (byClock[k] || 0) + r.n;
   }
   const { bullet, blitz, rapid } = bySpeed;
   const byVariant = {};
@@ -483,13 +470,13 @@ function evaluateStats(userId, ref) {
     ["moves", tierFor("moves", mv.moves)],
     ["puzzles_solved", tierFor("puzzles_solved", solved)],
     ["puzzle_rating", ref && ref.hinted ? 0 : tierFor("puzzle_rating", user.puzzle_rating)],
-    ["rating", tierFor("rating", user.rating)],
+    ["rating", tierFor("rating", Math.max(...Object.values(ratings.ratingsOf(userId)).map((r) => r.rating)))],
     ["daily_streak", tierFor("daily_streak", streak)],
     ["sharpshooter", tierFor("sharpshooter", firstTry)],
     ["bullet_wins", tierFor("bullet_wins", bullet)],
     ["blitz_wins", tierFor("blitz_wins", blitz)],
     ["rapid_wins", tierFor("rapid_wins", rapid)],
-    ["well_rounded", TIME_CONTROLS.every((t) => (byClock[t.key] || 0) > 0)],
+    ["well_rounded", SPEEDS.every((s) => bySpeed[s] > 0)],
     ["chess960_wins", tierFor("chess960_wins", byVariant.chess960 || 0)],
     ["atomic_wins", tierFor("atomic_wins", byVariant.atomic || 0)],
     ["pawnwars_wins", tierFor("pawnwars_wins", byVariant.pawnwars || 0)],
@@ -537,9 +524,17 @@ function addDays(dateStr, n) {
   return d.toISOString().slice(0, 10);
 }
 
-// Up 100 and then back down 100 within one UTC day.
+// Up 100 and then back down 100 within one UTC day, in any one rating.
 function rollercoaster(userId, today) {
-  const rows = queries.ratingHistorySince.all(userId, today + " 00:00:00");
+  const byVariant = new Map();
+  for (const r of queries.ratingHistorySince.all(userId, today + " 00:00:00")) {
+    if (!byVariant.has(r.variant)) byVariant.set(r.variant, []);
+    byVariant.get(r.variant).push(r);
+  }
+  return [...byVariant.values()].some(upAndDown);
+}
+
+function upAndDown(rows) {
   if (rows.length < 2) return false;
   const seq = [rows[0].rating_before, ...rows.map((r) => r.rating_after)];
   let low = seq[0];

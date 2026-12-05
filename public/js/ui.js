@@ -2737,7 +2737,8 @@ function applyPvpState(socket, state) {
 }
 
 // Show the local player's rating change after a rated game, and update the
-// user bar live.
+// user bar live: it shows the Standard rating, and each rated variant has its
+// own (ratings.variant says which this game moved).
 function showRatingChange(ratings) {
   if (!ratings) return;
   if (spectating) {
@@ -2750,7 +2751,9 @@ function showRatingChange(ratings) {
   const mine = ratings[humanColor]; // humanColor is 'w' | 'b'
   if (!mine) return;
   const sign = mine.delta >= 0 ? '+' : '';
-  pvpNotice(`Rating: ${mine.before} → ${mine.after} (${sign}${mine.delta})`, 'info');
+  const which = ratings.variant && ratings.variant !== 'standard' ? `${variantLabel(ratings.variant)} rating` : 'Rating';
+  pvpNotice(`${which}: ${mine.before} → ${mine.after} (${sign}${mine.delta})`, 'info');
+  if (ratings.variant && ratings.variant !== 'standard') return;
   const rEl = document.getElementById('ubRating');
   if (rEl) rEl.textContent = '(' + mine.after + ')';
   if (window.currentUser) window.currentUser.rating = mine.after;

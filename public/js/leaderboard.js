@@ -2,7 +2,9 @@
 
 // Renders GET /api/leaderboard as a ranked table, highlights the current
 // user's row, and puts a friend control (Add / Requested / Accept / Friends)
-// on every other row. The record against other players and the one against
+// on every other row. A picker above it chooses whose rating the Rating
+// column shows: Standard's, or another rated variant's (each has its own),
+// which lists only the players who have one. The record against other players and the one against
 // LorFish sit side by side under a group heading. Column headings sort the table; the sorting itself is
 // done by the server, which only ever returns the top 100 for the chosen
 // column. Built with DOM nodes, not HTML strings: usernames are user-supplied.
@@ -24,7 +26,8 @@ const COLUMNS = [
 
   let sort = "rating";
   let dir = "desc";
-  const lbUrl = () => "/api/leaderboard?sort=" + sort + "&dir=" + dir;
+  let variant = "standard";
+  const lbUrl = () => "/api/leaderboard?variant=" + variant + "&sort=" + sort + "&dir=" + dir;
 
   let user, rows;
   try {
@@ -54,6 +57,16 @@ const COLUMNS = [
   const errorEl = el("p", "lobby-error");
   content.innerHTML = "";
   content.appendChild(errorEl);
+  const picker = el("label", "lb-variant", "Rating in ");
+  const variantSelect = el("select");
+  variantSelect.id = "lbVariant";
+  for (const v of VARIANTS.filter((v) => v.rateable)) variantSelect.add(new Option(v.label, v.key));
+  variantSelect.addEventListener("change", () => {
+    variant = variantSelect.value;
+    reload();
+  });
+  picker.appendChild(variantSelect);
+  content.appendChild(picker);
   const tableHost = el("div", "table-scroll");
   tableHost.tabIndex = 0;
   tableHost.setAttribute("role", "region");
@@ -65,9 +78,13 @@ const COLUMNS = [
   // reads best (names A→Z, numbers biggest first). Only the latest click's
   // response is drawn, so fast clicking can't leave an older order on screen.
   let latest = 0;
-  async function sortBy(key) {
+  function sortBy(key) {
     if (key === sort) dir = dir === "asc" ? "desc" : "asc";
     else { sort = key; dir = key === "player" ? "asc" : "desc"; }
+    reload();
+  }
+
+  async function reload() {
     const ticket = ++latest;
     render(); // show the new arrow straight away
     try {
@@ -79,7 +96,7 @@ const COLUMNS = [
       rows = next;
       render();
     } catch (e) {
-      if (ticket === latest) showError("Couldn't sort the leaderboard.");
+      if (ticket === latest) showError("Couldn't load the leaderboard.");
     }
   }
 
@@ -89,6 +106,12 @@ const COLUMNS = [
   }
 
   function render() {
+    if (!rows.length) {
+      const label = variantSelect.options[variantSelect.selectedIndex].text;
+      tableHost.innerHTML = "";
+      tableHost.appendChild(el("p", "muted", "Nobody has played " + label + " rated yet."));
+      return;
+    }
     const table = el("table", "history-table lb-table");
     const thead = el("thead");
     // Group headings, each spanning its run of columns.

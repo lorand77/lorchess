@@ -37,10 +37,16 @@ test("leaderboard contains overflow and keeps controls reachable on mobile", asy
     assert.equal(await page.evaluate(() => scrollX), 0);
   }
   await page.setViewportSize({ width: 375, height: 812 });
-  const sorted = page.waitForResponse(r => r.url().includes("/api/leaderboard?sort=player"));
+  const sorted = page.waitForResponse(r => r.url().includes("/api/leaderboard?variant=standard&sort=player"));
   await page.getByRole("button", { name: "Player", exact: true }).click();
   await sorted;
   await page.locator(".friend-cell button").first().click();
   await page.locator(".friend-cell .pending").waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+
+  // The picker ranks by another variant's rating; nobody here has played Atomic rated.
+  await page.locator("#lbVariant").selectOption("atomic");
+  await page.getByText("Nobody has played Atomic rated yet.").waitFor();
+  await page.locator("#lbVariant").selectOption("standard");
+  await page.locator(".lb-table").waitFor();
 });

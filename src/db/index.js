@@ -6,6 +6,7 @@ const Database = require("better-sqlite3");
 const config = require("../config");
 const log = require("../log");
 const { aiLevelForDepth } = require("../shared/aiLevels");
+const { splitRatings } = require("./splitRatings");
 
 // Ensure the data/ directory exists before opening the file.
 fs.mkdirSync(path.dirname(config.DB_PATH), { recursive: true });
@@ -122,6 +123,16 @@ addColumnIfMissing("games", "bot_pace", "TEXT");
 addColumnIfMissing("game_seats", "eliminated", "TEXT");
 addColumnIfMissing("game_seats", "points", "INTEGER");
 addColumnIfMissing("game_seats", "place", "INTEGER");
+
+// A rating per rated variant (src/game/ratings.js). A database from before
+// had one rating for them all: rebuild every rating from the history, once,
+// in the same transaction as the column, so a failure leaves both for the
+// next boot to try again.
+db.transaction(() => {
+  if (!addColumnIfMissing("rating_history", "variant", "TEXT NOT NULL DEFAULT 'standard'")) return;
+  const n = splitRatings(db, { k: config.ELO_K });
+  log.info("db.migrated", { rebuilt: "ratings", ...n });
+})();
 
 // The puzzle rating used to start at 1500. Move anyone who never attempted a
 // puzzle to the current starting value; the column default on an existing

@@ -122,8 +122,9 @@ capture something and mate with it.
 
 Crazyhouse is casual only for now (`rateable: false` in `variants.js`,
 enforced by the lobby's offers, by quick match and again in `startMatch`,
-where every game is created): every variant moves the one Elo, and a new one
-shouldn't until its games are trusted. It opens from the standard setup but
+where every game is created): a rated variant gets a rating of its own (see
+"Ratings" under "Real-time PvP"), and a new one shouldn't until its games are
+trusted. It opens from the standard setup but
 takes no handicap yet (`standardSetup: false`) until odds have been tried with
 pockets.
 
@@ -1413,6 +1414,15 @@ entry — a variant's start position (`startOf`) and a clock's speed class
 (`speedOf`) — so matchmaking and the format badges read the catalogue instead
 of keeping lists of their own that would drift the same way.
 
+The time controls are Lichess's eleven: 1+0, 1+1 and 2+1 bullet; 3+0, 3+2,
+5+0 and 5+3 blitz; 10+0, 10+5 and 15+10 rapid; 30+0 classical. The speed is
+the estimated length, initial time plus forty increments (Lichess's rule):
+under 3 minutes bullet, under 8 blitz, under 25 rapid, longer classical. A
+unit test holds every label to `speedOf`. The badges count by speed, so a new
+control needs no badge of its own; "Well Rounded" is a win at each of the four
+speeds. It used to be a win at each of the four controls there were, which
+covered every speed but classical; at eleven that would be a chore, not a feat.
+
 **The Rules page** (`public/rules.html`, the rail's "Rules") has a tab for
 what every game shares (clocks, flags, draws, disconnects, rated and casual,
 odds, premoves) and one per variant. The rules are prose, written from the
@@ -2199,8 +2209,29 @@ sockets, clocks and timers.
   opponent still has a rook, bishop, knight or pawn; bishops all on one colour
   only if the opponent has a knight, a pawn or a bishop on the other colour —
   a queen, or a rook against a bishop, can always take or interpose), in which
-  case it is a draw. Elo (`elo.js`, K from `config.ELO_K`)
-  moves after rated games, and every update writes `rating_history`.
+  case it is a draw.
+- **Ratings.** Each rated variant has its own Elo rating, starting at 1200
+  (`ratings.js`): a Chess960 game moves both players' Chess960 ratings and
+  nothing else. A variant's games play differently enough that one number
+  for all of them said little about any. Standard's rating is `users.rating`,
+  so everything that shows "the" rating (the header, the lobby's player list,
+  friends, the leaderboard's default view) shows Standard's; the others are
+  rows in `user_ratings`. A seek, a challenge or a live game in the lobby
+  shows the rating for its variant, a casual-only variant Standard's. The
+  leaderboard ranks by any rated variant (`?variant=`, listing only players
+  who have that rating), and the profile shows each rating played with its
+  own chart. Elo is `elo.js`, K from `config.ELO_K`, the same for every
+  rating and every game. Every update writes `rating_history` tagged with
+  the variant, and a rating's count of rows there is how many rated games it
+  has seen (the profile lists a variant's rating once it has one).
+  Until then one rating took every rated variant. On the first boot with
+  `rating_history.variant`, `src/db/splitRatings.js` rebuilt every rating by
+  replaying the history in order, as if the variants had
+  always been rated apart (production then had only test accounts, so a
+  recomputed number surprised nobody). The old history and ratings were
+  copied to `rating_history_mixed` and `users_rating_mixed` first, which
+  nothing reads. A row whose game went with a deleted account has no
+  opponent or result left, so it kept its own change and counts as Standard.
 - **Disconnects.** When a player's last socket drops, a forfeit timer starts
   (`config.DISCONNECT_GRACE_MS`, env `GRACE_MS`, default 45 s) and the opponent
   sees `opponent:disconnected`. Rejoining cancels it and `game:join` hands back
@@ -2383,7 +2414,9 @@ was earned lives in `src/achievements/service.js`:
 
 Storage: `user_achievements` (one row per user per key, highest tier, the game
 or puzzle that earned it) and `rating_history` (written with every Elo update,
-for "rating before this game" and the rollercoaster badge). `moves.think_ms`
+for "rating before this game" and the rollercoaster badge, which looks at one
+variant's rating at a time). "Rated Climber" counts the best of a player's
+ratings. `moves.think_ms`
 records server-measured think time on PvP moves.
 
 Hooks: `concludeGame` (PvP, pushes `achievements:earned` to each player's

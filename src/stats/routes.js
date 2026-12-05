@@ -14,6 +14,8 @@ const queries = require("../db/queries");
 const { requireAuth } = require("../auth/middleware");
 const config = require("../config");
 const { AI_LEVELS } = require("../shared/aiLevels");
+const { variantLabel } = require("../shared/variants");
+const ratings = require("../game/ratings");
 
 const router = express.Router();
 router.use(requireAuth);
@@ -81,21 +83,32 @@ function buildStats(userId) {
   };
 }
 
-// Rating after each rated game, from the rating_history rows applyElo writes.
-// Prepending the starting point makes a first game render as a line rather than
-// a lone dot with nothing to compare it to.
+// Each rating after every rated game that moved it, from the rating_history
+// rows applyElo writes: { <variant>: points }, Standard's always (perhaps
+// empty), another variant's once it has one. Prepending the starting point
+// makes a first game render as a line rather than a lone dot with nothing to
+// compare it to.
 function buildRatingHistory(userId) {
-  const rows = queries.statsRatingHistory.all(userId);
-  if (!rows.length) return [];
-  const points = [{ at: rows[0].created_at, value: rows[0].rating_before, delta: null }];
-  for (const r of rows) {
-    points.push({
+  const out = { standard: [] };
+  for (const r of queries.statsRatingHistory.all(userId)) {
+    if (!out[r.variant] || !out[r.variant].length) {
+      out[r.variant] = [{ at: r.created_at, value: r.rating_before, delta: null }];
+    }
+    out[r.variant].push({
       at: r.created_at,
       value: r.rating_after,
       delta: r.rating_after - r.rating_before,
     });
   }
-  return points;
+  return out;
+}
+
+// The player's ratings: Standard's, and each other rated variant they have
+// played rated, with how many rated games it rests on.
+function ratingList(userId) {
+  return Object.entries(ratings.ratingsOf(userId))
+    .filter(([v, r]) => v === "standard" || r.games > 0)
+    .map(([variant, r]) => ({ variant, label: variantLabel(variant), rating: r.rating, games: r.games }));
 }
 
 function buildPuzzles(userId) {
@@ -121,6 +134,7 @@ function statsFor(userId) {
       id: user.id,
       username: user.username,
       rating: user.rating,
+      ratings: ratingList(userId),
       puzzleRating: extra ? extra.puzzle_rating : null,
       createdAt: user.created_at,
       member: !!user.member_since,
