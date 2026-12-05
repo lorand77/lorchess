@@ -28,9 +28,10 @@
 //     shadows      Shadow Chess's shadows, [{ sq, piece, left }]: a faded copy
 //                  of the piece that left, with the moves it still blocks
 //     duck         Duck Chess's duck: its square, or null
-//     flags        Capture the Flag: true to mark each king as a flag (🚩)
 //     zone         Hidden Armies: the squares being set up, to outline, or null
-//     mines        Hidden Fortress: your own mines' squares, to mark (💣), or null
+//     mines        Hidden Fortress: your own mines' squares, or null: a mine on
+//                  an empty square is drawn full size, one under your own
+//                  piece as a small mark beside it
 //   hints may also mark 'duck': a square the duck may be put on.
 //     hints        Map of square -> 'move' | 'capture' | 'premove'
 //     animation    the move to animate, as ui.js planned it, or null
@@ -64,18 +65,10 @@ window.GridBoardView = (function () {
 
     const sqEl = (sq) => boardEl.querySelector(`.square[data-sq="${sq}"]`);
 
-    // Capture the Flag: the marker on a king's square, which is the flag.
-    const flagMarker = () => {
-      const m = document.createElement('span');
-      m.className = 'flag-marker';
-      m.textContent = '🚩';
-      m.title = 'The flag: it never moves, and taking it wins';
-      return m;
-    };
 
     function render(state) {
       boardEl.innerHTML = '';
-      const { pieces, flip, lastMove, premove, selected, check, mustCapture, hill, fog, shadows, duck, flags, zone, mines, hints } = state;
+      const { pieces, flip, lastMove, premove, selected, check, mustCapture, hill, fog, shadows, duck, zone, mines, hints } = state;
       const shadowOn = new Map((shadows || []).map((s) => [s.sq, s]));
       for (let row = 0; row < 8; row++) {
         for (let col = 0; col < 8; col++) {
@@ -144,14 +137,15 @@ window.GridBoardView = (function () {
             img.draggable = false;
             img.alt = piece.c + piece.t;
             div.appendChild(img);
-            if (flags && piece.t === 'k') div.appendChild(flagMarker());
           }
           if (mines && mines.has(sq)) {
-            const m = document.createElement('span');
-            m.className = 'mine-marker';
-            m.textContent = '💣';
-            m.title = 'Your mine: an enemy piece that lands here is destroyed with it';
-            div.appendChild(m);
+            const mine = document.createElement('img');
+            mine.src = '/assets/mine.svg';
+            mine.className = piece ? 'mine-mark' : 'mine-piece';
+            mine.draggable = false;
+            mine.alt = 'mine';
+            mine.title = 'Your mine: an enemy piece that lands here is destroyed with it';
+            div.appendChild(mine);
           }
 
           const hint = hints && hints.get(sq);

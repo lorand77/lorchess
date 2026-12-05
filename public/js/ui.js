@@ -354,6 +354,8 @@ function terminationReason() {
 // Custom piece images (theme.js) win over the bundled set.
 function pieceImgSrc(piece) {
   if (piece.t === 'u') return `/assets/token-${piece.c}.svg`;
+  // Capture the Flag and Hidden Fortress: the king is a flag, a piece of its own.
+  if (piece.t === 'k' && flagGame()) return `/assets/flag-${piece.c}.svg`;
   if (window.Theme) return Theme.pieceSrc(piece.c, piece.t);
   return `assets/${piece.c}_${PIECE_NAMES[piece.t]}_1x_ns.png`;
 }
@@ -747,8 +749,6 @@ function render() {
     hints: infinite ? infiniteHints() : duckPick ? new Map([...duckPick.squares].map((sq) => [sq, 'duck'])) : selectionHints(),
     // Duck Chess: the duck, where it stands until this turn moves it.
     duck: !infinite && chess.isDuck ? chess.duck : null,
-    // Capture the Flag and Hidden Fortress: each king is a flag.
-    flags: !infinite && (chess.isCaptureFlag || chess.isFortress || (!!setupMode && gameVariant === 'fortress')),
     // Hidden Fortress: your own mines, never the other side's.
     mines: infinite ? null : setupMode ? setupMines() : chess.mines ? new Set(chess.mines[humanColor]) : null,
     animation: moveAnim,
@@ -2815,6 +2815,13 @@ function showReviewLink(id) {
     link.href = '/membership.html';
   }
   wrap.style.display = '';
+}
+
+// Is the king a flag here (Capture the Flag, Hidden Fortress)? Asked of the
+// game, not the engine, which may still be the previous game's while a page
+// sets up.
+function flagGame() {
+  return gameVariant === 'captureflag' || gameVariant === 'fortress';
 }
 
 // ---- the result card (resultCard.js) ----

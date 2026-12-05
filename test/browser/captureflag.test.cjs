@@ -1,6 +1,6 @@
 "use strict";
 
-// Capture the Flag on the game page, against LorFish: both kings marked as
+// Capture the Flag on the game page, against LorFish: both kings drawn as
 // flags, a flag that can't be picked up, a move and LorFish's reply, and a
 // flag taken reading as the win.
 const { test, before, after } = require("node:test");
@@ -26,8 +26,8 @@ test("the flags against LorFish: marked, immovable, and taking one wins", async 
   await page.waitForURL(/variant=captureflag/);
   await page.waitForFunction(() => gameStore.currentId() != null && !thinking);
 
-  assert.equal(await page.locator("#board .flag-marker").count(), 2);
-  assert.equal(await square(page, "e1").locator(".flag-marker").count(), 1);
+  assert.equal(await page.locator(`#board img[src^="/assets/flag-"]`).count(), 2);
+  assert.equal(await square(page, "e1").locator(`img[src="/assets/flag-w.svg"]`).count(), 1);
   await square(page, "e1").click();
   assert.equal(await page.locator("#board .hint").count(), 0, "the flag never moves");
 
@@ -41,5 +41,5 @@ test("the flags against LorFish: marked, immovable, and taking one wins", async 
     render();
   });
   assert.match(await page.locator("#status").textContent(), /White wins: flag captured/);
-  assert.equal(await page.locator("#board .flag-marker").count(), 1, "one flag left");
+  assert.equal(await page.locator(`#board img[src^="/assets/flag-"]`).count(), 1, "one flag left");
 });

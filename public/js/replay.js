@@ -292,6 +292,8 @@ function normaliseUci(list) {
 }
 
 function pieceImgSrc(p) {
+  // Capture the Flag and Hidden Fortress: the king is a flag, a piece of its own.
+  if (p.t === "k" && (chess.isCaptureFlag || chess.isFortress)) return `/assets/flag-${p.c}.svg`;
   if (window.Theme) return Theme.pieceSrc(p.c, p.t);
   return `assets/${p.c}_${PIECE_NAMES[p.t]}_1x_ns.png`;
 }
@@ -336,13 +338,6 @@ function renderBoard() {
         c.className = "coord file";
         c.textContent = String.fromCharCode(97 + f);
         div.appendChild(c);
-      }
-      // Capture the Flag: each king is a flag.
-      if (chess.isCaptureFlag && piece && piece.t === "k") {
-        const m = document.createElement("span");
-        m.className = "flag-marker";
-        m.textContent = "🚩";
-        div.appendChild(m);
       }
       if (chess.isDuck && chess.duck === sq) {
         const d = document.createElement("img");

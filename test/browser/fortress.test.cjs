@@ -2,7 +2,7 @@
 
 // Hidden Fortress on the game page, against LorFish: the setup board with
 // the palette (buy, place, remove) and the running cost; Ready starts the
-// game with your mines marked (💣) and your flag (🚩), LorFish's army as
+// game with your mines and your flag drawn as pieces, LorFish's army as
 // tokens.
 const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
@@ -29,8 +29,8 @@ test("buy and place an army, the flag and mines, then play against tokens", asyn
   await page.waitForURL(/variant=fortress/);
   await page.locator("#setupPalette").waitFor();
   assert.match(await budget(page), /39 of 39 points · flag ✓ · mines 2 of 2/);
-  assert.equal(await page.locator("#board .mine-marker").count(), 2);
-  assert.equal(await square(page, "e1").locator(".flag-marker").count(), 1, "the flag");
+  assert.equal(await page.locator("#board img.mine-piece").count(), 2);
+  assert.equal(await square(page, "e1").locator(`img[src="/assets/flag-w.svg"]`).count(), 1, "the flag");
 
   // Swap a rook (5) for a knight (3).
   await page.locator('#setupPalette button[data-tool="."]').click();
@@ -50,8 +50,8 @@ test("buy and place an army, the flag and mines, then play against tokens", asyn
 
   await page.locator("#setupReadyBtn").click();
   await page.waitForFunction(() => !setupMode && gameStore.currentId() != null);
-  assert.equal(await page.locator("#board .mine-marker").count(), 2, "your mines, still marked");
-  assert.equal(await square(page, "e1").locator(".flag-marker").count(), 1);
+  assert.equal(await page.locator("#board img.mine-piece").count(), 2, "your mines, still marked");
+  assert.equal(await square(page, "e1").locator(`img[src="/assets/flag-w.svg"]`).count(), 1);
   assert.ok(await page.locator('#board img[src*="token-b"]').count() >= 8, "LorFish's army as tokens");
   assert.equal(await page.evaluate(() => chess.legalMoves().some((m) => m.from === 4)), false, "the flag never moves");
 

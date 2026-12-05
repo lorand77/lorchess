@@ -538,8 +538,11 @@ side lie hidden on empty squares of their owner's three ranks.
   before it (a flag in the open went in a few moves in self-play).
 - **The page**: the setup board adds a palette (each piece with its price,
   the flag, a mine, Remove) and the running cost ("Army: 37 of 39 points ·
-  flag ✓ · mines 2 of 2"); a tool picked is placed with a click. In play,
-  your mines are marked 💣 and your flag 🚩.
+  flag ✓ · mines 2 of 2"); a tool picked is placed with a click. Your
+  mines are drawn full size on an empty square (`/assets/mine.svg`,
+  `mines` in `gridBoardView.js`) and small beside a piece of yours standing
+  on one; the other side's never are. The flag is its own piece, as in
+  Capture the Flag.
 - **LorFish**: its guess (`fortressGuess`) has no list of sixteen to share
   out, only the budget less what is taken and shown: the flag is a token
   that has never moved, deepest and most central; the rest are pawns where
@@ -569,9 +572,11 @@ stalemate. Threefold and fifty moves draw; material runs out only with the
 two bare flags, and a flag loses unless the other side has nothing but its
 own. It opens from the standard setup with no castling rights (`reset` and
 `loadFen` clear them, whatever the FEN says) and takes a handicap, since
-that leaves the rule alone. Casual while new; no review. The board marks each
-king with 🚩 (`flags` in `gridBoardView.js`, and the replay's board), and a
-flag can't be picked up or premoved. LorFish tries taking a flag before
+that leaves the rule alone. Casual while new; no review. The king is drawn
+as a flag, a piece of its own in each colour (`/assets/flag-w.svg`,
+`flag-b.svg`, drawn by `tools/pieces/build.js` in the LorChess Staunton
+style, the same in every set: `pieceImgSrc` in `ui.js` and `replay.js`), and
+a flag can't be picked up or premoved. LorFish tries taking a flag before
 anything (as in Fog of War), drops the lone-king drive, and adds `flagTerm`:
 30 for each square around a flag the enemy attacks, less 10 for each of the
 flag's own pieces beside it. At depth 2 against itself without the term it

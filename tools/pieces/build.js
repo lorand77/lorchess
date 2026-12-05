@@ -1,9 +1,10 @@
 "use strict";
 
 // Draws LorChess's own piece set, "LorChess Staunton", into
-// public/assets/pieces/lorchess/ as twelve SVGs (wK.svg ... bP.svg), and Duck
-// Chess's duck (public/assets/duck.svg). Run by hand after changing a shape or
-// a colour:
+// public/assets/pieces/lorchess/ as twelve SVGs (wK.svg ... bP.svg); Duck
+// Chess's duck (public/assets/duck.svg); and for Capture the Flag and Hidden
+// Fortress the flag in both colours (flag-w.svg, flag-b.svg) and Hidden
+// Fortress's mine (mine.svg). Run by hand after changing a shape or a colour:
 //
 //   node tools/pieces/build.js
 //
@@ -146,3 +147,39 @@ const DUCK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
   `</svg>\n`;
 fs.writeFileSync(path.join(OUT, "../../duck.svg"), DUCK_SVG);
 console.log("wrote the duck to", path.relative(process.cwd(), path.join(OUT, "../../duck.svg")));
+
+// The flag of Capture the Flag and Hidden Fortress, a piece of its own in each
+// colour, drawn like the set's: on the same base, a pole with a ball on top
+// and a cloth flying to the right, a fold drawn across it.
+const FLAG = [
+  ...base(44),
+  { d: box(32, 17, 38.5, 79, 2) },
+  circle(35.25, 13.5, 4.8),
+  { d: "M38.5 20 C48 15 57 25 68 21 C72 19.5 76 18.5 80 18 L80 48 C71 52 62 42 51 46 C46 48 42 48.5 38.5 48.5 Z" },
+  { line: "M44 31 C52 27 60 37 73 31" },
+];
+for (const c of ["w", "b"]) {
+  const { defs, body } = draw(FLAG, c, `gflag${c}`, 1.1);
+  const file = path.join(OUT, `../../flag-${c}.svg`);
+  fs.writeFileSync(file, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs>${defs}</defs>${body}</svg>\n`);
+}
+console.log("wrote the flags to", path.relative(process.cwd(), path.join(OUT, "../../flag-w.svg")), "and flag-b.svg");
+
+// Hidden Fortress's mine, the same for both sides (a player only ever sees
+// their own): a round iron bomb with a shine, a cap and a lit fuse.
+const MINE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">` +
+  `<defs><radialGradient id="mine" cx="0.38" cy="0.36" r="0.7">` +
+  `<stop offset="0" stop-color="#6b6f78"/><stop offset="0.55" stop-color="#2b2d33"/><stop offset="1" stop-color="#0d0e11"/></radialGradient>` +
+  `<radialGradient id="spark" cx="0.5" cy="0.5" r="0.5">` +
+  `<stop offset="0" stop-color="#fff6c2"/><stop offset="0.5" stop-color="#ffb627"/><stop offset="1" stop-color="#ff5a1f" stop-opacity="0"/></radialGradient></defs>` +
+  // The fuse, the cap it comes out of, the bomb (filling the square as a
+  // piece does), its shine, the spark.
+  `<path d="M68 20 C72 12 78 8 85 8" fill="none" stroke="#7a5a32" stroke-width="3.6" stroke-linecap="round"/>` +
+  `<path d="M55 17 L69 12 L74 25 L60 30 Z" fill="#3a3c42" stroke="#0c0c0e" stroke-width="2.6" stroke-linejoin="round"/>` +
+  `<circle cx="46" cy="56" r="37" fill="url(#mine)" stroke="#0c0c0e" stroke-width="2.6"/>` +
+  `<path d="M24 45 C28 34 38 26 50 25" fill="none" stroke="#c9ccd3" stroke-width="4" stroke-linecap="round" opacity="0.7"/>` +
+  `<circle cx="86" cy="9" r="8.5" fill="url(#spark)"/>` +
+  `<path d="M86 1.5 L87.5 6.5 L92.5 5.5 L88.5 9 L91.5 13.5 L86.5 11.5 L83.5 15.5 L84 10.5 L79 9 L84 7 Z" fill="#ffd34d" stroke="#d9781c" stroke-width="1"/>` +
+  `</svg>\n`;
+fs.writeFileSync(path.join(OUT, "../../mine.svg"), MINE_SVG);
+console.log("wrote the mine to", path.relative(process.cwd(), path.join(OUT, "../../mine.svg")));
