@@ -29,9 +29,6 @@
 //                  of the piece that left, with the moves it still blocks
 //     duck         Duck Chess's duck: its square, or null
 //     zone         Hidden Armies: the squares being set up, to outline, or null
-//     mines        Hidden Fortress: your own mines' squares, or null: a mine on
-//                  an empty square is drawn full size, one under your own
-//                  piece as a small mark beside it
 //   hints may also mark 'duck': a square the duck may be put on.
 //     hints        Map of square -> 'move' | 'capture' | 'premove'
 //     animation    the move to animate, as ui.js planned it, or null
@@ -68,7 +65,7 @@ window.GridBoardView = (function () {
 
     function render(state) {
       boardEl.innerHTML = '';
-      const { pieces, flip, lastMove, premove, selected, check, mustCapture, hill, fog, shadows, duck, zone, mines, hints } = state;
+      const { pieces, flip, lastMove, premove, selected, check, mustCapture, hill, fog, shadows, duck, zone, hints } = state;
       const shadowOn = new Map((shadows || []).map((s) => [s.sq, s]));
       for (let row = 0; row < 8; row++) {
         for (let col = 0; col < 8; col++) {
@@ -137,15 +134,6 @@ window.GridBoardView = (function () {
             img.draggable = false;
             img.alt = piece.c + piece.t;
             div.appendChild(img);
-          }
-          if (mines && mines.has(sq)) {
-            const mine = document.createElement('img');
-            mine.src = '/assets/mine.svg';
-            mine.className = piece ? 'mine-mark' : 'mine-piece';
-            mine.draggable = false;
-            mine.alt = 'mine';
-            mine.title = 'Your mine: an enemy piece that lands here is destroyed with it';
-            div.appendChild(mine);
           }
 
           const hint = hints && hints.get(sq);

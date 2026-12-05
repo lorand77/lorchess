@@ -443,6 +443,9 @@ const LorFish = {
       // (rewards corners, penalizes center) actively fights the mate drive.
       // Racing Kings: a king's place is the race's, raceTerm below.
       if ((lk || chess.isRacingKings) && p.t === 'k') continue;
+      // Hidden Fortress: a mine is worth nothing in itself; what it does to
+      // a piece that takes it, the search sees.
+      if (p.t === 'm') continue;
       const idx = p.c === W ? sq : (sq ^ 56);
       const mgPst = this.pst[p.t][idx];
       const egTable = this.pstEnd[p.t];
@@ -649,13 +652,10 @@ const LorFish = {
       const san = chess.moveToSan(m);
       chess.makeMove(m);
       const floor = prune ? top - reach - 1 : -Infinity;
-      let raw = -this.negamax(chess, effDepth - 1, -Infinity, -floor);
+      const raw = -this.negamax(chess, effDepth - 1, -Infinity, -floor);
       chess.undoMove();
       if (raw > top) top = raw;
       // Skip the jitter on mate scores so the fastest mate is always chosen.
-      // Hidden Fortress: what landing there may cost (mineRisk), as the
-      // board searched can't know it.
-      if (o.rootRisk) raw -= o.rootRisk(m);
       const jitter = (noise && raw < 99000) ? Math.floor(rng() * 21) - 10 : 0;
       const v = raw + jitter;
       if (!best || v > best.v) best = { move: m, san, raw, v };
@@ -689,8 +689,7 @@ const LorFish = {
     // found there, which is legal on the real board too: its own pieces and
     // the squares taken are the same.
     if (chess.isHidden && !chess.hiddenSeen && !chess.guessed) {
-      const risk = chess.isFortress ? this.mineRisk(chess, chess.turn) : null;
-      const m = this.getBestMove(this.hiddenGuess(chess, chess.turn), depth, risk ? { ...opts, rootRisk: risk } : opts);
+      const m = this.getBestMove(this.hiddenGuess(chess, chess.turn), depth, opts);
       return m && chess.findMove(m.from, m.to, m.promo);
     }
     const t0 = performance.now();
@@ -712,30 +711,6 @@ const LorFish = {
     // Hand and Brain Duel: the move, then the type the other side must move.
     if (chess.isHandBrainDuel) return chess.withName(best.move, this.pickName(chess, best.move, opts));
     return best.move;
-  },
-
-  // Hidden Fortress: the other side's mines are hidden, so a root move that
-  // lands where one may be is charged the moving piece's value times the
-  // chance of one there. Only what `side` may know: a mine lies on a square
-  // of the other side's three ranks that was empty at the start
-  // (chess.startEmpty) and that none of `side`'s pieces has landed on since
-  // (it would have gone off), and there are two less those already set off.
-  mineRisk(chess, side) {
-    const enemy = side === W ? B : W;
-    const zone = (sq) => (enemy === W ? sq >> 3 : 7 - (sq >> 3)) < 3;
-    const safe = new Set();
-    let spent = 0;
-    for (const h of chess.history) {
-      if (h.turn === side) safe.add(h.move.to);
-      if (h.mine && h.mine.color === enemy) spent++;
-    }
-    const empty = chess.startEmpty || [];
-    const could = new Set();
-    for (let sq = 0; sq < 64; sq++) if (zone(sq) && empty[sq] && !safe.has(sq)) could.add(sq);
-    const left = Math.max(0, 2 - spent);
-    if (!left || !could.size) return null;
-    const chance = Math.min(1, left / could.size);
-    return (m) => (could.has(m.to) ? Math.round(chance * (this.pieceValues[chess.squares[m.from].t] || 0)) : 0);
   },
 
   // Hidden Armies: the board as `side` might guess it, from what it has seen
@@ -791,10 +766,12 @@ const LorFish = {
       if (empty) board += empty;
       if (r > 0) board += '/';
     }
+    // Hidden Fortress: `side`'s own mines are on it, as pieces; the other's
+    // are among the tokens, guessed as pieces. (Charging a capture of an
+    // unmoved token for the chance of a mine made LorFish weaker: one of
+    // those tokens is the flag. See design.md.)
     const out = new Chess().setVariant(chess.variant);
-    // Hidden Fortress: `side`'s own mines, which it knows, and none of the other's.
-    const mines = chess.mines ? ' ' + chess.minesField(side) : '';
-    out.loadFen(`${board} ${chess.turn === W ? 'w' : 'b'} - - ${chess.halfmove} ${chess.fullmove}${mines}`);
+    out.loadFen(`${board} ${chess.turn === W ? 'w' : 'b'} - - ${chess.halfmove} ${chess.fullmove}`);
     out.guessed = true;
     return out;
   },
@@ -812,7 +789,7 @@ const LorFish = {
     let budget = 39;
     for (const h of chess.history) {
       if (h.captured && h.captured.c === enemy) budget -= cost[h.captured.t] || 0;
-      if (h.mine && h.mine.piece && h.mine.piece.c === enemy) budget -= cost[h.mine.piece.t] || 0;
+      if (h.mineBlast && h.mineBlast.piece.c === enemy) budget -= cost[h.mineBlast.piece.t] || 0;
     }
     for (const p of chess.squares) if (p && p.c === enemy && p.revealed) budget -= cost[p.t] || 0;
     const flag = tokens.filter((tok) => tok.moves === 0 && tok.could.includes('k'))
@@ -825,7 +802,7 @@ const LorFish = {
       const t = tok.could.length === 1 ? tok.could
         : tok.could.includes('p') && tok.depth > 0 && per < 3.5 ? 'p'
           : ['n', 'b', 'r', 'q', 'p'].find((x) => tok.could.includes(x)) || 'n';
-      guess.set(tok.sq, t === 'k' ? 'n' : t);
+      guess.set(tok.sq, t === 'k' || t === 'm' ? 'n' : t);
       budget -= cost[t] || 0;
     });
   },

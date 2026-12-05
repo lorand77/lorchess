@@ -513,53 +513,53 @@ rank, and sees the other army only as blank tokens until a piece captures.
 **Hidden Fortress** is ours: Hidden Armies with three things more. Each
 player buys their army on 39 points (pawn 1, knight and bishop 3, rook 5,
 queen 9; the usual army costs exactly that), their king is a flag that
-never moves or captures and looks like any other token, and two mines a
-side lie hidden on empty squares of their owner's three ranks.
+never moves or captures and looks like any other token, and each side has
+two mines, Stratego's bombs: hidden pieces that never move, block every
+piece, and destroy whatever captures them.
 
 - **Rules** (`isFortress`; `isHidden` is true for it too, so everything of
   Hidden Armies' applies: tokens, reveals, no check, castling or en passant,
   views, the setup phase, LorFish playing from what it sees). Taking the
-  flag wins (`"flag captured"`); a side with nothing but its flag, or no
-  move, has lost. An enemy piece that lands on a mine, by a quiet move or a
-  capture, is destroyed with it and the mine is spent (`histEntry.mine`,
-  which undo puts back); passing over one does nothing, and the owner's
-  pieces are safe on their own. SAN marks a blast "^" (`Nf6^`), and a blast
-  shows the piece destroyed to both, as a capture does (`taken` in the
-  view, and its SAN). The mines are part of the position (`positionKey`).
+  flag wins (`"flag captured"`); a side with nothing but its flag and
+  mines, or no move, has lost. A mine is a piece of type `m` ("M"/"m" in a
+  FEN): it has no moves, stands in the way like any piece (its owner's
+  pieces can't land on it or pass it either), and to the other side is a
+  token like the rest. A piece that captures one is destroyed with it
+  (`histEntry.mineBlast`, which undo puts back; not `blast`, which is
+  Atomic's). SAN marks it "^" (`Nxf6^`), and both see what happened: the
+  piece lost and the mine taken (`taken` in the view, and the SAN, a
+  capture's).
 - **Setups** are Hidden Armies' 24 characters with `k` the flag and `*` a
   mine (`fortressSetupError`: one flag, two mines, the cost within the
-  budget, a piece besides the flag, no pawn on the back rank). The FEN
-  carries the mines as a last field, `m=c3,f3;c6,f6`, White's then Black's
-  (`readMines`, `minesField`); a side's view carries only its own. The
-  server and the pages ask `Chess.setupError` / `setupFen` / `isSetupFen` /
-  `standardSetup` / `randomSetup` with the variant, so the setup phase,
-  the AI game route and the badges serve both hidden variants alike. A
-  random setup is one of a few armies, the flag on the back rank with pawns
-  before it (a flag in the open went in a few moves in self-play).
+  budget, a piece besides the flag, no pawn on the back rank), each mine an
+  `M` or `m` in the start's FEN (`fortressSetupFen`). The server and the
+  pages ask `Chess.setupError` / `setupFen` / `isSetupFen` /
+  `standardSetup` / `randomSetup` with the variant, so the setup phase, the
+  AI game route and the badges serve both hidden variants alike. A random
+  setup is one of a few armies, the flag on the back rank with pawns before
+  it (a flag in the open went in a few moves in self-play).
 - **The page**: the setup board adds a palette (each piece with its price,
   the flag, a mine, Remove) and the running cost ("Army: 37 of 39 points ·
-  flag ✓ · mines 2 of 2"); a tool picked is placed with a click. Your
-  mines are drawn full size on an empty square (`/assets/mine.svg`,
-  `mines` in `gridBoardView.js`) and small beside a piece of yours standing
-  on one; the other side's never are. The flag is its own piece, as in
-  Capture the Flag. The replay, the game being over, draws both sides'
-  mines as they lie at the move shown, labelled by side, and a 💥 where one
-  went off on that move.
+  flag ✓ · mines 2 of 2"); a tool picked is placed with a click. Mines and
+  the flag are pieces with images of their own (`/assets/mine.svg`, and the
+  flag as in Capture the Flag), so the board, the setup board and the
+  replay draw them as any piece: your own as themselves, the other side's
+  as tokens while the game is on, everything in the replay. The replay
+  adds a 💥 on the square where a mine went off on the move shown.
 - **LorFish**: its guess (`fortressGuess`) has no list of sixteen to share
   out, only the budget less what is taken and shown: the flag is a token
   that has never moved, deepest and most central; the rest are pawns where
   they could be and points are short, else the cheapest piece their moves
-  allow. Its own mines are on the board it searches, the other side's not;
-  instead each root move is charged its piece's value times the chance of a
-  mine where it lands (`mineRisk`, through `searchRoot`'s `rootRisk`): two
-  less those set off, over the squares of the other side's ranks that were
-  empty at the start (`startEmpty`) and that none of its pieces has landed
-  on. Against itself without that charge it scored 19 of 40, about even:
-  most games are decided at the flag before many mines are in play. The
-  levels part only at the bottom: Beginner beat Novice 19/22, Casual
-  Beginner 22/32; Intermediate and Advanced played Casual and each other
-  about evenly (13/24, 9/16), random armies and hidden flags leaving much to
-  luck.
+  allow; never a mine. Its own mines are on the board it searches. Charging
+  a capture of an unmoved token for the chance it is a mine (two less those
+  set off, over the unmoved tokens) made it much weaker: against itself
+  without the charge it scored 8 of 40, though it set off 3 mines to the
+  other's 44, as the flag is one of those tokens too and losing a piece to
+  a mine costs less than not finding it. So there is no charge. The levels
+  hardly part: with hidden flags among unmoved tokens that may be mines,
+  and bought armies, the hunt is much luck, and deeper search on a guessed
+  board adds little (Beginner–Novice 6/12, Casual–Beginner 14/24,
+  Intermediate–Casual 12/24, Advanced–Intermediate 3/8).
 - Casual, no review, no material badges (the armies differ by design). Win
   badge: `fortress_wins`, "Siege Breaker".
 

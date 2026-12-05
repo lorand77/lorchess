@@ -672,8 +672,8 @@ function hiddenState(state, room, side) {
     };
   }
   const view = room.chess.hiddenView(side);
-  // Hidden Fortress: a piece a mine destroyed is shown too.
-  const shown = (h) => h.turn === side || !!h.captured || !!h.mine;
+  // (Taking a Hidden Fortress mine is a capture too.)
+  const shown = (h) => h.turn === side || !!h.captured;
   const sans = room.sans.map((san, i) => (shown(room.chess.history[i]) ? san : null));
   return { ...state, fen: view.fen, view, sees: side, sans, moves: null, startFen: null };
 }
@@ -685,8 +685,8 @@ function hiddenMoveFor(room, side, mover, move, san, sent) {
   const view = room.chess.hiddenView(side);
   const mine = side === mover;
   const last = room.chess.history[room.chess.history.length - 1];
-  // A capture shows the piece that made it, and so does a mine that destroys it.
-  const captured = !!last.captured || !!last.mine;
+  // A capture shows the piece that made it, a Hidden Fortress mine's included.
+  const captured = !!last.captured;
   return {
     from: mine && sent.from !== undefined ? sent.from : move.from,
     to: mine && sent.to !== undefined ? sent.to : move.to,

@@ -2,8 +2,8 @@
 
 // Hidden Fortress in the rules engine (src/shared/chess.js, variant
 // 'fortress'): Hidden Armies with an army bought on 39 points, the king an
-// immobile hidden flag (taking it wins), and two hidden mines a side, which
-// destroy an enemy piece landing on them. LorFish guesses the bought army and
+// immobile hidden flag (taking it wins), and two mines a side: hidden pieces
+// that never move, block like any piece, and destroy whatever captures them. LorFish guesses the bought army and
 // the flag from what it sees, and weighs the chance of a mine.
 
 const { describe, test } = require("node:test");
@@ -31,13 +31,14 @@ describe("Hidden Fortress: setups", () => {
     assert.match(Chess.fortressSetupError("...k..............*..*.."), /at least one piece/);
   });
 
-  test("two setups make a start, the mines its last field, which reads back", () => {
+  test("two setups make a start, each mine an M or m on its square, which reads back", () => {
     const fen = Chess.fortressSetupFen(STANDARD, STANDARD);
-    assert.equal(fen, "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w - - 0 1 m=c3,f3;c6,f6");
+    assert.equal(fen, "rnbqkbnr/pppppppp/2m2m2/8/8/2M2M2/PPPPPPPP/RNBQKBNR w - - 0 1");
     assert.equal(Chess.isFortressSetupFen(fen), true);
     assert.equal(start().fen(), fen);
-    assert.deepEqual(start().mines, { w: [sq("c3"), sq("f3")], b: [sq("c6"), sq("f6")] });
-    assert.equal(Chess.isFortressSetupFen(fen.replace(" m=c3,f3;c6,f6", "")), false, "no mines");
+    assert.deepEqual(start().squares[sq("c3")], { t: "m", c: "w", moves: 0, could: "pnbrqkm" });
+    assert.equal(Chess.isFortressSetupFen(fen.replace("2M2M2", "8")), false, "no mines");
+    assert.throws(() => new Chess().setVariant("hidden").loadFen(fen), /bad piece/, "only in Hidden Fortress");
   });
 
   test("a random setup is always legal", () => {
@@ -49,53 +50,49 @@ describe("Hidden Fortress: setups", () => {
 
 describe("Hidden Fortress: the rules", () => {
   test("the flag never moves; taking it wins", () => {
-    const c = fortress("4k3/8/8/8/8/8/4R3/4K3 w - - 0 1 m=;");
+    const c = fortress("4k3/8/8/8/8/8/4R3/4K3 w - - 0 1");
     assert.equal(c.legalMoves().some((m) => m.from === sq("e1")), false);
     play(c, "e2e8");
     assert.deepEqual([c.result(), c.termination()], ["1-0", "flag captured"]);
   });
 
-  test("an enemy piece landing on a mine goes up with it; passing over, or the owner's own, does nothing", () => {
-    // Black's mines on d8 and a7; a white knight on c6 and rook on d1.
-    const c = fortress("4k3/8/2N5/8/8/8/8/3RK3 w - - 0 1 m=;d8,a7");
-    const blast = c.findMove(sq("c6"), sq("d8"));
-    assert.equal(c.moveToSan(blast), "Nd8^");
+  test("a mine never moves and blocks every piece, its owner's too", () => {
+    // Black's mine on c6; White's rook on c1 and Black's rook on c8.
+    const c = fortress("2r1k3/8/2m5/8/8/8/8/2R1K3 w - - 0 1");
+    assert.equal(c.findMove(sq("c1"), sq("c7")), null, "not past it");
+    assert.ok(c.findMove(sq("c1"), sq("c5")));
+    play(c, "c1c5");
+    assert.equal(c.legalMoves().some((m) => m.from === sq("c6")), false, "it doesn't move");
+    assert.equal(c.findMove(sq("c8"), sq("c6")), null, "nor may Black's own rook land on it");
+    assert.equal(c.findMove(sq("c8"), sq("c5")), null, "or pass it");
+  });
+
+  test("a piece that captures a mine goes up with it", () => {
+    const c = fortress("4k3/8/2m5/8/8/8/8/2R1K3 w - - 0 1");
+    const blast = c.findMove(sq("c1"), sq("c6"));
+    assert.equal(c.moveToSan(blast), "Rxc6^");
     c.makeMove(blast);
-    assert.equal(c.squares[sq("d8")], null, "the knight is gone");
-    assert.deepEqual(c.mines.b, [sq("a7")], "the mine is spent");
+    assert.equal(c.squares[sq("c6")], null, "rook and mine both gone");
+    assert.equal(c.history[0].captured.t, "m");
     c.undoMove();
-    assert.equal(c.squares[sq("c6")].t, "n");
-    assert.deepEqual(c.mines.b, [sq("d8"), sq("a7")]);
-    // The rook slides from d1 to d7 past no mine; to d8 it would go up.
-    assert.equal(c.moveToSan(c.findMove(sq("d1"), sq("d7"))), "Rd7");
-    // Black's own pieces on Black's mines are safe.
-    const own = fortress("3rk3/8/8/8/8/8/8/4K3 b - - 0 1 m=;c8");
-    play(own, "d8c8");
-    assert.equal(own.squares[sq("c8")].t, "r");
-    assert.deepEqual(own.mines.b, [sq("c8")]);
+    assert.deepEqual([c.squares[sq("c1")].t, c.squares[sq("c6")].t], ["r", "m"]);
+    // A pawn taking one diagonally goes up the same way.
+    const p = fortress("4k3/8/8/3m4/4P3/8/8/4K3 w - - 0 1");
+    play(p, "e4d5");
+    assert.equal(p.squares[sq("d5")], null);
   });
 
-  test("a capture onto a mined square destroys both", () => {
-    // Black's rook stands on its own mine at d8; the white rook takes it there.
-    const c = fortress("3rk3/8/8/8/8/8/8/3RK3 w - - 0 1 m=;d8");
-    play(c, "d1d8");
-    assert.equal(c.squares[sq("d8")], null);
-    assert.equal(c.history[0].captured.t, "r");
-  });
-
-  test("each side's view shows its own mines, never the other's, and a blast's victim to both", () => {
+  test("each side sees its own mines, the other's as tokens; a blast shows both", () => {
     const c = start();
-    assert.match(c.hiddenView("w").fen, / m=c3,f3;$/);
-    assert.match(c.hiddenView("b").fen, / m=;c6,f6$/);
-    const blast = fortress("4k3/8/2N5/8/8/8/8/4K3 w - - 0 1 m=;d8,a7");
-    play(blast, "c6d8");
-    assert.deepEqual(blast.hiddenView("b").taken, { w: ["n"], b: [] });
-    const view = new Chess().setVariant("fortress").loadHiddenView(start().hiddenView("w"));
-    assert.deepEqual(view.mines, { w: [sq("c3"), sq("f3")], b: [] });
+    assert.equal(c.hiddenView("w").fen, "uuuuuuuu/uuuuuuuu/2u2u2/8/8/2M2M2/PPPPPPPP/RNBQKBNR w - - 0 1");
+    assert.match(c.hiddenView("b").fen, /^rnbqkbnr\/pppppppp\/2m2m2\/8\/8\/2U2U2\//);
+    const blast = fortress("4k3/8/2m5/8/8/8/8/2R1K3 w - - 0 1");
+    play(blast, "c1c6");
+    assert.deepEqual(blast.hiddenView("b").taken, { w: ["r"], b: ["m"] });
   });
 
-  test("a side with nothing but its flag has lost", () => {
-    const c = fortress("4k3/8/8/8/8/8/8/4K2r w - - 0 1 m=;");
+  test("a side with nothing but its flag and mines has lost", () => {
+    const c = fortress("4k3/8/8/8/8/8/8/M3K2r w - - 0 1");
     assert.deepEqual([c.result(), c.termination()], ["0-1", "out of moves"]);
     assert.equal(c.hasMatingMaterial("w"), false);
     assert.equal(c.hasMatingMaterial("b"), true);
@@ -103,32 +100,32 @@ describe("Hidden Fortress: the rules", () => {
 });
 
 describe("LorFish in Hidden Fortress", () => {
-  test("guesses from what it sees: never a token's type, and only its own mines", () => {
+  test("guesses from what it sees: never a token's type; its own mines are on its board", () => {
     const c = start(Chess.randomFortressSetup(pick), Chess.randomFortressSetup(pick));
     for (let i = 0; i < 16 && !c.isGameOver(); i++) { const ms = c.legalMoves(); c.makeMove(ms[pick(ms.length)]); }
     const before = LorFish.hiddenGuess(c, "w").fen();
     for (const p of c.squares) if (p && p.c === "b" && !p.revealed) p.t = "q";
     const after = LorFish.hiddenGuess(c, "w");
     assert.equal(after.fen(), before);
-    assert.deepEqual(after.mines.b, [], "Black's mines unknown to White");
+    assert.equal(after.squares.some((p) => p && p.c === "b" && p.t === "m"), false, "Black's mines unknown to White");
   });
 
   test("its flag guess is a token that has never moved", () => {
     const c = start();
-    play(c, "e2e4", "e7e5", "d1h5", "d8h4");
+    play(c, "e2e4", "e7e5", "f1c4", "f8c5");
     const g = LorFish.hiddenGuess(c, "w");
     const flag = g.squares.findIndex((p) => p && p.c === "b" && p.t === "k");
-    assert.notEqual(flag, sq("h4"), "the token that moved isn't the flag");
+    assert.notEqual(flag, sq("c5"), "the token that moved isn't the flag");
     assert.equal(c.squares[flag].moves, 0);
   });
 
-  test("weighs the chance of a mine where one may lie", () => {
-    const c = start();
-    const risk = LorFish.mineRisk(c, "w");
-    // Black's three ranks had eight empty squares at the start (its third
-    // rank); two hide mines.
-    assert.equal(risk({ from: sq("g1"), to: sq("f3") }), 0, "its own ranks");
-    assert.equal(risk({ from: sq("d1"), to: sq("a6") }), Math.round((2 / 8) * LorFish.pieceValues.q));
+  test("takes the guessed flag, though the token might be a mine", () => {
+    // Black's one token hasn't moved, so it could be a mine; it is the flag
+    // LorFish guesses, and its rook takes it.
+    const c = fortress("4k3/8/8/8/8/8/8/4R1K1 w - - 0 1");
+    c.squares[sq("e8")].moves = 0;
+    const m = quiet(() => LorFish.getBestMove(c, 2, { rng: () => 0.5 }));
+    assert.equal(c.moveToSan(m), "Rxe8");
   });
 
   test("plays a legal move on the real board", () => {

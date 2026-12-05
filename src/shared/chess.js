@@ -364,15 +364,13 @@ class Chess {
   // FORTRESS_BUDGET points (pawn 1, knight and bishop 3, rook 5, queen 9; the
   // usual army costs exactly that) and sets it up with a flag and two mines.
   // The flag is the king, and never moves or captures, as in Capture the
-  // Flag; taking it wins (`"flag captured"`). A mine (`mines`, each side's
-  // squares) lies hidden on an empty square of its owner's three ranks: an
-  // enemy piece that lands there — by a quiet move or a capture — is
-  // destroyed with it, and the mine is spent; passing over it does nothing,
-  // and the owner's own pieces are safe on it. A blast shows the piece
-  // destroyed to both, as a capture does. The FEN carries the mines as a
-  // last field, "m=c3,f3;c6,f6" (White's, then Black's), and a side's view
-  // only its own. A setup is Hidden Armies' 24 characters with "k" for the
-  // flag and "*" for a mine (fortressSetupError).
+  // Flag; taking it wins (`"flag captured"`). A mine is a piece too (type
+  // "m", "M"/"m" in a FEN), Stratego's bomb: it never moves or captures,
+  // blocks every piece as any piece does, and looks to the other side like
+  // any other token. A piece that captures it is destroyed with it
+  // (`histEntry.mineBlast`), which shows both: the piece lost, and that the token
+  // was a mine. A setup is Hidden Armies' 24 characters with "k" for the flag
+  // and "*" for a mine (fortressSetupError).
   get isFortress() { return this.variant === 'fortress'; }
 
   // Hidden Armies: every pseudo-legal move is legal; none once a king is
@@ -383,6 +381,7 @@ class Chess {
     const moves = [];
     for (let sq = 0; sq < 64; sq++) {
       const p = this.squares[sq];
+      // (A mine has no moves of its own: pseudoMovesFrom knows none for it.)
       if (p && p.c === c && p.t !== 'u' && !(this.isFortress && p.t === 'k')) moves.push(...this.pseudoMovesFrom(sq, c));
     }
     return moves;
@@ -408,26 +407,8 @@ class Chess {
     return variant === 'fortress' ? Chess.randomFortressSetup(pick) : Chess.randomHiddenSetup(pick);
   }
 
-  // Hidden Fortress: the mines a FEN field names ("m=c3,f3;c6,f6", or a side
-  // left empty), or none.
-  static readMines(field) {
-    const out = { [W]: [], [B]: [] };
-    const m = /^m=([a-h1-8,]*);([a-h1-8,]*)$/.exec(field || '');
-    if (!m) return out;
-    const read = (list) => list.split(',').filter(Boolean).map((a) => sqIdx(a.charCodeAt(0) - 97, Number(a[1]) - 1));
-    out[W] = read(m[1]);
-    out[B] = read(m[2]);
-    return out;
-  }
-
-  // The mines field for the FEN: both sides', or one side's alone (a view).
-  minesField(only) {
-    const list = (c) => (only && only !== c ? '' : this.mines[c].map(algOf).join(','));
-    return `m=${list(W)};${list(B)}`;
-  }
-
   // Hidden Fortress: the reason a setup is refused, or null. One flag, two
-  // mines on empty squares, the rest bought within the budget, and no pawn
+  // mines, the rest bought within the budget, and no pawn
   // on the back rank.
   static fortressSetupError(setup) {
     if (typeof setup !== 'string' || !/^[pnbrqk.*]{24}$/.test(setup)) return 'A setup is 24 squares: your three nearest ranks.';
@@ -448,14 +429,11 @@ class Chess {
     return n;
   }
 
-  // The start position from two Hidden Fortress setups: the pieces as
-  // hiddenSetupFen places them, and the mines as the FEN's last field.
+  // The start position from two Hidden Fortress setups, placed as
+  // hiddenSetupFen places Hidden Armies', each mine an "M" or "m".
   static fortressSetupFen(white, black) {
-    const strip = (x) => x.replace(/\*/g, '.');
-    const base = Chess.hiddenSetupFen(strip(white), strip(black));
-    const mines = (setup, c) => [...setup].map((ch, i) => (ch === '*'
-      ? algOf(sqIdx(i % 8, c === W ? Math.floor(i / 8) : 7 - Math.floor(i / 8))) : null)).filter(Boolean).join(',');
-    return `${base} m=${mines(white, W)};${mines(black, B)}`;
+    const mines = (x) => x.replace(/\*/g, 'm');
+    return Chess.hiddenSetupFen(mines(white), mines(black));
   }
 
   // Is `fen` a Hidden Fortress start: two legal setups and nothing else?
@@ -467,7 +445,7 @@ class Chess {
       for (let i = 0; i < 24; i++) {
         const sq = sqIdx(i % 8, col === W ? Math.floor(i / 8) : 7 - Math.floor(i / 8));
         const p = c.squares[sq];
-        out += p && p.c === col && p.t !== 'u' ? p.t : c.mines[col].includes(sq) ? '*' : '.';
+        out += p && p.c === col && p.t !== 'u' ? (p.t === 'm' ? '*' : p.t) : '.';
       }
       return out;
     };
@@ -534,24 +512,21 @@ class Chess {
     for (const h of this.history) {
       if (h.captured) taken[h.captured.c].push(h.captured.t);
       // Hidden Fortress: a piece a mine destroyed is shown, as a capture's is.
-      if (h.mine && h.mine.piece) taken[h.mine.piece.c].push(h.mine.piece.t);
+      if (h.mineBlast) taken[h.mineBlast.piece.c].push(h.mineBlast.piece.t);
     }
-    // Hidden Fortress: its own mines, never the other side's.
-    const mines = this.mines ? ' ' + this.minesField(c) : '';
-    return { hidden: true, fen: `${board} ${this.turn === W ? 'w' : 'b'} - - 0 ${this.fullmove}${mines}`, taken };
+    return { hidden: true, fen: `${board} ${this.turn === W ? 'w' : 'b'} - - 0 ${this.fullmove}`, taken };
   }
 
   // Hidden Armies: start every piece's record afresh: it has not moved, and
   // could be any type but a pawn on its own back rank (no pawn starts there).
   markSetup() {
-    // Hidden Fortress: where nothing stood at the start, the only squares a
-    // mine can be on (LorFish's risk, LorFish.mineRisk).
-    if (this.isFortress) this.startEmpty = this.squares.map((p) => !p);
     for (let sq = 0; sq < 64; sq++) {
       const p = this.squares[sq];
       if (!p) continue;
       p.moves = 0;
       p.could = rankOf(sq) === (p.c === W ? 0 : 7) ? 'nbrqk' : 'pnbrqk';
+      // Hidden Fortress: a token that hasn't moved may be a mine.
+      if (this.isFortress) p.could += 'm';
     }
   }
 
@@ -887,7 +862,6 @@ class Chess {
     this.shadows = this.isShadow ? { [W]: [], [B]: [] } : null;
     this.duck = null;
     this.hiddenSeen = null;
-    this.mines = this.isFortress ? { [W]: [], [B]: [] } : null;
     if (this.isHidden) this.markSetup();
     this.turn = W;
     // Nothing to castle with in Pawn Wars, and claiming rights would put a
@@ -949,6 +923,12 @@ class Chess {
           const c = ch === ch.toUpperCase() ? W : B;
           last = { t: ch.toLowerCase(), c };
           newSquares[sqIdx(f, r)] = last;
+          f++;
+        } else if ((ch === 'm' || ch === 'M') && this.isFortress) {
+          // Hidden Fortress: a mine.
+          if (f >= 8) throw new Error(`FEN rank ${8 - i} overflows 8 files`);
+          newSquares[sqIdx(f, r)] = { t: 'm', c: ch === 'M' ? W : B };
+          last = null;
           f++;
         } else if ((ch === 'u' || ch === 'U') && this.isHidden) {
           // Hidden Armies: a token, a piece of the other side's not yet seen.
@@ -1074,8 +1054,6 @@ class Chess {
     this.shadows = this.isShadow ? { [W]: [], [B]: [] } : null;
     this.duck = duckAt;
     this.hiddenSeen = null;
-    // Hidden Fortress: the mines, the FEN's last field ("m=c3,f3;c6,f6").
-    this.mines = this.isFortress ? Chess.readMines(parts[parts.length - 1]) : null;
     if (this.isHidden) this.markSetup();
     this.history = [];
     this.positionCounts = new Map();
@@ -1212,9 +1190,8 @@ class Chess {
     if (this.checks) s += '|' + this.checks[W] + this.checks[B];
     // In Shadow Chess the shadows are too: they decide where pieces may go.
     if (this.shadows) s += '|' + [W, B].map((c) => this.shadows[c].map((x) => x.sq).join(',')).join('/');
-    // In Duck Chess the duck is. In Hidden Fortress the mines are.
+    // In Duck Chess the duck is.
     if (this.isDuck) s += '|' + this.duck;
-    if (this.mines) s += '|' + this.minesField();
     s += '|' + this.turn;
     s += '|' + (this.castling.K ? 'K' : '') + (this.castling.Q ? 'Q' : '')
             + (this.castling.k ? 'k' : '') + (this.castling.q ? 'q' : '');
@@ -1253,8 +1230,7 @@ class Chess {
     const turn = this.turn === W ? 'w' : 'b';
     const left = this.checks ? ` ${3 - this.checks[W]}+${3 - this.checks[B]}` : '';
     const dealt = this.dealt ? ' ' + this.dealt : '';
-    const mines = this.mines ? ' ' + this.minesField() : '';
-    return `${board} ${turn} ${cr} ${ep}${left} ${this.halfmove} ${this.fullmove}${dealt}${mines}`;
+    return `${board} ${turn} ${cr} ${ep}${left} ${this.halfmove} ${this.fullmove}${dealt}`;
   }
 
   pseudoMovesFrom(sq, c) {
@@ -1776,18 +1752,13 @@ class Chess {
       landed.could = m.promo ? 'nbrq' : narrowed || could;
     }
 
-    // Hidden Fortress: a piece landing on an enemy mine goes up with it.
-    if (this.mines && !m.drop) {
-      const enemy = opp(piece.c);
-      const at = this.mines[enemy].indexOf(m.to);
-      if (at >= 0) {
-        histEntry.mine = { sq: m.to, color: enemy, piece: this.squares[m.to], before: this.mines[enemy] };
-        this.squares[m.to] = null;
-        this.mines = { ...this.mines, [enemy]: this.mines[enemy].filter((x) => x !== m.to) };
-      }
+    // Hidden Fortress: a piece that captures a mine goes up with it.
+    if (this.isFortress && captured && captured.t === 'm' && !m.enpassant) {
+      histEntry.mineBlast = { sq: m.to, piece: this.squares[m.to] };
+      this.squares[m.to] = null;
     }
 
-    if (piece.t === 'p' || captured || histEntry.mine) this.halfmove = 0;
+    if (piece.t === 'p' || captured) this.halfmove = 0;
     else this.halfmove++;
 
     if (this.turn === B) this.fullmove++;
@@ -1806,11 +1777,9 @@ class Chess {
     if (this.history.length === 0) return;
     const h = this.history.pop();
     const m = h.move;
-    // Hidden Fortress: the mine back, and the piece it destroyed where it was.
-    if (h.mine) {
-      this.squares[h.mine.sq] = h.mine.piece;
-      this.mines = { ...this.mines, [h.mine.color]: h.mine.before };
-    }
+    // Hidden Fortress: the piece a mine destroyed back where it landed, for
+    // the rest of the undo to take back as any capture.
+    if (h.mineBlast) this.squares[h.mineBlast.sq] = h.mineBlast.piece;
 
     if (h.tracked && h.newKey) {
       const cur = (this.positionCounts.get(h.newKey) || 0) - 1;
@@ -1941,7 +1910,7 @@ class Chess {
     if (this.isCaptureFlag) return this.squares.some((p) => p && p.c === c && p.t !== 'k');
     // Hidden Armies: a king can take a king, so anything left can. A Hidden
     // Fortress flag can't: it needs a piece.
-    if (this.isFortress) return this.squares.some((p) => p && p.c === c && p.t !== 'k');
+    if (this.isFortress) return this.squares.some((p) => p && p.c === c && p.t !== 'k' && p.t !== 'm');
     if (this.isHidden) return true;
     // Three-check: a side that can still give check can still win.
     if (this.isThreeCheck) return this.squares.some((p) => p && p.c === c && p.t !== 'k');
@@ -2237,7 +2206,7 @@ class Chess {
     }
     this.makeMove(m);
     // Hidden Fortress: a move onto a mine is written with "^".
-    const blasted = !!this.history[this.history.length - 1].mine;
+    const blasted = !!this.history[this.history.length - 1].mineBlast;
     // A king stepping into the centre, or a third check, ends the game with no
     // moves left, but is only mate if it would be anyway (isCheckmate knows).
     // So is a Bughouse check with no move but a drop that could block it.

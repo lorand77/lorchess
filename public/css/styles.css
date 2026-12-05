@@ -394,9 +394,6 @@ html[data-board-style="slate"] :is(.square, .mini-square).dark   { background: v
 }
 /* Duck Chess: the duck, and the squares it may be put on once a move is chosen. */
 .square img.duck-piece { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35)); }
-/* Hidden Fortress: your mine, full size on an empty square, small beside a
-   piece of yours standing on it (gridBoardView mines). */
-.square img.mine-piece { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35)); }
 /* The replay: where a mine went off on the move shown (replay.js). */
 .square .blast-marker {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
@@ -468,13 +465,10 @@ html[data-fog-style="clouds"] .square.fog::before {
 html[data-piece-set="lorchess"] .square img,
 html[data-piece-set="lorchess"] .square img.pawn { width: calc(var(--sq) * 0.94); height: calc(var(--sq) * 0.94); }
 html[data-piece-set="lorchess"] .mini-square img { width: 100%; height: 100%; }
-/* The flag (Capture the Flag, Hidden Fortress) and the mine are drawn like
-   LorChess Staunton, with its margin, so they take its size in every set. */
-.square img[src^="/assets/flag-"], .square img.mine-piece { width: calc(var(--sq) * 0.94); height: calc(var(--sq) * 0.94); }
-html[data-piece-set] .square img.mine-mark, .square img.mine-mark {
-  position: absolute; bottom: 2%; left: 2%; z-index: 3; pointer-events: none;
-  width: calc(var(--sq) * 0.34); height: calc(var(--sq) * 0.34);
-}
+/* The flag (Capture the Flag, Hidden Fortress) and Hidden Fortress's mine
+   are drawn like LorChess Staunton, with its margin, so they take its size
+   in every set. */
+.square img[src^="/assets/flag-"], .square img[src="/assets/mine.svg"] { width: calc(var(--sq) * 0.94); height: calc(var(--sq) * 0.94); }
 /* A piece sliding in from another square paints above the squares it crosses. */
 .square.animating { z-index: 1; }
 /* Fading copy of a captured piece, shown under the arriving capturer. */

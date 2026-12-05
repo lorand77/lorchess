@@ -354,13 +354,15 @@ function terminationReason() {
 // Custom piece images (theme.js) win over the bundled set.
 function pieceImgSrc(piece) {
   if (piece.t === 'u') return `/assets/token-${piece.c}.svg`;
-  // Capture the Flag and Hidden Fortress: the king is a flag, a piece of its own.
+  // Capture the Flag and Hidden Fortress: the king is a flag, a piece of its
+  // own; Hidden Fortress's mine is one too.
   if (piece.t === 'k' && flagGame()) return `/assets/flag-${piece.c}.svg`;
+  if (piece.t === 'm') return '/assets/mine.svg';
   if (window.Theme) return Theme.pieceSrc(piece.c, piece.t);
   return `assets/${piece.c}_${PIECE_NAMES[piece.t]}_1x_ns.png`;
 }
 
-const PIECE_VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+const PIECE_VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0, m: 0 };
 const CAPTURE_ORDER = ['p', 'n', 'b', 'r', 'q'];
 
 function renderCaptured() {
@@ -749,8 +751,6 @@ function render() {
     hints: infinite ? infiniteHints() : duckPick ? new Map([...duckPick.squares].map((sq) => [sq, 'duck'])) : selectionHints(),
     // Duck Chess: the duck, where it stands until this turn moves it.
     duck: !infinite && chess.isDuck ? chess.duck : null,
-    // Hidden Fortress: your own mines, never the other side's.
-    mines: infinite ? null : setupMode ? setupMines() : chess.mines ? new Set(chess.mines[humanColor]) : null,
     animation: moveAnim,
   });
   if (!animating) moveAnim = null;
@@ -1339,16 +1339,12 @@ function setupPieces() {
   if (spectating) return pieces;
   setupSquares(humanColor).forEach((sq, i) => {
     const t = setupMode.draft[i];
-    if (t !== '.' && t !== '*') pieces[sq] = { t, c: humanColor };
+    // Hidden Fortress: a mine ("*" in the draft) is a piece, type "m".
+    if (t !== '.') pieces[sq] = { t: t === '*' ? 'm' : t, c: humanColor };
   });
   return pieces;
 }
 
-// Hidden Fortress: the mines in the draft, while setting up.
-function setupMines() {
-  if (!setupMode || spectating) return null;
-  return new Set(setupSquares(humanColor).filter((sq, i) => setupMode.draft[i] === '*'));
-}
 
 function setupClick(sq) {
   if (spectating || setupMode.sent) return;

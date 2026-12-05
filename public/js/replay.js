@@ -294,6 +294,8 @@ function normaliseUci(list) {
 function pieceImgSrc(p) {
   // Capture the Flag and Hidden Fortress: the king is a flag, a piece of its own.
   if (p.t === "k" && (chess.isCaptureFlag || chess.isFortress)) return `/assets/flag-${p.c}.svg`;
+  // Hidden Fortress's mine, a piece too.
+  if (p.t === "m") return "/assets/mine.svg";
   if (window.Theme) return Theme.pieceSrc(p.c, p.t);
   return `assets/${p.c}_${PIECE_NAMES[p.t]}_1x_ns.png`;
 }
@@ -314,11 +316,10 @@ function renderBoard() {
   const seen = fogSide && chess.isFog ? chess.visibleSquares(fogSide) : null;
   // Shadow Chess: the shadows at the move shown, drawn as on the game page.
   const shadowOn = new Map((chess.shadowList ? chess.shadowList() : []).map((s) => [s.sq, s]));
-  // Hidden Fortress: the game is over, so both sides' mines still lying at
-  // the move shown, and where one went off on it.
-  const mineOf = (sq) => (!chess.mines ? null : chess.mines.w.includes(sq) ? "w" : chess.mines.b.includes(sq) ? "b" : null);
+  // Hidden Fortress: where a mine went off on the move shown (the mines
+  // themselves are pieces, drawn as any).
   const last = chess.history && chess.history[chess.history.length - 1];
-  const blastAt = last && last.mine ? last.mine.sq : null;
+  const blastAt = last && last.mineBlast ? last.mineBlast.sq : null;
   for (let row = 0; row < 8; row++) {
     for (let col = 0; col < 8; col++) {
       const r = flip ? row : 7 - row;
@@ -371,17 +372,6 @@ function renderBoard() {
         img.draggable = false;
         img.alt = piece.c + piece.t;
         div.appendChild(img);
-      }
-      // A mine full size on an empty square, small beside its owner's piece
-      // standing on it, as the game page draws a player's own.
-      const owner = mineOf(sq);
-      if (owner) {
-        const mine = document.createElement("img");
-        mine.src = "/assets/mine.svg";
-        mine.className = piece ? "mine-mark" : "mine-piece";
-        mine.draggable = false;
-        mine.alt = mine.title = `${owner === "w" ? "White" : "Black"}'s mine`;
-        div.appendChild(mine);
       }
       if (blastAt === sq) {
         const boom = document.createElement("span");

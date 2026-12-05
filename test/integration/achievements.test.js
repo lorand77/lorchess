@@ -343,7 +343,7 @@ describe("aggregate achievements", () => {
     assert.ok(has(keys, "handbrainduel_wins") && lacks(keys, "every_variant"), keys);
     keys = win("hidden", "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w - - 0 1");
     assert.ok(has(keys, "hidden_wins") && lacks(keys, "every_variant"), keys);
-    keys = win("fortress", "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w - - 0 1 m=c3,f3;c6,f6", ["e2e4", "e7e5"]);
+    keys = win("fortress", "rnbqkbnr/pppppppp/2m2m2/8/8/2M2M2/PPPPPPPP/RNBQKBNR w - - 0 1", ["e2e4", "e7e5"]);
     assert.ok(has(keys, "fortress_wins") && lacks(keys, "every_variant"), keys);
     keys = win("captureflag");
     assert.ok(has(keys, "captureflag_wins") && lacks(keys, "every_variant"), keys);

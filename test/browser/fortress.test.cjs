@@ -29,7 +29,7 @@ test("buy and place an army, the flag and mines, then play against tokens", asyn
   await page.waitForURL(/variant=fortress/);
   await page.locator("#setupPalette").waitFor();
   assert.match(await budget(page), /39 of 39 points · flag ✓ · mines 2 of 2/);
-  assert.equal(await page.locator("#board img.mine-piece").count(), 2);
+  assert.equal(await page.locator(`#board img[src="/assets/mine.svg"]`).count(), 2);
   assert.equal(await square(page, "e1").locator(`img[src="/assets/flag-w.svg"]`).count(), 1, "the flag");
 
   // Swap a rook (5) for a knight (3).
@@ -50,7 +50,7 @@ test("buy and place an army, the flag and mines, then play against tokens", asyn
 
   await page.locator("#setupReadyBtn").click();
   await page.waitForFunction(() => !setupMode && gameStore.currentId() != null);
-  assert.equal(await page.locator("#board img.mine-piece").count(), 2, "your mines, still marked");
+  assert.equal(await page.locator(`#board img[src="/assets/mine.svg"]`).count(), 2, "your mines, still marked");
   assert.equal(await square(page, "e1").locator(`img[src="/assets/flag-w.svg"]`).count(), 1);
   assert.ok(await page.locator('#board img[src*="token-b"]').count() >= 8, "LorFish's army as tokens");
   assert.equal(await page.evaluate(() => chess.legalMoves().some((m) => m.from === 4)), false, "the flag never moves");
@@ -60,7 +60,8 @@ test("buy and place an army, the flag and mines, then play against tokens", asyn
   await page.waitForFunction(() => chess.history.length === 2 && !thinking, null, { timeout: 15000 });
 });
 
-// The replay of a finished game shows both sides' mines at each move, and a
+// The replay of a finished game shows both sides' mines at each move (they
+// are pieces, as on the board), and a
 // 💥 where one went off.
 test("the replay shows both sides' mines, and the blast", async (t) => {
   const a = await registerUser(srv.baseUrl, "fa");
@@ -70,7 +71,7 @@ test("the replay shows both sides' mines, and the blast", async (t) => {
   const { gameId, white, black } = await quickMatch(sa, sb, { tc: "10+0", variant: "fortress" });
   await emitAck(white, "game:join", { gameId });
   await emitAck(black, "game:join", { gameId });
-  // White's knight on g3 heads for Black's mine on f6; mines c6, f6 and b3, h3.
+  // White's knight on g3 takes Black's mine on f6; mines c6, f6 and b3, h3.
   await emitAck(white, "setup:submit", { gameId, setup: "r.bqkb.rppppppppn*....n*" });
   const done = new Promise((r) => black.once("setup:done", r));
   await emitAck(black, "setup:submit", { gameId, setup: "rnbqkbnrpppppppp..*..*.." });
@@ -89,9 +90,9 @@ test("the replay shows both sides' mines, and the blast", async (t) => {
   await page.goto(srv.baseUrl + "/replay.html?id=" + gameId);
   await page.locator("#board .square").first().waitFor();
   await page.keyboard.press("Home");
-  const at = (name) => square(page, name).locator("img.mine-piece");
+  const at = (name) => square(page, name).locator(`img[src="/assets/mine.svg"]`);
   for (const name of ["b3", "h3", "c6", "f6"]) assert.equal(await at(name).count(), 1, `a mine on ${name}`);
-  assert.equal(await at("f6").getAttribute("alt"), "Black's mine");
+  assert.equal(await at("f6").getAttribute("alt"), "bm", "Black's");
   assert.equal(await page.locator("#board .blast-marker").count(), 0);
   await page.keyboard.press("End");
   assert.equal(await at("f6").count(), 0, "spent");

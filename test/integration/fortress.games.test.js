@@ -1,9 +1,9 @@
 "use strict";
 
 // Hidden Fortress over the socket: the setup phase of Hidden Armies with the
-// fortress's checks (39 points, one flag, two mines); each side's view holds
-// its own mines alone; a piece that lands on an enemy mine goes up with it,
-// shown to both with "^"; taking the flag wins. Against LorFish: only from a
+// fortress's checks (39 points, one flag, two mines); each side sees its own
+// mines and the other's as tokens; a piece that captures a mine goes up with
+// it, shown to both with "^"; taking the flag wins. Against LorFish: only from a
 // pair of fortress setups.
 
 const { test, before, after } = require("node:test");
@@ -57,37 +57,39 @@ test("setup, own mines only, a blast shown to both, and the flag taken", async (
   await emitAck(white, "setup:submit", { gameId, setup: WHITE });
   await emitAck(black, "setup:submit", { gameId, setup: STANDARD });
   const [w, bl] = await Promise.all(done);
-  assert.match(w.view.fen, / m=b3,h3;$/, "White sees its own mines");
-  assert.match(bl.view.fen, / m=;c6,f6$/, "and Black its own");
+  assert.equal(w.view.fen, "uuuuuuuu/uuuuuuuu/2u2u2/8/8/NM4NM/PPPPPPPP/R1BQKB1R w - - 0 1",
+    "White sees its own mines, and Black's as tokens");
+  assert.match(bl.view.fen, /^rnbqkbnr\/pppppppp\/2m2m2\/8\/8\/UU4UU\//, "and Black its own");
   assert.equal(db().prepare("SELECT start_fen FROM games WHERE id = ?").get(gameId).start_fen, Chess.fortressSetupFen(WHITE, STANDARD));
 
   const move = (s, from, to) => emitAck(s, "move:make", { gameId, from: sq(from), to: sq(to) });
   assert.deepEqual(await move(white, "g3", "h5"), { ok: true });
   assert.deepEqual(await move(black, "a7", "a6"), { ok: true });
-  // h5 to f6: Black's mine. The knight goes up; both see it, with "^".
+  // h5 takes the token on f6: Black's mine. The knight goes up; both see it, with "^".
   const seenB = moveAt(black, 3);
   const seenW = moveAt(white, 3);
   assert.deepEqual(await move(white, "h5", "f6"), { ok: true });
   const [mb, mw] = await Promise.all([seenB, seenW]);
-  assert.equal(mb.san, "Nf6^");
-  assert.equal(mw.san, "Nf6^");
-  assert.deepEqual(mb.view.taken, { w: ["n"], b: [] });
-  assert.match(mb.view.fen, / m=;c6$/, "the mine is spent");
+  assert.equal(mb.san, "Nxf6^");
+  assert.equal(mw.san, "Nxf6^");
+  assert.deepEqual(mw.view.taken, { w: ["n"], b: ["m"] });
+  assert.match(mw.view.fen, /^uuuuuuuu\/1uuuuuuu\/u1u5\//, "the mine is gone, the other still a token");
   assert.equal(rooms.getRoom(gameId).chess.squares[sq("f6")], null);
 
   // A restart rebuilds the mines from the start and the moves.
   rooms.clearTimers(rooms.getRoom(gameId));
   rooms.deleteRoom(gameId);
   const back = await emitAck(black, "game:join", { gameId });
-  assert.match(back.state.fen, / m=;c6$/);
-  assert.deepEqual(back.state.sans, [null, "a6", "Nf6^"]);
+  assert.match(back.state.fen, /^rnbqkbnr\/1ppppppp\/p1m5\//);
+  assert.deepEqual(back.state.sans, [null, "a6", "Nxf6^"]);
   await emitAck(white, "game:join", { gameId });
 
   // Black's queen comes out by h4 and f2 and takes White's flag on e1.
   assert.deepEqual(await move(black, "e7", "e6"), { ok: true });
-  assert.deepEqual(await move(white, "b2", "b4"), { ok: true });
+  assert.equal((await move(white, "b2", "b4")).error, "Illegal move.", "White's own mine on b3 is in the way");
+  assert.deepEqual(await move(white, "c2", "c4"), { ok: true });
   assert.deepEqual(await move(black, "d8", "h4"), { ok: true });
-  assert.deepEqual(await move(white, "b4", "b5"), { ok: true });
+  assert.deepEqual(await move(white, "c4", "c5"), { ok: true });
   assert.deepEqual(await move(black, "h4", "f2"), { ok: true });
   assert.deepEqual(await move(white, "g2", "g3"), { ok: true });
   const over = waitFor(white, "game:over");
