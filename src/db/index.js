@@ -127,10 +127,19 @@ addColumnIfMissing("game_seats", "place", "INTEGER");
 // A rating per rated variant (src/game/ratings.js). A database from before
 // had one rating for them all: rebuild every rating from the history, once,
 // in the same transaction as the column, so a failure leaves both for the
-// next boot to try again.
+// next boot to try again. The first version of the rebuild started every
+// Standard rating at 1200, losing rated games older than the history; a
+// database it ran on (it left rating_history_mixed) is rebuilt again, with
+// them. The `migrations` row says it is done.
 db.transaction(() => {
-  if (!addColumnIfMissing("rating_history", "variant", "TEXT NOT NULL DEFAULT 'standard'")) return;
+  const added = addColumnIfMissing("rating_history", "variant", "TEXT NOT NULL DEFAULT 'standard'");
+  const firstRun = db.prepare(
+    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'rating_history_mixed'"
+  ).get();
+  if (!added && !firstRun) return;
+  if (db.prepare("SELECT 1 FROM migrations WHERE name = 'ratings-per-variant'").get()) return;
   const n = splitRatings(db, { k: config.ELO_K });
+  db.prepare("INSERT INTO migrations (name) VALUES ('ratings-per-variant')").run();
   log.info("db.migrated", { rebuilt: "ratings", ...n });
 })();
 

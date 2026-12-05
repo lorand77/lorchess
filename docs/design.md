@@ -2226,12 +2226,20 @@ sockets, clocks and timers.
   has seen (the profile lists a variant's rating once it has one).
   Until then one rating took every rated variant. On the first boot with
   `rating_history.variant`, `src/db/splitRatings.js` rebuilt every rating by
-  replaying the history in order, as if the variants had
-  always been rated apart (production then had only test accounts, so a
-  recomputed number surprised nobody). The old history and ratings were
-  copied to `rating_history_mixed` and `users_rating_mixed` first, which
-  nothing reads. A row whose game went with a deleted account has no
-  opponent or result left, so it kept its own change and counts as Standard.
+  replaying the history in order, as if the variants had always been rated
+  apart (production then had only test accounts, so a recomputed number
+  surprised nobody). The old history and ratings were copied to
+  `rating_history_mixed` and `users_rating_mixed` first, which nothing else
+  reads. A row whose game went with a deleted account has no opponent or
+  result left, so it kept its own change and counts as Standard. Elo came in
+  June 2026 but `rating_history` only in September, and rated games in
+  between moved the rating without a row; their effect is in a player's
+  rating before their first row, so Standard starts from that rather than
+  1200 (which variants they were nothing records). The first version of the
+  rebuild started from 1200 and so dropped them; it ran on production, which
+  the next boot rebuilt again from the kept copy and every game since. The
+  `migrations` table records a one-off data migration once it has run, so
+  it never runs twice.
 - **Disconnects.** When a player's last socket drops, a forfeit timer starts
   (`config.DISCONNECT_GRACE_MS`, env `GRACE_MS`, default 45 s) and the opponent
   sees `opponent:disconnected`. Rejoining cancels it and `game:join` hands back

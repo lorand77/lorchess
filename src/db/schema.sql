@@ -268,6 +268,12 @@ CREATE TABLE IF NOT EXISTS rating_history (
 );
 CREATE INDEX IF NOT EXISTS idx_rating_history_user ON rating_history (user_id, id);
 
+-- One-off data migrations that have run (src/db/index.js), so each runs once.
+CREATE TABLE IF NOT EXISTS migrations (
+  name   TEXT PRIMARY KEY,
+  ran_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 -- A player's rating in each rated variant but Standard, whose rating is
 -- users.rating (src/game/ratings.js). No row: never played that variant
 -- rated, so the starting 1200.
