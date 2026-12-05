@@ -542,7 +542,9 @@ side lie hidden on empty squares of their owner's three ranks.
   mines are drawn full size on an empty square (`/assets/mine.svg`,
   `mines` in `gridBoardView.js`) and small beside a piece of yours standing
   on one; the other side's never are. The flag is its own piece, as in
-  Capture the Flag.
+  Capture the Flag. The replay, the game being over, draws both sides'
+  mines as they lie at the move shown, labelled by side, and a 💥 where one
+  went off on that move.
 - **LorFish**: its guess (`fortressGuess`) has no list of sixteen to share
   out, only the budget less what is taken and shown: the flag is a token
   that has never moved, deepest and most central; the rest are pawns where

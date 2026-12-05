@@ -397,6 +397,14 @@ html[data-board-style="slate"] :is(.square, .mini-square).dark   { background: v
 /* Hidden Fortress: your mine, full size on an empty square, small beside a
    piece of yours standing on it (gridBoardView mines). */
 .square img.mine-piece { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35)); }
+/* The replay: where a mine went off on the move shown (replay.js). */
+.square .blast-marker {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  z-index: 3; pointer-events: none; font-size: calc(var(--sq) * 0.7);
+  animation: blast 0.6s ease-out;
+}
+@keyframes blast { from { transform: scale(0.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .square .blast-marker { animation: none; } }
 .setup-palette { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .setup-palette[hidden] { display: none; }
 .setup-palette button { margin: 0; padding: 2px 6px; display: inline-flex; align-items: center; gap: 3px; font-size: 12px; }
