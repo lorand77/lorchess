@@ -226,6 +226,19 @@
       headEl.appendChild(el("span", "big", dailyInfo ? dailyInfo.date : ""));
       const s = dailyInfo ? dailyInfo.streak : me.streak;
       headEl.appendChild(el("span", "streak", s > 0 ? "🔥 " + s + "-day streak" : "No streak yet"));
+      // The freezes left, and the days they covered in this streak.
+      const f = dailyInfo && dailyInfo.freezes;
+      if (f) {
+        const frozenText = f.frozenDays.length
+          ? " · " + f.frozenDays.length + (f.frozenDays.length === 1 ? " day" : " days") + " frozen"
+          : "";
+        const fz = el("span", "streak-freezes muted small",
+          "❄️ " + f.held + (f.held === 1 ? " freeze" : " freezes") + frozenText);
+        fz.title = "A streak freeze covers a day you miss, by itself: " + f.perMonth +
+          " a month, and 1 more for every " + f.perEarned + " days of streak. A failed puzzle isn't covered." +
+          (f.frozenDays.length ? " Frozen: " + f.frozenDays.join(", ") + "." : "");
+        headEl.appendChild(fz);
+      }
       headEl.appendChild(el("span", "muted small", "Unrated"));
     } else {
       headEl.appendChild(el("span", "muted small", "Your puzzle rating"));

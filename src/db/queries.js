@@ -114,7 +114,8 @@ module.exports = {
       (SELECT COUNT(*) FROM puzzle_attempts WHERE user_id = @id)
         + (SELECT COUNT(*) FROM puzzle_skips WHERE user_id = @id)
         + (SELECT COUNT(*) FROM puzzle_misses WHERE user_id = @id)
-        + (SELECT COUNT(*) FROM puzzle_hints WHERE user_id = @id) AS puzzles,
+        + (SELECT COUNT(*) FROM puzzle_hints WHERE user_id = @id)
+        + (SELECT COUNT(*) FROM streak_freeze_days WHERE user_id = @id) AS puzzles,
       (SELECT COUNT(*) FROM user_achievements WHERE user_id = @id) AS achievements,
       (SELECT COUNT(*) FROM rating_history WHERE user_id = @id) AS ratingChanges,
       (SELECT COUNT(*) FROM game_stars WHERE user_id = @id) AS stars
@@ -131,6 +132,7 @@ module.exports = {
     "DELETE FROM puzzle_skips WHERE user_id = @id",
     "DELETE FROM puzzle_misses WHERE user_id = @id",
     "DELETE FROM puzzle_hints WHERE user_id = @id",
+    "DELETE FROM streak_freeze_days WHERE user_id = @id",
     "DELETE FROM game_stars WHERE user_id = @id",
     "DELETE FROM user_achievements WHERE user_id = @id",
     "DELETE FROM rating_history WHERE user_id = @id",
@@ -151,7 +153,7 @@ module.exports = {
     UPDATE users
        SET username = 'deleted-' || id, password_hash = NULL, prefs = NULL,
            member_since = NULL, chat_count = 0, puzzle_current = NULL,
-           daily_streak = 0, daily_last_date = NULL,
+           daily_streak = 0, daily_last_date = NULL, daily_streak_since = NULL, streak_freezes = 0,
            deactivated_at = COALESCE(deactivated_at, datetime('now'))
      WHERE id = @id
   `),
@@ -396,7 +398,8 @@ module.exports = {
   ),
 
   getPuzzleUser: db.prepare(
-    "SELECT id, username, puzzle_rating, daily_streak, daily_last_date FROM users WHERE id = ?"
+    `SELECT id, username, puzzle_rating, daily_streak, daily_last_date, daily_streak_since, streak_freezes
+     FROM users WHERE id = ?`
   ),
   setPuzzleRating: db.prepare("UPDATE users SET puzzle_rating = ? WHERE id = ?"),
   getCurrentPuzzle: db.prepare("SELECT puzzle_current FROM users WHERE id = ?"),
@@ -408,6 +411,23 @@ module.exports = {
   ),
   setDailyStreak: db.prepare(
     "UPDATE users SET daily_streak = ?, daily_last_date = ? WHERE id = ?"
+  ),
+  // A streak's first day.
+  startDailyStreak: db.prepare(
+    "UPDATE users SET daily_streak = 1, daily_last_date = ?, daily_streak_since = ? WHERE id = ?"
+  ),
+  // --- streak freezes (src/puzzles/service.js) ---
+  earnStreakFreeze: db.prepare("UPDATE users SET streak_freezes = streak_freezes + 1 WHERE id = ?"),
+  // Missed days frozen: the streak stands as of `date` (yesterday), its count
+  // unchanged, with `freezes` earned ones left.
+  freezeStreakTo: db.prepare("UPDATE users SET daily_last_date = ?, streak_freezes = ? WHERE id = ?"),
+  insertFrozenDay: db.prepare("INSERT INTO streak_freeze_days (user_id, date, source) VALUES (?, ?, ?)"),
+  // Monthly freezes used on days of one month (`month` as 'YYYY-MM-%').
+  countMonthlyFreezes: db.prepare(
+    "SELECT COUNT(*) AS n FROM streak_freeze_days WHERE user_id = ? AND source = 'month' AND date LIKE ?"
+  ),
+  frozenDaysSince: db.prepare(
+    "SELECT date FROM streak_freeze_days WHERE user_id = ? AND date >= ? ORDER BY date"
   ),
   getAttempt: db.prepare(
     "SELECT * FROM puzzle_attempts WHERE user_id = ? AND puzzle_id = ?"

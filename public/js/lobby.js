@@ -638,6 +638,14 @@ async function loadPuzzleCards() {
   await Promise.all([loadDailyCard(), loadTrainCard()]);
 }
 
+// The streak freezes, in words: how many are left and how they come.
+function freezeNote(f) {
+  return "❄️ " + f.held + (f.held === 1 ? " streak freeze" : " streak freezes") +
+    " left. A freeze covers a day you miss: " + f.perMonth + " a month, and 1 more for every " +
+    f.perEarned + " days of streak." +
+    (f.frozenDays.length ? " Frozen in this streak: " + f.frozenDays.join(", ") + "." : "");
+}
+
 async function loadDailyCard() {
   const card = document.getElementById("dailyCard");
   try {
@@ -659,8 +667,10 @@ async function loadDailyCard() {
     document.getElementById("dailyMeta").textContent =
       (p.playerColor === "w" ? "White" : "Black") + " to move · unrated" +
       (!d.done && d.triesLeft != null ? " · " + d.triesLeft + (d.triesLeft === 1 ? " try" : " tries") : "");
-    document.getElementById("dailyStreak").textContent =
-      d.streak > 0 ? "🔥 " + d.streak + "-day streak" : "No streak yet";
+    const streakEl = document.getElementById("dailyStreak");
+    streakEl.textContent = (d.streak > 0 ? "🔥 " + d.streak + "-day streak" : "No streak yet") +
+      (d.freezes ? " · ❄️ " + d.freezes.held : "");
+    if (d.freezes) streakEl.title = freezeNote(d.freezes);
 
     const cta = document.getElementById("dailyCta");
     cta.textContent = d.done ? (d.solved ? "Solved ✓ — review" : "Review") : "Solve";

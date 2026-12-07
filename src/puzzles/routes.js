@@ -6,7 +6,8 @@
 //   GET  /api/puzzles/next            a puzzle near your rating — the same one
 //                                     until you solve it or give up (resumed: true)
 //   GET  /api/puzzles/daily           today's shared puzzle (+ your result if done);
-//                                     unrated, like every puzzle that has been a daily
+//                                     unrated, like every puzzle that has been a daily;
+//                                     with the streak and its freezes (svc.freezesView)
 //   POST /api/puzzles/:id/moves       { moves: [uci, ...] } -> ok | solved | miss | wrong
 //   POST /api/puzzles/:id/giveup      counts as a failed attempt, reveals the solution
 //
@@ -110,6 +111,7 @@ router.get("/daily", (req, res) => {
     solved: attempt ? !!attempt.solved : null,
     triesLeft: svc.triesLeft(uid, puzzle.id),
     streak,
+    freezes: svc.freezesView(uid, today),
     rating: user.puzzle_rating,
   };
   if (attempt) Object.assign(out, svc.revealView(puzzle), { misses: attempt.misses });

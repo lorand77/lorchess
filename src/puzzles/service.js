@@ -8,6 +8,7 @@
 //   - verifying a player's moves against the stored solution, and the few
 //     wrong moves a daily puzzle allows before it counts as failed
 //   - the puzzle Elo update and the daily streak, which only a solve extends
+//     and a streak freeze can carry over a missed day
 //   - hints, for members: the piece to move, then its square, on one move of
 //     a puzzle, which cut what solving it earns
 
@@ -354,6 +355,85 @@ function dailyFor(date) {
   return queries.getPuzzle.get(row.puzzle_id);
 }
 
+// ---- streak freezes ----
+//
+// A day without the daily puzzle breaks the streak, unless a freeze covers
+// it. Freezes are used by themselves, one per missed day, and only if there
+// are enough for every missed day: a frozen day keeps the streak alive but
+// adds nothing to it. A failed daily is not a missed day: it ended the streak
+// there and then, and no freeze brings it back. Each calendar month gives
+// MONTHLY_FREEZES (one more for members), for days of that month only; the
+// streak earns one more every DAYS_PER_FREEZE days, kept until used, with no
+// limit. A missed day takes the month's first. Nothing is decided by the
+// client: the missed days are settled whenever the server next looks at the
+// streak (settleFreezes, from currentStreak and bumpStreak).
+const MONTHLY_FREEZES = 2;
+const MEMBER_EXTRA_FREEZES = 1;
+const DAYS_PER_FREEZE = 7;
+
+const monthlyAllowance = (userId) => {
+  const row = queries.getMembership.get(userId);
+  return MONTHLY_FREEZES + (row && row.member_since ? MEMBER_EXTRA_FREEZES : 0);
+};
+const monthlyLeft = (userId, month, allowance = monthlyAllowance(userId)) =>
+  Math.max(0, allowance - queries.countMonthlyFreezes.get(userId, month + "-%").n);
+
+// A daily puzzle the user attempted on its day and failed.
+function failedDaily(userId, date) {
+  const daily = queries.getDaily.get(date);
+  const attempt = daily && queries.getAttempt.get(userId, daily.puzzle_id);
+  return !!attempt && !attempt.solved;
+}
+
+// Cover the days missed since the streak's last day, up to yesterday (today
+// can still be solved), if there are freezes for all of them. Returns the
+// days it froze.
+function settleFreezes(userId, today) {
+  const user = queries.getPuzzleUser.get(userId);
+  const yesterday = addDays(today, -1);
+  if (!user.daily_last_date || user.daily_streak < 1 || user.daily_last_date >= yesterday) return [];
+  const allowance = monthlyAllowance(userId);
+  const left = new Map(); // month -> monthly freezes left
+  let earned = user.streak_freezes;
+  const plan = [];
+  for (let d = addDays(user.daily_last_date, 1); d <= yesterday; d = addDays(d, 1)) {
+    if (failedDaily(userId, d)) return [];
+    const month = d.slice(0, 7);
+    if (!left.has(month)) left.set(month, monthlyLeft(userId, month, allowance));
+    if (left.get(month) > 0) {
+      left.set(month, left.get(month) - 1);
+      plan.push([d, "month"]);
+    } else if (earned > 0) {
+      earned--;
+      plan.push([d, "earned"]);
+    } else {
+      return []; // not enough: the streak is broken, and the freezes kept
+    }
+  }
+  db.transaction(() => {
+    for (const [d, source] of plan) queries.insertFrozenDay.run(userId, d, source);
+    queries.freezeStreakTo.run(yesterday, earned, userId);
+  })();
+  return plan.map(([d]) => d);
+}
+
+// What the puzzle page shows: the freezes left (this month's and the earned
+// ones) and the days frozen in the current streak.
+function freezesView(userId, today) {
+  const user = queries.getPuzzleUser.get(userId);
+  const allowance = monthlyAllowance(userId);
+  const monthly = monthlyLeft(userId, today.slice(0, 7), allowance);
+  const live = currentStreak(userId, today) > 0;
+  return {
+    held: monthly + user.streak_freezes,
+    monthly,
+    earned: user.streak_freezes,
+    perMonth: allowance,
+    perEarned: DAYS_PER_FREEZE,
+    frozenDays: live ? queries.frozenDaysSince.all(userId, user.daily_streak_since || "").map((r) => r.date) : [],
+  };
+}
+
 // Consecutive days the user has completed the daily puzzle, as of `today`.
 function streakOf(user, today) {
   if (!user.daily_last_date) return 0;
@@ -368,6 +448,7 @@ function streakOf(user, today) {
 // will be gone tomorrow. A day already credited (under the old rule, before
 // only solving counted) keeps its streak.
 function currentStreak(userId, today) {
+  settleFreezes(userId, today);
   const user = queries.getPuzzleUser.get(userId);
   const daily = queries.getDaily.get(today);
   const attempt = daily && queries.getAttempt.get(userId, daily.puzzle_id);
@@ -376,12 +457,17 @@ function currentStreak(userId, today) {
 }
 
 // Called when the user solves today's daily puzzle. Only a solve extends the
-// streak; failing or giving up leaves it to break tomorrow.
+// streak; failing or giving up leaves it to break tomorrow. Every
+// DAYS_PER_FREEZE days of streak earn a freeze.
 function bumpStreak(userId, today) {
+  const counted = queries.getPuzzleUser.get(userId);
+  if (counted.daily_last_date === today) return counted.daily_streak; // already counted
+  settleFreezes(userId, today);
   const user = queries.getPuzzleUser.get(userId);
-  if (user.daily_last_date === today) return user.daily_streak; // already counted
   const streak = user.daily_last_date === addDays(today, -1) ? user.daily_streak + 1 : 1;
-  queries.setDailyStreak.run(streak, today, userId);
+  if (streak === 1) queries.startDailyStreak.run(today, today, userId);
+  else queries.setDailyStreak.run(streak, today, userId);
+  if (streak % DAYS_PER_FREEZE === 0) queries.earnStreakFreeze.run(userId);
   return streak;
 }
 
@@ -392,4 +478,5 @@ module.exports = {
   pickForUser, nextForUser, SKIPS_PER_DAY, skipsLeft, isHeld, skip, isDaily, dailyFor, todayUtc, addDays,
   HINTS_PER_DAY, HINT_GAIN, hintsLeft, hintStep, hintShown, takeHint, solverMoves,
   streakOf, currentStreak, bumpStreak,
+  MONTHLY_FREEZES, MEMBER_EXTRA_FREEZES, DAYS_PER_FREEZE, settleFreezes, freezesView,
 };

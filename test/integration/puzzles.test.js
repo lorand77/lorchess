@@ -183,9 +183,9 @@ describe("daily streak", () => {
     assert.equal(puzzles.bumpStreak(me.id, "2026-09-24"), 2);
     assert.equal(puzzles.streakOf(user(), "2026-09-24"), 2, "seen today");
     assert.equal(puzzles.streakOf(user(), "2026-09-25"), 2, "still alive the next day");
-    assert.equal(puzzles.streakOf(user(), "2026-09-26"), 0, "a skipped day breaks it");
-    assert.equal(puzzles.bumpStreak(me.id, "2026-09-26"), 1, "and it starts over");
-    assert.equal(puzzles.bumpStreak(me.id, "2026-09-30"), 1);
+    assert.equal(puzzles.streakOf(user(), "2026-09-26"), 0, "a skipped day breaks it, unless frozen");
+    assert.equal(puzzles.bumpStreak(me.id, "2026-09-26"), 3, "a freeze kept it: the 25th adds nothing");
+    assert.equal(puzzles.bumpStreak(me.id, "2026-09-30"), 1, "three days missed, one freeze left: it starts over");
     assert.equal(puzzles.bumpStreak(me.id, "2026-10-01"), 2, "across a month boundary");
     assert.equal(user().daily_last_date, "2026-10-01");
   });

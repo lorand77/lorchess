@@ -103,3 +103,23 @@ test("a member's hint rings the piece, then its square; others see it locked", a
   await page.locator(`#board [data-sq="${sq(first.slice(2, 4))}"]`).click();
   await page.waitForFunction(() => !document.querySelector("#board .hint-from, #board .hint-to"));
 });
+
+// The daily's streak line: a day missed two days ago is frozen by itself, and
+// the lobby card and the puzzle page both say so.
+test("a missed day is frozen, and the streak shows the freezes", async (t) => {
+  const { page, user } = await signedInPage(browser, srv.baseUrl, t);
+  const svc = require("../../src/puzzles/service");
+  const today = svc.todayUtc();
+  svc.bumpStreak(user.user.id, svc.addDays(today, -3));
+  svc.bumpStreak(user.user.id, svc.addDays(today, -2));
+  await page.goto(srv.baseUrl + "/lobby.html");
+  const card = page.locator("#dailyStreak", { hasText: "streak" });
+  await card.waitFor();
+  const monthly = svc.freezesView(user.user.id, today).monthly;
+  assert.equal(await card.textContent(), "🔥 2-day streak · ❄️ " + monthly);
+  assert.match(await card.getAttribute("title"), /Frozen in this streak: \d{4}-\d\d-\d\d\./);
+  await page.goto(srv.baseUrl + "/puzzles.html?daily");
+  const head = page.locator("#puzzleHead .streak-freezes");
+  await head.waitFor();
+  assert.equal(await head.textContent(), "❄️ " + monthly + (monthly === 1 ? " freeze" : " freezes") + " · 1 day frozen");
+});

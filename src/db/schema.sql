@@ -230,6 +230,17 @@ CREATE TABLE IF NOT EXISTS puzzle_hints (
 );
 CREATE INDEX IF NOT EXISTS idx_puzzle_hints_user ON puzzle_hints (user_id, created_at);
 
+-- Days a streak freeze covered (src/puzzles/service.js): a missed daily puzzle
+-- that did not break the streak. `source` is which freeze it took: the
+-- month's allowance ('month', counted per calendar month of `date`) or one
+-- earned by the streak ('earned', users.streak_freezes).
+CREATE TABLE IF NOT EXISTS streak_freeze_days (
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  date    TEXT    NOT NULL,                -- UTC 'YYYY-MM-DD'
+  source  TEXT    NOT NULL CHECK (source IN ('month', 'earned')),
+  PRIMARY KEY (user_id, date)
+);
+
 -- The puzzle of the day, one row per UTC date, chosen on first request.
 -- A puzzle that has ever been a daily is unrated everywhere (see
 -- src/puzzles/service.js), hence the lookup by puzzle.

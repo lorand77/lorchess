@@ -78,6 +78,11 @@ addColumnIfMissing("users", "prefs", "TEXT");
 addColumnIfMissing("users", "puzzle_rating", `INTEGER NOT NULL DEFAULT ${config.PUZZLE_START_RATING}`);
 addColumnIfMissing("users", "daily_streak", "INTEGER NOT NULL DEFAULT 0");
 addColumnIfMissing("users", "daily_last_date", "TEXT");
+// Streak freezes earned by the streak and not yet used (no limit), and the
+// day the current streak began (NULL: before this column; see
+// src/puzzles/service.js).
+addColumnIfMissing("users", "streak_freezes", "INTEGER NOT NULL DEFAULT 0");
+addColumnIfMissing("users", "daily_streak_since", "TEXT");
 // Wrong moves made before a puzzle was finished (daily puzzles allow some).
 addColumnIfMissing("puzzle_attempts", "misses", "INTEGER NOT NULL DEFAULT 0");
 // The rated puzzle /api/puzzles/next last handed out. It stays the user's

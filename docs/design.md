@@ -1858,6 +1858,22 @@ Design notes:
   today's puzzle credits the streak if a solved attempt exists (idempotent per
   day). Retries never move the rating or the streak. Streaks built under the
   old rule were left as they were.
+- **Streak freezes cover missed days, by themselves.** A day without the
+  daily would break the streak; a freeze keeps it, adding nothing to the
+  count (a paused day, so freezes can't buy "Daily Devotee" tiers). One per
+  missed day, and only if there are enough for the whole gap: too few, and
+  the streak breaks with the freezes kept. A failed daily is not covered: it
+  ended the streak that day, and a freeze would make it a free retry. Each
+  calendar month gives two for its own days (three for members), which don't
+  carry over; every 7 days of streak earn one more, kept with no limit
+  (`users.streak_freezes`); a missed day takes its month's first. There is no
+  button and nothing from the client: whenever the server next looks at the
+  streak (`settleFreezes`, from `currentStreak` and `bumpStreak`), it covers
+  the days missed up to yesterday and moves `daily_last_date` to yesterday.
+  `streak_freeze_days` records each frozen day and which kind it took, so a
+  month's allowance is counted from it; `daily_streak_since` says where the
+  current streak began, so `/daily` can list the days frozen in it. No
+  credits: a currency would be a whole system for one use.
 - **A daily allows five tries** (`DAILY_TRIES`), to make solve-only fair. A
   wrong move answers `miss` with the tries left and reveals nothing, and the
   page takes the move back so the player goes on from there; the fifth fails
