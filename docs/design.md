@@ -1874,6 +1874,12 @@ Design notes:
   month's allowance is counted from it; `daily_streak_since` says where the
   current streak began, so `/daily` can list the days frozen in it. No
   credits: a currency would be a whole system for one use.
+  Freezes reached streaks already broken when they came in, since a broken
+  streak keeps its count until the next solve. A player who had solved again
+  had restarted at 1, so `src/db/restoreStreaks.js` ran once to join those
+  streaks back: only a gap within the last week, with no failed daily, that
+  the month's freezes covered. It counts the old streak back through the
+  dailies solved on their own day, which nothing else records.
 - **A daily allows five tries** (`DAILY_TRIES`), to make solve-only fair. A
   wrong move answers `miss` with the tries left and reveals nothing, and the
   page takes the move back so the player goes on from there; the fifth fails

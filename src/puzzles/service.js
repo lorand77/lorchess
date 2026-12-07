@@ -16,6 +16,7 @@ const db = require("../db/index");
 const queries = require("../db/queries");
 const { Chess } = require("../shared/chess");
 const { parseUci } = require("../shared/uci");
+const { MONTHLY_FREEZES, MEMBER_EXTRA_FREEZES, DAYS_PER_FREEZE, addDays } = require("./streakRules");
 
 const DAILY_MIN = 1200;
 const DAILY_MAX = 2000;
@@ -323,12 +324,6 @@ function takeHint(userId, puzzle, moves, step) {
 
 const todayUtc = () => new Date().toISOString().slice(0, 10);
 
-function addDays(dateStr, n) {
-  const d = new Date(dateStr + "T00:00:00Z");
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
-}
-
 function pickDaily() {
   // Prefer well-established puzzles; relax if the imported set is small.
   for (const [pop, rd] of [[80, 90], [50, 120], [-100, 1000]]) {
@@ -366,10 +361,8 @@ function dailyFor(date) {
 // streak earns one more every DAYS_PER_FREEZE days, kept until used, with no
 // limit. A missed day takes the month's first. Nothing is decided by the
 // client: the missed days are settled whenever the server next looks at the
-// streak (settleFreezes, from currentStreak and bumpStreak).
-const MONTHLY_FREEZES = 2;
-const MEMBER_EXTRA_FREEZES = 1;
-const DAYS_PER_FREEZE = 7;
+// streak (settleFreezes, from currentStreak and bumpStreak). The numbers are
+// in streakRules.js.
 
 const monthlyAllowance = (userId) => {
   const row = queries.getMembership.get(userId);

@@ -7,6 +7,7 @@ const config = require("../config");
 const log = require("../log");
 const { aiLevelForDepth } = require("../shared/aiLevels");
 const { splitRatings } = require("./splitRatings");
+const { restoreStreaks } = require("./restoreStreaks");
 
 // Ensure the data/ directory exists before opening the file.
 fs.mkdirSync(path.dirname(config.DB_PATH), { recursive: true });
@@ -146,6 +147,15 @@ db.transaction(() => {
   const n = splitRatings(db, { k: config.ELO_K });
   db.prepare("INSERT INTO migrations (name) VALUES ('ratings-per-variant')").run();
   log.info("db.migrated", { rebuilt: "ratings", ...n });
+})();
+
+// Daily streaks broken just before streak freezes came in, that a freeze
+// would have kept (src/db/restoreStreaks.js). Once.
+db.transaction(() => {
+  if (db.prepare("SELECT 1 FROM migrations WHERE name = 'restore-streaks'").get()) return;
+  const restored = restoreStreaks(db, new Date().toISOString().slice(0, 10));
+  db.prepare("INSERT INTO migrations (name) VALUES ('restore-streaks')").run();
+  if (restored) log.info("db.migrated", { restored: "streaks", players: restored });
 })();
 
 // The puzzle rating used to start at 1500. Move anyone who never attempted a
