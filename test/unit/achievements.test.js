@@ -60,6 +60,14 @@ describe("achievement catalogue", () => {
     for (const a of ACHIEVEMENTS) assert.notEqual(a.icon, "💎", a.key);
   });
 
+  test("every icon is its own: as flair, each says which achievement it is", () => {
+    const seen = new Map();
+    for (const a of ACHIEVEMENTS) {
+      assert.ok(!seen.has(a.icon), `${a.key} shares ${a.icon} with ${seen.get(a.icon)}`);
+      seen.set(a.icon, a.key);
+    }
+  });
+
   test("tiers are increasing thresholds, at most one per tier name", () => {
     for (const a of ACHIEVEMENTS.filter((x) => x.tiers)) {
       assert.ok(a.tiers.length >= 1 && a.tiers.length <= TIER_NAMES.length, a.key);
