@@ -27,6 +27,11 @@ let dropSelected = null;
 // compulsory. The status line says so and the pieces that can capture are
 // marked, until the selection changes.
 let captureHint = false;
+// Elemental Chess: the ability picked, its targets marked, waiting for one
+// ({ type, targets: Set }); then the ability aimed, already on the board for
+// the move to be chosen after it ({ ability, rec }, rec to take it back).
+let abilityPick = null;
+let abilityArmed = null;
 // Fullmove number and side-to-move at the start of the current PGN body,
 // plus the FEN string if the game was set up from one (null if standard start).
 let startFullmove = 1;
@@ -123,10 +128,14 @@ const env = {
 // confirmed moves, and the opponent's moves. `record` persists client-side
 // (AI mode only); in PvP the server already persisted it.
 function applyMove(rmove, record, opts) {
+  // Elemental Chess: an ability waiting for its move is put back first.
+  disarmAbility();
   if (opts && opts.view) return applyFogMove(rmove, opts);
+  // Elemental Chess: the ability used before the move, checked with it.
   let move = rmove.drop
     ? chess.findDrop(rmove.drop, rmove.to)
-    : chess.findMove(rmove.from, rmove.to, rmove.promo);
+    : rmove.ability ? chess.findTurn(rmove.from, rmove.to, rmove.promo, rmove.ability)
+      : chess.findMove(rmove.from, rmove.to, rmove.promo);
   // Duck Chess: the duck's square goes with the move (none after taking the
   // king); withDuck checks it.
   if (chess.isDuck) move = chess.withDuck(move, rmove.duck == null ? null : rmove.duck);
@@ -358,11 +367,13 @@ function pieceImgSrc(piece) {
   // own; Hidden Fortress's mine is one too.
   if (piece.t === 'k' && flagGame()) return `/assets/flag-${piece.c}.svg`;
   if (piece.t === 'm') return '/assets/mine.svg';
+  // Elemental Chess's stone, nobody's.
+  if (piece.t === 's') return '/assets/stone.svg';
   if (window.Theme) return Theme.pieceSrc(piece.c, piece.t);
   return `assets/${piece.c}_${PIECE_NAMES[piece.t]}_1x_ns.png`;
 }
 
-const PIECE_VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0, m: 0 };
+const PIECE_VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0, m: 0, s: 0 };
 const CAPTURE_ORDER = ['p', 'n', 'b', 'r', 'q'];
 
 function renderCaptured() {
@@ -384,6 +395,9 @@ function renderCaptured() {
     for (const t of taken[W]) byBlack.push({ t, c: W });
   }
   for (const h of taken ? [] : chess.history) {
+    // Elemental Chess: a pawn burnt by Fire is lost as one taken is.
+    const burnt = h.move && h.move.ability && h.move.ability.type === 'f' ? h.elemental.ability.changes[0].piece : null;
+    if (burnt) (burnt.c === B ? byWhite : byBlack).push(burnt);
     if (!h.captured) continue;
     (h.captured.c === B ? byWhite : byBlack).push(h.captured);
   }
@@ -396,7 +410,7 @@ function renderCaptured() {
     for (const p of byBlack) whiteMat -= PIECE_VAL[p.t];
     for (const p of byWhite) blackMat -= PIECE_VAL[p.t];
   } else for (const p of chess.squares || chess.board.values()) {
-    if (!p) continue;
+    if (!p || p.t === 's') continue;   // (an Elemental Chess stone is nobody's)
     if (p.c === W) whiteMat += PIECE_VAL[p.t];
     else           blackMat += PIECE_VAL[p.t];
   }
@@ -717,8 +731,10 @@ const GOAL_SQUARES = new Set([56, 57, 58, 59, 60, 61, 62, 63]);
 
 function render() {
   // Duck Chess: a move waiting for its duck lapses once the game is over (a
-  // flag, a resignation) or a new board is up.
+  // flag, a resignation) or a new board is up. So does an Elemental Chess
+  // ability waiting for its move, or for its target.
   if (duckPick && (gameIsOver() || chess.turn !== humanColor)) duckPick = null;
+  if ((abilityArmed || abilityPick) && (gameIsOver() || !canMoveNow())) disarmAbility();
   const inCheckNow = chess.inCheck();
   // The board shows what this describes (gridBoardView.js draws it), and
   // says whether the move it was asked to animate is still moving.
@@ -730,15 +746,15 @@ function render() {
   // setting up.
   const masked = aiHiddenOn() ? chess.squares.map((p) => (p && p.c !== humanColor && !p.revealed ? { t: 'u', c: p.c } : p)) : null;
   const animating = boardView.render({
-    pieces: infinite ? chess.board : setupMode ? setupPieces() : duckPick ? duckPick.preview
+    pieces: infinite ? chess.board : setupMode && !draftOnly() ? setupPieces() : duckPick ? duckPick.preview
       : masked || (seen ? chess.squares.map((p, sq) => (seen.has(sq) ? p : null)) : chess.squares),
-    zone: setupMode ? new Set(setupSquares(humanColor)) : null,
+    zone: setupMode && !draftOnly() ? new Set(setupSquares(humanColor)) : null,
     flip: humanColor === B,
     lastMove: duckPick ? duckPick.move : seen && lastMove
       ? { from: seen.has(lastMove.from) ? lastMove.from : null, to: seen.has(lastMove.to) ? lastMove.to : null }
       : lastMove,
     premove,
-    selected: setupMode ? (setupMode.picked == null ? null : setupSquares(humanColor)[setupMode.picked]) : selected,
+    selected: setupMode && !draftOnly() ? (setupMode.picked == null ? null : setupSquares(humanColor)[setupMode.picked]) : selected,
     check: !inCheckNow ? null : infinite ? king.x + ',' + king.y : king,
     // Antichess: where the compulsory captures can be made from.
     mustCapture: captureHint ? new Set(chess.legalMoves().map(m => m.from)) : null,
@@ -748,9 +764,12 @@ function render() {
     fog: infinite ? null : seen || chess.fogVisible || null,
     // Shadow Chess: the squares no piece may land on, for now.
     shadows: infinite ? null : chess.shadowList ? chess.shadowList() : null,
-    hints: infinite ? infiniteHints() : duckPick ? new Map([...duckPick.squares].map((sq) => [sq, 'duck'])) : selectionHints(),
+    hints: infinite ? infiniteHints() : duckPick ? new Map([...duckPick.squares].map((sq) => [sq, 'duck']))
+      : abilityPick ? new Map([...abilityPick.targets].map((sq) => [sq, 'target'])) : selectionHints(),
     // Duck Chess: the duck, where it stands until this turn moves it.
     duck: !infinite && chess.isDuck ? chess.duck : null,
+    // Elemental Chess: frozen and shielded pieces, and the stones' time.
+    elements: !infinite && chess.elementList ? chess.elementList() : null,
     animation: moveAnim,
   });
   if (!animating) moveAnim = null;
@@ -758,10 +777,12 @@ function render() {
   // Turn / thinking line
   renderSetupPanel();
   if (setupMode) {
-    turnEl.textContent = spectating ? 'The players are setting up their armies…'
-      : setupMode.sent ? 'Your army is ready — waiting for your opponent…'
-        : gameVariant === 'fortress' ? 'Set up your fortress: pick from the palette and click a square, or click two squares to swap them'
-          : 'Set up your army: click two squares in your three ranks to swap them';
+    const draft = draftOnly();
+    turnEl.textContent = spectating ? (draft ? 'The players are picking their abilities…' : 'The players are setting up their armies…')
+      : setupMode.sent ? (draft ? 'Your abilities are picked' : 'Your army is ready') + ' — waiting for your opponent…'
+        : draft ? 'Pick your three abilities'
+          : gameVariant === 'fortress' ? 'Set up your fortress: pick from the palette and click a square, or click two squares to swap them'
+            : 'Set up your army: click two squares in your three ranks to swap them';
     turnEl.className = '';
   } else if (thinking) {
     turnEl.textContent = 'LorFish is thinking…'
@@ -775,6 +796,16 @@ function render() {
     turnEl.className = 'duck-turn';
   } else if (duckPick) {
     turnEl.textContent = '🦆 Now put the duck on a marked square — or click elsewhere to take the move back';
+    turnEl.className = 'duck-turn';
+  } else if (abilityPick) {
+    const e = ELEMENTS.find((x) => x.type === abilityPick.type);
+    turnEl.textContent = abilityPick.targets.size
+      ? `${e.icon} ${e.name}: click a marked square — or click elsewhere to keep your energy`
+      : `${e.icon} ${e.name} has no target right now`;
+    turnEl.className = 'duck-turn';
+  } else if (abilityArmed) {
+    const e = ELEMENTS.find((x) => x.type === abilityArmed.ability.type);
+    turnEl.textContent = `${e.icon} ${e.name} on ${algOf(abilityArmed.ability.sq)} — now make your move (Escape takes it back)`;
     turnEl.className = 'duck-turn';
   } else {
     let t = 'Turn: ' + (chess.turn === W ? 'White' : 'Black');
@@ -791,6 +822,7 @@ function render() {
   if (counted) checksLineEl.textContent = `Checks: White ${chess.checks[W]} of 3 · Black ${chess.checks[B]} of 3`;
 
   renderDealBadge();
+  renderElementBar();
 
   // Status line
   if (chess.isGameOver()) {
@@ -1220,6 +1252,7 @@ const boardHandlers = {
   // Right-click: drop the selection and any queued premove (chess.com habit).
   onContextMenu(e) {
     if (duckPick) { e.preventDefault(); cancelDuckPick(); return; }
+    if (abilityPick || abilityArmed) { e.preventDefault(); disarmAbility(); clearSelection(); render(); return; }
     if (selected === null && !dropSelected && !premove && !promotionPending) return;
     e.preventDefault();
     cancelPromotion();
@@ -1261,8 +1294,14 @@ capturedBottomEl.addEventListener('click', (e) => {
 });
 
 function onSquareClick(sq) {
-  // Hidden Armies: arranging your army.
-  if (setupMode) return setupClick(sq);
+  // Hidden Armies: arranging your army. (Elemental Chess's draft is no board.)
+  if (setupMode) return draftOnly() ? undefined : setupClick(sq);
+  // Elemental Chess: aiming an ability, or keeping the energy.
+  if (abilityPick) {
+    if (abilityPick.targets.has(sq)) armAbility(sq);
+    else { abilityPick = null; render(); }
+    return;
+  }
   // Duck Chess: putting the duck down, or taking the move back.
   if (duckPick) {
     if (duckPick.squares.has(sq)) finishDuckPick(sq);
@@ -1300,6 +1339,13 @@ function onSquareClick(sq) {
 // Hand the human's chosen move to the active source. The source owns what
 // happens next (AI: apply + engine reply; PvP: emit and await server echo).
 function doHumanMove(move, opts) {
+  // Elemental Chess: the move was chosen with the ability already on the
+  // board; it goes with the move, as one turn, from the position before it.
+  if (abilityArmed) {
+    const { ability } = abilityArmed;
+    disarmAbility();
+    move = { ...move, ability };
+  }
   // Duck Chess: a move that doesn't take the king waits for its duck.
   if (chess.isDuck && move.duck == null && !takesKing(move)) return startDuckPick(move, opts);
   // Hand and Brain Duel: a move waits for the type it names, unless there is
@@ -1374,13 +1420,18 @@ function renderSetupPanel() {
   const error = Chess.setupError(gameVariant, setupMode.draft);
   const theirs = humanColor === W ? B : W;
   const fortress = gameVariant === 'fortress';
-  const task = fortress
-    ? 'Buy your army on 39 points and place it, your flag and two mines on your three nearest ranks — no pawn on the back rank.'
-    : 'Arrange your sixteen pieces on your three nearest ranks — no pawn on the back rank.';
-  document.getElementById('setupText').textContent = spectating ? 'Each player arranges their army in secret.'
-    : setupMode.ai ? `${task} LorFish sets up at random.`
-      : `${task} Your opponent ${setupMode.ready[theirs] ? 'is ready' : 'is still setting up'}.`;
+  const draft = draftOnly();
+  const task = draft
+    ? 'Pick three of the five abilities. Each turn you gain 1 energy, and may spend it on one ability before your move.'
+    : fortress
+      ? 'Buy your army on 39 points and place it, your flag and two mines on your three nearest ranks — no pawn on the back rank.'
+      : 'Arrange your sixteen pieces on your three nearest ranks — no pawn on the back rank.';
+  document.getElementById('setupText').textContent = spectating
+    ? (draft ? 'Each player picks their abilities in secret.' : 'Each player arranges their army in secret.')
+    : setupMode.ai ? `${task} LorFish ${draft ? 'picks' : 'sets up'} at random.`
+      : `${task} Your opponent ${setupMode.ready[theirs] ? 'is ready' : draft ? 'is still picking' : 'is still setting up'}.`;
   renderSetupPalette(fortress && !spectating && !setupMode.sent);
+  if (draft) renderAbilityDraft(!spectating && !setupMode.sent);
   document.getElementById('setupError').textContent = setupMode.sent ? '' : error || '';
   for (const id of ['setupStandardBtn', 'setupRandomBtn', 'setupReadyBtn']) {
     const b = document.getElementById(id);
@@ -1489,6 +1540,128 @@ document.getElementById('setupRandomBtn').addEventListener('click', () => {
 document.getElementById('setupReadyBtn').addEventListener('click', () => setupMode && setupReady(setupMode.draft));
 setupTimer = setInterval(() => { if (setupMode && setupMode.endsAt != null) renderSetupClock(); }, 500);
 
+// ---- Elemental Chess: the draft, and abilities in play ----
+// The setup phase is the draft: three of the five abilities (the draft is
+// their letters), picked in the setup panel rather than on the board, which
+// shows the standard setup meanwhile.
+function draftOnly() {
+  return gameVariant === 'elemental';
+}
+
+// The game starts (setup:done): Hidden Armies' view for this side, or
+// Elemental Chess's start, which everyone may see.
+function loadSetupDone(info) {
+  if (info.view) return loadView(info.view);
+  chess.loadFen(info.startFen);
+  startFen = info.startFen;
+}
+
+const ABILITY_TEXT = {
+  h: 'One of your pieces, not the king, can\'t be captured or touched by an ability until your next turn.',
+  w: 'Push an enemy piece, not the king, one square back towards its side, onto an empty square.',
+  s: 'A stone on an empty square for your move, theirs, yours and theirs: nothing lands on it or passes it.',
+  i: 'An enemy piece, not the king, can\'t move on its next turn. It still attacks.',
+  f: 'Burn an enemy pawn off the board — not one giving check.',
+};
+
+// The draft's five abilities, each a button that picks or drops it.
+function renderAbilityDraft(on) {
+  const box = document.getElementById('setupPalette');
+  const count = document.getElementById('setupBudget');
+  box.hidden = !on;
+  count.hidden = !on;
+  if (!on) return;
+  box.innerHTML = '';
+  for (const e of ELEMENTS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.ability = e.type;
+    b.className = 'ability-btn';
+    b.classList.toggle('on', setupMode.draft.includes(e.type));
+    b.textContent = `${e.icon} ${e.name} · ${e.cost}`;
+    b.title = ABILITY_TEXT[e.type];
+    b.addEventListener('click', () => {
+      const d = setupMode.draft;
+      if (d.includes(e.type)) setupMode.draft = d.replace(e.type, '');
+      else if (d.length < 3) setupMode.draft = d + e.type;
+      render();
+    });
+    box.appendChild(b);
+  }
+  count.textContent = `Picked ${setupMode.draft.length} of 3 · energy: 1 a turn, up to ${ENERGY_CAP}`;
+}
+
+// Above the board's foot: each side's energy and abilities, yours to click on
+// your turn (a spectator's, and the other side's, only to read).
+function renderElementBar() {
+  const bar = document.getElementById('elementBar');
+  if (!bar) return;
+  const on = !isInfinite() && !!chess.isElemental && !setupMode;
+  bar.hidden = !on;
+  if (!on) return;
+  bar.innerHTML = '';
+  const mine = canMoveNow() && !spectating && chess.turn === humanColor;
+  const sides = humanColor === W ? [B, W] : [W, B];
+  for (const c of sides) {
+    const row = document.createElement('div');
+    row.className = 'element-row';
+    const who = document.createElement('span');
+    who.className = 'element-who';
+    who.textContent = spectating ? (c === W ? 'White' : 'Black') : c === humanColor ? 'You' : 'Opponent';
+    const energy = document.createElement('span');
+    energy.className = 'element-energy';
+    energy.textContent = `⚡ ${chess.energy[c]}/${ENERGY_CAP}`;
+    energy.title = 'Energy: 1 more at the start of each turn';
+    row.append(who, energy);
+    for (const e of chess.abilitiesOf(c)) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'ability-btn';
+      b.dataset.ability = e.type;
+      b.textContent = `${e.icon} ${e.name} · ${e.cost}`;
+      b.title = ABILITY_TEXT[e.type];
+      const ours = c === humanColor && !spectating;
+      const active = ours && ((abilityPick && abilityPick.type === e.type) || (abilityArmed && abilityArmed.ability.type === e.type));
+      b.classList.toggle('on', !!active);
+      b.disabled = !(ours && mine && (active || (!abilityArmed && chess.canUseAbility(e.type))));
+      b.addEventListener('click', () => pickAbility(e.type));
+      row.appendChild(b);
+    }
+    bar.appendChild(row);
+  }
+}
+
+// An ability button: pick it (its targets marked), or, picked or aimed
+// already, take it back.
+function pickAbility(type) {
+  const again = (abilityPick && abilityPick.type === type) || (abilityArmed && abilityArmed.ability.type === type);
+  disarmAbility();
+  clearSelection();
+  cancelPremove();
+  if (!again && canMoveNow() && chess.canUseAbility(type)) abilityPick = { type, targets: new Set(chess.abilityTargets(type)) };
+  render();
+}
+
+// Aim the picked ability at `sq`: it goes on the board now, so the move is
+// chosen as it will be played, after it; doHumanMove sends the two together.
+function armAbility(sq) {
+  const ability = { type: abilityPick.type, sq };
+  abilityPick = null;
+  abilityArmed = { ability, rec: chess.applyAbility(ability) };
+  clearSelection();
+  render();
+}
+
+// Take back an ability waiting for its target or its move, and say whether
+// there was one.
+function disarmAbility() {
+  const had = !!(abilityPick || abilityArmed);
+  if (abilityArmed) chess.revertAbility(abilityArmed.rec);
+  abilityPick = null;
+  abilityArmed = null;
+  return had;
+}
+
 // ---- Duck Chess: putting the duck down ----
 // A chosen move is shown on the board, the game itself untouched (so the turn
 // and the clocks stay put), and the squares the duck may go to are marked. A
@@ -1592,6 +1765,7 @@ function undo() {
   // must not be rewritten from the board. A new game starts afresh.
   if (thinking || pvpMode || chess.isGameOver()) return;
   if (cancelDuckPick()) return;   // Duck Chess: first, the move waiting for its duck
+  disarmAbility();               // Elemental Chess: an ability waiting for its move
   hideEngineError(); // the failure was about a position that is being taken back
   promotionPending = null;
   promoEl.classList.remove('show');
@@ -1686,6 +1860,7 @@ function refreshGameState() {
 }
 
 async function startNewGame() {
+  disarmAbility();
   abandonCurrentGame();
   moveSource.cancel();
   // The variant's own start: a fresh Chess960 back rank every game, a fixed
@@ -1740,6 +1915,7 @@ document.addEventListener('keydown', e => {
   if (tag === 'INPUT' || tag === 'TEXTAREA') return; // typing in chat / FEN box
   if (e.key === 'Escape' && promotionPending) { cancelPromotion(); return; }
   if (e.key === 'Escape' && duckPick) { cancelDuckPick(); return; }
+  if (e.key === 'Escape' && (abilityPick || abilityArmed)) { disarmAbility(); clearSelection(); render(); return; }
   if (fenPanel.classList.contains('show')) {
     if (e.key === 'Escape') fenPanel.classList.remove('show');
     return;
@@ -2246,7 +2422,7 @@ function showFogSides(state, pick) {
   const box = document.getElementById('fogSides');
   if (!box) return;
   if (pick) fogSidePick = pick;
-  const on = !!state && (state.variant === 'fog' || startOf(state.variant) === 'setup') && state.status === 'active';
+  const on = !!state && (state.variant === 'fog' || hidesArmies(state.variant)) && state.status === 'active';
   box.hidden = !on;
   if (!on) return;
   for (const b of box.querySelectorAll('button[data-side]')) {
@@ -2313,7 +2489,7 @@ function initSpectate(gameId) {
   socket.on('setup:done', (info) => {
     if (!info || info.gameId !== gameId) return;
     setupMode = null;
-    loadView(info.view);
+    loadSetupDone(info);
     render();
   });
   socket.on('move:made', (m) => {
@@ -2520,7 +2696,7 @@ function initPvp(gameId) {
   socket.on('setup:done', (info) => {
     if (!info || info.gameId !== gameId) return;
     setupMode = null;
-    loadView(info.view);
+    loadSetupDone(info);
     lastMove = null;
     render();
   });
@@ -2645,6 +2821,7 @@ function rebuildFromRecord(state) {
 }
 
 function applyPvpState(socket, state) {
+  disarmAbility();
   // Spectators watch from White's side of the board; in Fog of War, from the
   // side whose eyes they watch through (`sees`).
   humanColor = spectating ? (state.sees === 'b' ? B : W) : state.yourColor === 'b' ? B : W;

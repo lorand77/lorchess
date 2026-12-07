@@ -494,6 +494,7 @@ function evaluateStats(userId, ref) {
     ["hidden_wins", tierFor("hidden_wins", byVariant.hidden || 0)],
     ["fortress_wins", tierFor("fortress_wins", byVariant.fortress || 0)],
     ["duck_wins", tierFor("duck_wins", byVariant.duck || 0)],
+    ["elemental_wins", tierFor("elemental_wins", byVariant.elemental || 0)],
     ["bughouse_wins", tierFor("bughouse_wins", byVariant.bughouse || 0)],
     ["fourplayer_wins", tierFor("fourplayer_wins", byVariant.fourplayer || 0)],
     ["fourplayer_ffa_wins", tierFor("fourplayer_ffa_wins", byVariant.fourplayer_ffa || 0)],

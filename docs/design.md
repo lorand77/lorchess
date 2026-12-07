@@ -644,6 +644,87 @@ never runs out.
   moved, a move taken back; between people: the duck seen and blocking; the
   replay).
 
+**Elemental Chess** is ours: chess, plus three abilities each, drafted from
+five before the game and paid for in energy. Each side starts with none and
+gains 1 at the start of each of its turns, to at most 6 (so White has 1 on
+move 1); a turn is a move, with at most one ability used before it. Shield
+(2): one of your pieces, not the king, can't be captured or touched by an
+ability until your next turn. Wind (3): push an enemy piece, not the king, one
+square straight back towards its own side onto an empty square (a pawn not
+onto its own back rank). Stone (3): a stone on an empty square that nothing
+may land on, take or pass (a knight jumps it), for four moves: the placer's,
+then theirs, the placer's, theirs. Ice (4): an enemy piece, not the king,
+can't move on its next turn, but still attacks and gives check. Fire (5):
+burn an enemy pawn off the board, not one giving check. The prices follow
+strength: Fire is a pawn for good, Ice can decide a mate.
+- *In the engine* (`isElemental`): `picks` (three letters each, cheapest
+  first, `ELEMENTS` naming them h w s i f), `energy`, `frozen` and `shield`
+  (a square or null for each side: the piece of that side frozen for its
+  coming turn, shielded until its next) and `stones` ([{ sq, c, left }], the
+  square holding `STONE`, a frozen piece of no side, so the ordinary rules
+  stop a slider there and keep everything off it, as the duck does). A move
+  carries `ability: { type, sq }`; `findTurn(from, to, promo, ability)` is
+  the whole turn or null: the ability drafted, paid for and aimed where it
+  fits (`abilityFits`), then the move legal after it. `applyAbility` /
+  `revertAbility` put one on and take it off; `makeMove` applies the move's
+  ability first, and afterwards the shield goes with its piece, the mover's
+  frozen piece thaws (and one of the other side's it took), the other side's
+  shield lifts, the stones age and crumble, and the side now to move gains
+  its energy; `undoMove` takes all of it back. `legalMoves` leaves out the
+  frozen piece's moves (and castling with it) and captures of a shielded
+  piece. `abilityTargets(type)` is where the side to move may aim one now
+  with a move to make after it.
+- *Check and mate* are chess's with the abilities counted (`hasTurn`: a
+  move, or an ability and then a move): in check without one is mate, out of
+  check stalemate. So a Stone in the line or a Wind that blows the checking
+  piece away is a way out, and Ice, which leaves the attack, is not. A
+  frozen piece still gives check. Only bare kings are dead material, since a
+  stone can corner a king; a flag loses unless the other side has nothing
+  but its king. SAN writes the ability's icon and square before the move as
+  played after it (`❄c6 Bb5`), its `#` asking `isCheckmate`; UCI adds `/`,
+  the letter and the square (`f1b5/ic6`), which `moveFromUci` reads through
+  `findTurn` (any other variant refuses one). The effects and the energy are
+  in `positionKey`; a FEN carries only the drafts and energy, as a seventh
+  field (`hwi:1/sif:0`), and writes no stone, so a game is replayed from its
+  moves, as Shadow Chess's is.
+- *The draft* is the setup phase Hidden Armies has (`freeSetup`; `Chess.
+  setupError` / `setupFen` / `isSetupFen` / `standardSetup` / `randomSetup`
+  answer for it): three different letters, "hwi" if time runs out. Unlike
+  those armies, both drafts are on show once the game starts, so the server's
+  setup state is its own (`setupState`), and `setup:done` sends everyone the
+  start; `hidesArmies` in the catalogue marks the variants that keep each
+  side's army from the other. A restart before both have picked picks again.
+  Against LorFish the page drafts for it at random.
+- *On the server* a turn comes as one `move:make` with `ability`, checked
+  whole by `findTurn` ("That ability can't be used there, or the move isn't
+  legal after it."); `move:made` carries it; the moves are stored as
+  `g1f3/he4`, so a rebuilt room replays them.
+- *The game page*: the draft is five buttons in the setup panel (Ready once
+  three are picked), the board showing the standard setup. In play, the
+  ability bar (`#elementBar`) shows each side's energy and abilities; yours
+  are buttons on your turn, enabled when you can pay. Picking one marks its
+  targets (`hints` 'target'); clicking one aims it, and the ability is then
+  applied to the page's own board (`abilityArmed`), so the move is chosen,
+  shown and checked as it will be played, after it; `doHumanMove` takes it
+  off again and sends it with the move. Escape, a right-click, the button
+  again, or anything that changes the position takes it back. The board
+  view and the replay ice over a frozen piece, ring a shielded one and show
+  a stone (`/assets/stone.svg`, by `tools/pieces/build.js`) with the moves
+  it has left; a burnt pawn shows among the pieces taken.
+- *LorFish* never uses an ability inside its search (one a ply would
+  multiply the tree by the targets). At the root it tries each target of
+  each ability it can pay for with a one-ply look, searches the two best as
+  deeply as the plain move, and uses one only if its score, less 15
+  centipawns for each point of energy it costs, beats the plain move's (a
+  test holds it to burning a pawn it can't otherwise stop; in self-play it
+  used Shield, Wind, Stone and Fire). The search doesn't see the other
+  side's abilities coming. At depth 2 a move took about 0.7 s in self-play,
+  the abilities' searches included.
+- Casual, no review, no handicap (its start is the draft's); its badge is
+  `elemental_wins`, "Elementalist". Tested in `test/unit/elemental.test.js`,
+  over the socket in `test/integration/elemental.games.test.js`, and in
+  Chromium in `test/browser/elemental.test.cjs`.
+
 **Bughouse** is a variant in the lobby like any other, picked from the same
 Variant lists. Picked in "Play the computer" it starts a match at once, you
 and LorFish against two more, with a clock instead of a colour. Picked in the

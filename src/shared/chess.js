@@ -16,6 +16,23 @@ const squaresTouch = (a, b) =>
 const PIECE_NAMES = { p:'pawn', n:'knight', b:'bishop', r:'rook', q:'queen', k:'king' };
 // Duck Chess: the duck as move generation sees it, a piece of no side.
 const DUCK = Object.freeze({ t: 'x', c: 'x' });
+// Elemental Chess: a stone, a piece of no side that stands on the board for
+// STONE_PLIES moves (the stones list says whose it is and how long it has).
+const STONE = Object.freeze({ t: 's', c: 'x' });
+const STONE_PLIES = 4;
+// Elemental Chess's abilities, cheapest first: the letter that names each (in
+// a draft, a FEN and a stored move), its name, its cost in energy and its
+// icon (in SAN). Energy grows by 1 at the start of each of your turns, to at
+// most ENERGY_CAP.
+const ELEMENTS = [
+  { type: 'h', name: 'Shield', cost: 2, icon: '🛡' },
+  { type: 'w', name: 'Wind', cost: 3, icon: '💨' },
+  { type: 's', name: 'Stone', cost: 3, icon: '🪨' },
+  { type: 'i', name: 'Ice', cost: 4, icon: '❄' },
+  { type: 'f', name: 'Fire', cost: 5, icon: '🔥' },
+];
+const ELEMENT_BY_TYPE = new Map(ELEMENTS.map((e) => [e.type, e]));
+const ENERGY_CAP = 6;
 // What a Crazyhouse pocket can hold, in the order FEN writes it. Never a king.
 const POCKET_TYPES = ['q', 'r', 'b', 'n', 'p'];
 // King of the Hill's centre: d4, e4, d5, e5.
@@ -43,7 +60,9 @@ class Chess {
     // army from the other, set up freely, won by taking the king; 'fortress'
     // is Hidden Armies with an army bought on points, the king an immobile
     // hidden flag, and two hidden mines a side; 'duck' adds a duck each
-    // side must move after its move, blocking every piece; 'bughouse' is one board
+    // side must move after its move, blocking every piece; 'elemental' gives
+    // each side three abilities it may use before a move, paid for in energy;
+    // 'bughouse' is one board
     // of a two-board team game, its captures passed to a partner. Set it with
     // setVariant(), then reset() or loadFen(): those two deliberately leave the
     // rules alone, so loading a position never silently changes them, and they
@@ -53,7 +72,10 @@ class Chess {
   }
 
   setVariant(name) {
-    this.variant = ['atomic', 'pawnwars', 'crazyhouse', 'antichess', 'kingofthehill', 'threecheck', 'horde', 'racingkings', 'gambling', 'handbrainduel', 'fog', 'shadow', 'captureflag', 'hidden', 'fortress', 'duck', 'bughouse'].includes(name) ? name : 'standard';
+    this.variant = ['atomic', 'pawnwars', 'crazyhouse', 'antichess', 'kingofthehill', 'threecheck', 'horde', 'racingkings', 'gambling', 'handbrainduel', 'fog', 'shadow', 'captureflag', 'hidden', 'fortress', 'duck', 'elemental', 'bughouse'].includes(name) ? name : 'standard';
+    // Elemental Chess's state comes with the rules, so a board asked about
+    // before its position is loaded still answers (the usual drafts).
+    if (this.turn) this.resetElements(Chess.standardSetup('elemental'), Chess.standardSetup('elemental'), this.turn === W ? 1 : 0, this.turn === B ? 1 : 0);
     return this;
   }
 
@@ -333,6 +355,236 @@ class Chess {
   // "g1f3@d5".
   get isDuck() { return this.variant === 'duck'; }
 
+  // Elemental Chess (ours): before the game each player drafts three of the
+  // five abilities in ELEMENTS (`picks`, three letters, cheapest first). A
+  // turn is a move, with at most one ability used before it (`ability` on the
+  // move: { type, sq }), paid for in energy (`energy`): each side starts with
+  // none and gains 1 at the start of each of its turns, up to ENERGY_CAP.
+  //   Shield (h): one of your pieces, not the king, can't be captured or
+  //     touched by an ability until your next turn.
+  //   Wind (w): push an enemy piece, not the king, one square straight back
+  //     towards its own side, onto an empty square (a pawn not onto its own
+  //     back rank).
+  //   Stone (s): a stone on an empty square for STONE_PLIES moves (yours now,
+  //     theirs, yours, theirs): nothing may land on it, take it or pass it.
+  //   Ice (i): an enemy piece, not the king, can't move on its next turn. It
+  //     still attacks, and still gives check.
+  //   Fire (f): burn an enemy pawn off the board; not one giving check.
+  // Check and mate are chess's, abilities counted: after your ability and
+  // move your king must not be in check, and a side in check with no turn
+  // (no move, nor an ability and then a move) is mated; out of check, it is
+  // stalemated. Only bare kings are dead material: a stone can corner a king.
+  //
+  // `frozen` and `shield` hold a square or null for each side: the piece of
+  // that side frozen for its coming turn, the piece of that side shielded
+  // until its next. `stones` is [{ sq, c, left }], `left` the moves it still
+  // stands for; its square holds STONE. A FEN carries the picks and energy as
+  // a seventh field, "hwi:1/sif:0"; the effects are part of the position
+  // (repetition) but no FEN has them, so a game is replayed from its moves.
+  get isElemental() { return this.variant === 'elemental'; }
+
+  // The abilities `c` drafted, as ELEMENTS entries, cheapest first.
+  abilitiesOf(c) {
+    return this.picks ? [...this.picks[c]].map((t) => ELEMENT_BY_TYPE.get(t)) : [];
+  }
+
+  // Where an enemy piece on `sq` would be blown by Wind: one square towards
+  // its own side, if that is on the board and empty, and not a pawn's own back rank.
+  windTo(sq) {
+    const p = this.squares[sq];
+    const to = sq + (p.c === W ? -8 : 8);
+    if (to < 0 || to > 63 || this.squares[to]) return null;
+    if (p.t === 'p' && rankOf(to) === (p.c === W ? 0 : 7)) return null;
+    return to;
+  }
+
+  // Could `type` be aimed at `sq` by the side to move, whatever its energy?
+  abilityFits(type, sq) {
+    const c = this.turn, them = opp(c);
+    const p = this.squares[sq];
+    const guarded = this.shield && this.shield[them] === sq;
+    if (type === 's') return !p;
+    if (type === 'h') return !!p && p.c === c && p.t !== 'k';
+    if (!p || p.c !== them || p.t === 'k' || guarded) return false;
+    if (type === 'i') return true;
+    if (type === 'w') return this.windTo(sq) != null;
+    if (type === 'f') {
+      if (p.t !== 'p') return false;
+      // Not a pawn giving check: Fire answers no check.
+      const king = this.findKing(c);
+      const dir = them === W ? 1 : -1;
+      return !(king !== -1 && rankOf(king) === rankOf(sq) + dir && Math.abs(fileOf(king) - fileOf(sq)) === 1);
+    }
+    return false;
+  }
+
+  // May the side to move use `type`: drafted, and paid for?
+  canUseAbility(type) {
+    const c = this.turn;
+    const e = ELEMENT_BY_TYPE.get(type);
+    return !!(this.isElemental && e && this.picks[c].includes(type) && this.energy[c] >= e.cost);
+  }
+
+  // The squares the side to move may aim `type` at now: drafted, paid for,
+  // a target it fits, and a move to make afterwards.
+  abilityTargets(type) {
+    if (!this.canUseAbility(type)) return [];
+    const out = [];
+    for (let sq = 0; sq < 64; sq++) {
+      if (!this.abilityFits(type, sq)) continue;
+      const rec = this.applyAbility({ type, sq });
+      const hasMove = this.legalMoves().length > 0;
+      this.revertAbility(rec);
+      if (hasMove) out.push(sq);
+    }
+    return out;
+  }
+
+  // Use an ability (`{ type, sq }`, already found legal) for the side to
+  // move, before its move. Returns what revertAbility needs to take it back.
+  applyAbility(ab) {
+    const c = this.turn, them = opp(c);
+    const rec = {
+      energy: this.energy, frozen: this.frozen, shield: this.shield, stones: this.stones, ep: this.ep, changes: [],
+    };
+    const set = (sq, piece) => {
+      rec.changes.push({ sq, piece: this.squares[sq] });
+      this.squares[sq] = piece;
+    };
+    // The pawn that has just stepped two can't be taken en passant once it
+    // has been moved or burnt.
+    const epPawn = this.ep != null ? this.ep + (c === W ? -8 : 8) : -1;
+    this.energy = { ...this.energy, [c]: this.energy[c] - ELEMENT_BY_TYPE.get(ab.type).cost };
+    if (ab.type === 'h') this.shield = { ...this.shield, [c]: ab.sq };
+    else if (ab.type === 'i') this.frozen = { ...this.frozen, [them]: ab.sq };
+    else if (ab.type === 's') {
+      set(ab.sq, STONE);
+      this.stones = [...this.stones, { sq: ab.sq, c, left: STONE_PLIES }];
+    } else if (ab.type === 'f' || ab.type === 'w') {
+      if (ab.type === 'w') set(this.windTo(ab.sq), this.squares[ab.sq]);
+      set(ab.sq, null);
+      if (ab.sq === epPawn) this.ep = null;
+    }
+    return rec;
+  }
+
+  revertAbility(rec) {
+    for (let i = rec.changes.length - 1; i >= 0; i--) this.squares[rec.changes[i].sq] = rec.changes[i].piece;
+    this.energy = rec.energy;
+    this.frozen = rec.frozen;
+    this.shield = rec.shield;
+    this.stones = rec.stones;
+    this.ep = rec.ep;
+  }
+
+  // The move from `from` to `to` with ability `ability` used first (or none):
+  // the whole turn, or null if the ability can't be used there or the move
+  // isn't legal after it. Other variants take no ability.
+  findTurn(from, to, promo, ability) {
+    if (ability == null) return this.findMove(from, to, promo);
+    if (!this.isElemental || typeof ability !== 'object' || !Number.isInteger(ability.sq) ||
+        ability.sq < 0 || ability.sq > 63 || !this.canUseAbility(ability.type) ||
+        !this.abilityFits(ability.type, ability.sq)) return null;
+    const used = { type: ability.type, sq: ability.sq };
+    const rec = this.applyAbility(used);
+    try {
+      const m = this.findMove(from, to, promo);
+      return m ? { ...m, ability: used } : null;
+    } finally {
+      this.revertAbility(rec);
+    }
+  }
+
+  // Elemental Chess: may the side to move play at all — a move, or an
+  // ability and then a move? Without one, it is mated or stalemated.
+  hasTurn() {
+    if (this.legalMoves().length) return true;
+    if (!this.isElemental) return false;
+    return ELEMENTS.some((e) => this.abilityTargets(e.type).length > 0);
+  }
+
+  // A move the frozen piece or the shield rules out: the frozen piece moving
+  // (or castling with), or a capture of a shielded piece.
+  elementAllows(m) {
+    const p = this.squares[m.from];
+    if (!p) return true;
+    if (this.frozen[p.c] === m.from || (m.castle && this.frozen[p.c] === m.rookFrom)) return false;
+    if (!m.capture && !m.enpassant) return true;
+    const victim = m.enpassant ? sqIdx(fileOf(m.to), rankOf(m.from)) : m.to;
+    return this.shield[opp(p.c)] !== victim;
+  }
+
+  // Before the mover's move: its ability, with what undoMove needs.
+  elementalBefore(m) {
+    const rec = { energy: this.energy, frozen: this.frozen, shield: this.shield, stones: this.stones, ability: null, removed: [] };
+    if (m.ability) rec.ability = this.applyAbility(m.ability);
+    return rec;
+  }
+
+  // After the move (the turn already passed): a shield goes with its piece;
+  // the mover's frozen piece thaws, and so does one of the other side's it
+  // took; the other side's shield lifts, its turn come; every stone ages (and
+  // lifts at the end of its time); and the side now to move gains its energy.
+  elementalAfter(m, rec) {
+    const mover = opp(this.turn);
+    const r = rankOf(m.from);
+    this.frozen = { ...this.frozen, [mover]: null };
+    this.shield = { ...this.shield, [this.turn]: null };
+    if (this.shield[mover] === m.from) this.shield = { ...this.shield, [mover]: m.castle ? sqIdx(m.castle === 'K' ? 6 : 2, r) : m.to };
+    else if (m.castle && this.shield[mover] === m.rookFrom) this.shield = { ...this.shield, [mover]: sqIdx(m.castle === 'K' ? 5 : 3, r) };
+    const victim = m.enpassant ? sqIdx(fileOf(m.to), r) : m.to;
+    if (this.frozen[this.turn] === victim) this.frozen = { ...this.frozen, [this.turn]: null };
+    const kept = [];
+    for (const s of this.stones) {
+      if (s.left > 1) kept.push({ ...s, left: s.left - 1 });
+      else {
+        this.squares[s.sq] = null;
+        rec.removed.push(s.sq);
+      }
+    }
+    this.stones = kept;
+    this.energy = { ...this.energy, [this.turn]: Math.min(ENERGY_CAP, this.energy[this.turn] + 1) };
+  }
+
+  // Every effect on the board, for drawing: { frozen: { w, b }, shield: { w,
+  // b }, stones: [{ sq, c, left }] }, or null outside Elemental Chess.
+  elementList() {
+    return this.isElemental ? { frozen: this.frozen, shield: this.shield, stones: this.stones } : null;
+  }
+
+  // Elemental Chess drafts: three different abilities, by their letters.
+  static elementalSetupError(setup) {
+    if (typeof setup !== 'string' || !/^[hwsif]{3}$/.test(setup) || new Set(setup).size !== 3) {
+      return 'Pick three different abilities.';
+    }
+    return null;
+  }
+
+  // A draft written cheapest first, as a FEN carries it.
+  static elementalOrder(setup) {
+    return ELEMENTS.map((e) => e.type).filter((t) => setup.includes(t)).join('');
+  }
+
+  // The start from two drafts: the standard setup, White to move with the
+  // energy of its first turn.
+  static elementalSetupFen(white, black) {
+    return `${STANDARD_START} ${Chess.elementalOrder(white)}:1/${Chess.elementalOrder(black)}:0`;
+  }
+
+  static isElementalSetupFen(fen) {
+    const m = /^(\S+ \S+ \S+ \S+ \S+ \S+) ([hwsif]{3}):1\/([hwsif]{3}):0$/.exec(String(fen || '').trim());
+    return !!m && m[1] === STANDARD_START && !Chess.elementalSetupError(m[2]) && !Chess.elementalSetupError(m[3]) &&
+      Chess.elementalSetupFen(m[2], m[3]) === String(fen).trim();
+  }
+
+  static randomElementalSetup(pick) {
+    const choose = pick || ((n) => Math.floor(Math.random() * n));
+    const left = ELEMENTS.map((e) => e.type);
+    let out = '';
+    for (let i = 0; i < 3; i++) out += left.splice(choose(left.length), 1)[0];
+    return Chess.elementalOrder(out);
+  }
+
   // Capture the Flag (ours): each king is a flag that never moves, captures or
   // castles, and taking it wins. There is no check: a flag under attack is
   // only a target to defend, and any piece may leave it to be taken. A side
@@ -391,19 +643,25 @@ class Chess {
   // Armies, Hidden Fortress; the catalogue's `freeSetup`), by variant, so
   // the server and the pages need not ask which: the usual setup, why one is
   // refused, the start from two, whether a FEN is such a start, a random one.
+  // Elemental Chess's "setup" is the draft of three abilities.
   static standardSetup(variant) {
+    if (variant === 'elemental') return 'hwi';
     return variant === 'fortress' ? 'rnbqkbnrpppppppp..*..*..' : 'rnbqkbnrpppppppp........';
   }
   static setupError(variant, setup) {
+    if (variant === 'elemental') return Chess.elementalSetupError(setup);
     return variant === 'fortress' ? Chess.fortressSetupError(setup) : Chess.hiddenSetupError(setup);
   }
   static setupFen(variant, white, black) {
+    if (variant === 'elemental') return Chess.elementalSetupFen(white, black);
     return variant === 'fortress' ? Chess.fortressSetupFen(white, black) : Chess.hiddenSetupFen(white, black);
   }
   static isSetupFen(variant, fen) {
+    if (variant === 'elemental') return Chess.isElementalSetupFen(fen);
     return variant === 'fortress' ? Chess.isFortressSetupFen(fen) : Chess.isHiddenSetupFen(fen);
   }
   static randomSetup(variant, pick) {
+    if (variant === 'elemental') return Chess.randomElementalSetup(pick);
     return variant === 'fortress' ? Chess.randomFortressSetup(pick) : Chess.randomHiddenSetup(pick);
   }
 
@@ -863,6 +1121,7 @@ class Chess {
     this.duck = null;
     this.hiddenSeen = null;
     if (this.isHidden) this.markSetup();
+    this.resetElements(Chess.standardSetup('elemental'), Chess.standardSetup('elemental'), 1, 0);
     this.turn = W;
     // Nothing to castle with in Pawn Wars, and claiming rights would put a
     // meaningless "KQkq" in every FEN it produces. Antichess forbids it, and
@@ -1055,6 +1314,14 @@ class Chess {
     this.duck = duckAt;
     this.hiddenSeen = null;
     if (this.isHidden) this.markSetup();
+    // Elemental Chess: the drafts and energy, "hwi:1/sif:0"; without them,
+    // the usual draft each and White's first turn's energy.
+    const el = this.isElemental ? /^([hwsif]{3}):([0-9])\/([hwsif]{3}):([0-9])$/.exec(counters[2] || '') : null;
+    if (el && !Chess.elementalSetupError(el[1]) && !Chess.elementalSetupError(el[3])) {
+      this.resetElements(el[1], el[3], Math.min(ENERGY_CAP, Number(el[2])), Math.min(ENERGY_CAP, Number(el[4])));
+    } else {
+      this.resetElements(Chess.standardSetup('elemental'), Chess.standardSetup('elemental'), turn === W ? 1 : 0, turn === B ? 1 : 0);
+    }
     this.history = [];
     this.positionCounts = new Map();
     this.positionCounts.set(this.positionKey(), 1);
@@ -1192,6 +1459,12 @@ class Chess {
     if (this.shadows) s += '|' + [W, B].map((c) => this.shadows[c].map((x) => x.sq).join(',')).join('/');
     // In Duck Chess the duck is.
     if (this.isDuck) s += '|' + this.duck;
+    // In Elemental Chess the energy and the effects are: they decide what
+    // each side may do.
+    if (this.isElemental) {
+      s += `|${this.energy[W]}${this.energy[B]}|${this.frozen[W]},${this.frozen[B]}|${this.shield[W]},${this.shield[B]}|`
+        + this.stones.map((x) => x.sq + ':' + x.left).join(',');
+    }
     s += '|' + this.turn;
     s += '|' + (this.castling.K ? 'K' : '') + (this.castling.Q ? 'Q' : '')
             + (this.castling.k ? 'k' : '') + (this.castling.q ? 'q' : '');
@@ -1214,7 +1487,8 @@ class Chess {
           board += '*';
           continue;
         }
-        if (!p) { empty++; continue; }
+        // (Elemental Chess: a stone is no piece a FEN can carry.)
+        if (!p || p === STONE) { empty++; continue; }
         if (empty) { board += empty; empty = 0; }
         board += p.c === W ? p.t.toUpperCase() : p.t;
         if (p.promoted) board += '~';
@@ -1230,7 +1504,8 @@ class Chess {
     const turn = this.turn === W ? 'w' : 'b';
     const left = this.checks ? ` ${3 - this.checks[W]}+${3 - this.checks[B]}` : '';
     const dealt = this.dealt ? ' ' + this.dealt : '';
-    return `${board} ${turn} ${cr} ${ep}${left} ${this.halfmove} ${this.fullmove}${dealt}`;
+    const elements = this.isElemental ? ` ${this.picks[W]}:${this.energy[W]}/${this.picks[B]}:${this.energy[B]}` : '';
+    return `${board} ${turn} ${cr} ${ep}${left} ${this.halfmove} ${this.fullmove}${dealt}${elements}`;
   }
 
   pseudoMovesFrom(sq, c) {
@@ -1458,6 +1733,16 @@ class Chess {
         this.ignoreShadows = false;
       }
     }
+    // Elemental Chess: the ordinary moves, less the frozen piece's and any
+    // capture of a shielded one.
+    if (this.isElemental && !this.ignoreElements) {
+      this.ignoreElements = true;
+      try {
+        return this.legalMoves(forColor).filter((m) => this.elementAllows(m));
+      } finally {
+        this.ignoreElements = false;
+      }
+    }
     const c = forColor || this.turn;
     // Gambling Madness: only the dealt type may move.
     if (this.dealt && c === this.turn) {
@@ -1603,6 +1888,9 @@ class Chess {
   }
 
   makeMove(m, trackPosition = true) {
+    // Elemental Chess: the effects the mover waited out end, and its ability
+    // comes before the move, which was found legal after it.
+    const elemental = this.isElemental ? this.elementalBefore(m) : null;
     // A drop's piece comes out of the mover's pocket, not off a square.
     const piece = m.drop ? { t: m.drop, c: this.turn } : this.squares[m.from];
     // Castling captures nothing — and in Chess960 the king's destination may be
@@ -1627,6 +1915,7 @@ class Chess {
       piece: piece.t,
       tracked: trackPosition,
       newKey: null,
+      elemental,
     };
     this.history.push(histEntry);
     // Gambling Madness: the next turn is dealt afresh. Hand and Brain Duel:
@@ -1763,6 +2052,7 @@ class Chess {
 
     if (this.turn === B) this.fullmove++;
     this.turn = opp(this.turn);
+    if (elemental) this.elementalAfter(m, elemental);
     // Three-check: a move that leaves the other side in check counts.
     if (this.checks && this.inCheck()) this.checks[histEntry.turn]++;
 
@@ -1777,6 +2067,8 @@ class Chess {
     if (this.history.length === 0) return;
     const h = this.history.pop();
     const m = h.move;
+    // Elemental Chess: the stones that lifted after the move stand again.
+    if (h.elemental) for (const sq of h.elemental.removed) this.squares[sq] = STONE;
     // Hidden Fortress: the piece a mine destroyed back where it landed, for
     // the rest of the undo to take back as any capture.
     if (h.mineBlast) this.squares[h.mineBlast.sq] = h.mineBlast.piece;
@@ -1830,6 +2122,28 @@ class Chess {
         this.squares[m.to] = h.captured;
       }
     }
+    // Elemental Chess: the ability taken back, then the effects as they were.
+    if (h.elemental) {
+      if (h.elemental.ability) this.revertAbility(h.elemental.ability);
+      this.energy = h.elemental.energy;
+      this.frozen = h.elemental.frozen;
+      this.shield = h.elemental.shield;
+      this.stones = h.elemental.stones;
+    }
+  }
+
+  // Elemental Chess: the drafts, energy and no effects yet.
+  resetElements(white, black, energyW, energyB) {
+    if (!this.isElemental) {
+      this.picks = this.energy = this.frozen = this.shield = null;
+      this.stones = null;
+      return;
+    }
+    this.picks = { [W]: Chess.elementalOrder(white), [B]: Chess.elementalOrder(black) };
+    this.energy = { [W]: energyW, [B]: energyB };
+    this.frozen = { [W]: null, [B]: null };
+    this.shield = { [W]: null, [B]: null };
+    this.stones = [];
   }
 
   isInsufficientMaterial() {
@@ -1842,6 +2156,8 @@ class Chess {
     // Capture the Flag: anything but a flag can still take one. Hidden
     // Armies: anything but a king can still take one; a token is a piece.
     if (this.isCaptureFlag || this.isHidden) return this.squares.every((p) => !p || p.t === 'k');
+    // Elemental Chess: a stone can corner a king, so only bare kings.
+    if (this.isElemental) return this.squares.every((p) => !p || p.t === 'k' || p === STONE);
     // Three-check: any piece but a king can give check, so only bare kings.
     if (this.isThreeCheck) return this.squares.every((p) => !p || p.t === 'k');
     if (this.pockets) return this.crazyhouseMaterialDead();
@@ -1906,6 +2222,8 @@ class Chess {
     // A Racing Kings king can always race.
     if (this.isAtomic || this.isPawnWars || this.isKingOfTheHill || this.isBughouse || this.isFog || this.isDuck || this.isHorde ||
         this.isRacingKings) return true;
+    // Elemental Chess: any piece, with a stone to help.
+    if (this.isElemental) return this.squares.some((p) => p && p.c === c && p.t !== 'k');
     // Capture the Flag: any piece but the flag might still take the other.
     if (this.isCaptureFlag) return this.squares.some((p) => p && p.c === c && p.t !== 'k');
     // Hidden Armies: a king can take a king, so anything left can. A Hidden
@@ -1992,6 +2310,8 @@ class Chess {
       if (this.kingMissing(opp(this.turn))) return false;    // theirs did: a win, not mate
       return this.inCheck() && this.legalMoves().length === 0;
     }
+    // Elemental Chess: nor while an ability would open a way out.
+    if (this.isElemental) return this.inCheck() && !this.hasTurn();
     return this.inCheck() && this.legalMoves().length === 0;
   }
   // In Antichess having no move is a win, not a stalemate: see result().
@@ -2009,6 +2329,7 @@ class Chess {
       return this.legalMoves().length === 0;
     }
     if (this.isAtomic && (this.kingMissing(W) || this.kingMissing(B))) return false;
+    if (this.isElemental) return !this.inCheck() && !this.hasTurn();
     return !this.inCheck() && this.legalMoves().length === 0;
   }
   isThreefoldRepetition() {
@@ -2059,7 +2380,8 @@ class Chess {
     // A Bughouse board ends only in mate; anything else is the match's.
     if (this.isBughouse) return this.isCheckmate();
     // In Antichess an empty move list includes having no pieces left.
-    return this.legalMoves().length === 0
+    // Elemental Chess: a turn may be an ability and then a move.
+    return (this.isElemental ? !this.hasTurn() : this.legalMoves().length === 0)
         || this.isInsufficientMaterial()
         || this.halfmove >= 100
         || this.isThreefoldRepetition();
@@ -2174,6 +2496,18 @@ class Chess {
 
   // SAN — call BEFORE making the move
   moveToSan(m) {
+    // Elemental Chess: the ability first, its icon and square, then the move
+    // as it is written after it: "❄e7 Nf3".
+    if (m.ability && this.isElemental) {
+      const rec = this.applyAbility(m.ability);
+      let san;
+      try {
+        san = this.moveToSan({ ...m, ability: null });
+      } finally {
+        this.revertAbility(rec);
+      }
+      return ELEMENT_BY_TYPE.get(m.ability.type).icon + algOf(m.ability.sq) + ' ' + san;
+    }
     const piece = this.squares[m.from];
     let san;
     // A drop is the piece's letter, pawns included, then "@" and the square.
@@ -2211,7 +2545,7 @@ class Chess {
     // moves left, but is only mate if it would be anyway (isCheckmate knows).
     // So is a Bughouse check with no move but a drop that could block it.
     const over = (this.isKingOfTheHill && this.kingOnHill()) || (this.isThreeCheck && this.threeCheckWinner());
-    if (this.inCheck()) san += (over || this.isBughouse ? this.isCheckmate() : this.legalMoves().length === 0) ? '#' : '+';
+    if (this.inCheck()) san += (over || this.isBughouse || this.isElemental ? this.isCheckmate() : this.legalMoves().length === 0) ? '#' : '+';
     this.undoMove();
     if (blasted) san += '^';
     // Duck Chess: where the duck went, "Nf3@d5".
@@ -2243,7 +2577,7 @@ const HORDE_START = 'rnbqkbnr/pppppppp/8/1PP2PP1/PPPPPPPP/PPPPPPPP/PPPPPPPP/PPPP
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    Chess, W, B, PIECE_NAMES, STANDARD_START, PAWN_WARS_START, ANTICHESS_START, HORDE_START, RACING_KINGS_START,
+    Chess, W, B, PIECE_NAMES, ELEMENTS, ENERGY_CAP, STANDARD_START, PAWN_WARS_START, ANTICHESS_START, HORDE_START, RACING_KINGS_START,
     sqIdx, fileOf, rankOf, algOf, opp, inBoard,
   };
 }

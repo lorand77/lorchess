@@ -167,6 +167,8 @@ function createRemoteMoveSource(env, { socket, gameId, yourColor }) {
             ...(move.duck != null ? { duck: move.duck } : {}),
             // Hand and Brain Duel: the type named for the opponent, likewise.
             ...(move.name ? { name: move.name } : {}),
+            // Elemental Chess: the ability used before the move, likewise.
+            ...(move.ability ? { ability: move.ability } : {}),
             premove,
           },
         (resp) => {
@@ -181,7 +183,7 @@ function createRemoteMoveSource(env, { socket, gameId, yourColor }) {
     // mover — so BOTH players apply moves only here. Single source of truth.
     onServerMove(m) {
       busy = false;
-      env.applyMove({ from: m.from, to: m.to, promo: m.promo, drop: m.drop, duck: m.duck }, false, fromServer(m));
+      env.applyMove({ from: m.from, to: m.to, promo: m.promo, drop: m.drop, duck: m.duck, ability: m.ability }, false, fromServer(m));
     },
     kickIfEngineTurn() {}, // no engine in PvP
     cancel() {
@@ -208,7 +210,7 @@ function createSpectatorMoveSource(env) {
     },
     submitMove() {},
     onServerMove(m) {
-      env.applyMove({ from: m.from, to: m.to, promo: m.promo, drop: m.drop, duck: m.duck }, false, fromServer(m));
+      env.applyMove({ from: m.from, to: m.to, promo: m.promo, drop: m.drop, duck: m.duck, ability: m.ability }, false, fromServer(m));
     },
     kickIfEngineTurn() {},
     cancel() {},

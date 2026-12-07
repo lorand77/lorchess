@@ -294,8 +294,9 @@ function normaliseUci(list) {
 function pieceImgSrc(p) {
   // Capture the Flag and Hidden Fortress: the king is a flag, a piece of its own.
   if (p.t === "k" && (chess.isCaptureFlag || chess.isFortress)) return `/assets/flag-${p.c}.svg`;
-  // Hidden Fortress's mine, a piece too.
+  // Hidden Fortress's mine, a piece too; Elemental Chess's stone, nobody's.
   if (p.t === "m") return "/assets/mine.svg";
+  if (p.t === "s") return "/assets/stone.svg";
   if (window.Theme) return Theme.pieceSrc(p.c, p.t);
   return `assets/${p.c}_${PIECE_NAMES[p.t]}_1x_ns.png`;
 }
@@ -320,6 +321,12 @@ function renderBoard() {
   // themselves are pieces, drawn as any).
   const last = chess.history && chess.history[chess.history.length - 1];
   const blastAt = last && last.mineBlast ? last.mineBlast.sq : null;
+  // Elemental Chess: the frozen and shielded pieces, and the stones' time,
+  // at the move shown, marked as on the game page.
+  const effects = chess.elementList ? chess.elementList() : null;
+  const frozen = new Set(effects ? [effects.frozen.w, effects.frozen.b].filter((x) => x != null) : []);
+  const shielded = new Set(effects ? [effects.shield.w, effects.shield.b].filter((x) => x != null) : []);
+  const stoneLeft = new Map(effects ? effects.stones.map((x) => [x.sq, x.left]) : []);
   for (let row = 0; row < 8; row++) {
     for (let col = 0; col < 8; col++) {
       const r = flip ? row : 7 - row;
@@ -373,6 +380,16 @@ function renderBoard() {
         img.alt = piece.c + piece.t;
         div.appendChild(img);
       }
+      if (frozen.has(sq)) div.classList.add("frozen");
+      if (shielded.has(sq)) div.classList.add("shielded");
+      for (const [on, text, cls] of [[frozen.has(sq), "❄", "frozen-badge"], [shielded.has(sq), "🛡", "shield-badge"],
+        [stoneLeft.has(sq), String(stoneLeft.get(sq)), "stone-left"]]) {
+        if (!on) continue;
+        const b = document.createElement("span");
+        b.className = "element-badge " + cls;
+        b.textContent = text;
+        div.appendChild(b);
+      }
       if (blastAt === sq) {
         const boom = document.createElement("span");
         boom.className = "blast-marker";
@@ -395,6 +412,9 @@ function renderCaptured() {
   }
   const byWhite = [], byBlack = [];
   for (const h of chess.history) {
+    // Elemental Chess: a pawn burnt by Fire is lost as one taken is.
+    const burnt = h.move && h.move.ability && h.move.ability.type === "f" ? h.elemental.ability.changes[0].piece : null;
+    if (burnt) (burnt.c === B ? byWhite : byBlack).push(burnt);
     if (!h.captured) continue;
     (h.captured.c === B ? byWhite : byBlack).push(h.captured);
   }
@@ -404,7 +424,7 @@ function renderCaptured() {
 
   let wm = 0, bm = 0;
   for (const p of chess.squares || chess.board.values()) {
-    if (!p) continue;
+    if (!p || p.t === "s") continue;   // (an Elemental Chess stone is nobody's)
     if (p.c === W) wm += PIECE_VAL[p.t];
     else bm += PIECE_VAL[p.t];
   }

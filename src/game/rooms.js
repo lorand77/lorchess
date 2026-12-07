@@ -19,7 +19,7 @@ const log = require("../log");
 const { describeTimeControl } = require("../shared/timeControls");
 const handicap = require("../shared/handicap");
 const { moveFromUci } = require("../shared/uci");
-const { usesStandardSetup, isFourPlayer } = require("../shared/variants");
+const { usesStandardSetup, isFourPlayer, startOf } = require("../shared/variants");
 const { Bughouse } = require("../shared/bughouse");
 const { resolveBotPace } = require("../shared/aiLevels");
 const matches = require("./matches");
@@ -310,9 +310,9 @@ function loadRoomFromDb(gameId) {
   room.status = game.status;
   room.result = game.result;
   room.termination = game.termination;
-  // Hidden Armies with no start yet: the setups were lost with the old
-  // process, so the players set up again.
-  if (room.chess.isHidden && room.status === "active" && !game.start_fen) room.setup = newSetup();
+  // Hidden Armies (or Elemental Chess's draft) with no start yet: the setups
+  // were lost with the old process, so the players set up again.
+  if (startOf(room.variant) === "setup" && room.status === "active" && !game.start_fen) room.setup = newSetup();
   // Gambling Madness: the turn keeps the type it was dealt, as stored with the
   // position, so a restart is no second deal; dealt afresh only if there is
   // none (or it can't move here).

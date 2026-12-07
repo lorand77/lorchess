@@ -14,7 +14,7 @@ const queries = require("../db/queries");
 const { requireAuth } = require("../auth/middleware");
 const { STANDARD_START, Chess } = require("../shared/chess");
 const { aiLevelOf, aiLevelForDepth } = require("../shared/aiLevels");
-const { resolveVariant, variantLabel, hasBot, startOf, isFourPlayer, isFreeForAll } = require("../shared/variants");
+const { resolveVariant, variantLabel, hasBot, startOf, isFourPlayer, isFreeForAll, hidesArmies } = require("../shared/variants");
 const { createEngine } = require("../shared/engines");
 const { moveFromUci } = require("../shared/uci");
 const chess960 = require("../shared/chess960");
@@ -96,7 +96,7 @@ router.post("/", (req, res) => {
   if (variant === "standard") fen = given || STANDARD_START;
   else if (opening === "setup") {
     // Hidden Armies: both armies as the page set them up (the player's, and
-    // LorFish's drawn at random).
+    // LorFish's drawn at random). Elemental Chess: both drafts likewise.
     if (!Chess.isSetupFen(variant, given)) {
       return res.status(400).json({ error: `${aGame(variant)} starts from both armies' setups.` });
     }
@@ -160,7 +160,7 @@ function withSeats(games) {
     ...(isFourPlayer(g.variant) ? { seats: seatsOf(g) } : {}),
     ...(g.variant === "fog" && g.mode === "pvp" && g.status === "active" ? { current_fen: null } : {}),
     // Hidden Armies likewise, and its start, which shows the other army.
-    ...(startOf(g.variant) === "setup" && g.mode === "pvp" && g.status === "active" ? { current_fen: null, start_fen: null } : {}),
+    ...(hidesArmies(g.variant) && g.mode === "pvp" && g.status === "active" ? { current_fen: null, start_fen: null } : {}),
   }));
 }
 
@@ -224,7 +224,7 @@ router.get("/:id", (req, res) => {
   // Hidden Armies between people, still being played: the position as the
   // player sees it (the other army as tokens), no start and no moves, which
   // would show the other army. Before both have set up there is no position.
-  if (startOf(game.variant) === "setup" && game.mode === "pvp" && game.status === "active") {
+  if (hidesArmies(game.variant) && game.mode === "pvp" && game.status === "active") {
     let view = null;
     if (game.start_fen) {
       const real = createEngine(game.variant);

@@ -29,7 +29,13 @@
 //                  of the piece that left, with the moves it still blocks
 //     duck         Duck Chess's duck: its square, or null
 //     zone         Hidden Armies: the squares being set up, to outline, or null
-//   hints may also mark 'duck': a square the duck may be put on.
+//     elements     Elemental Chess's effects, { frozen: { w, b }, shield:
+//                  { w, b }, stones: [{ sq, c, left }] } (chess.js
+//                  elementList), or null: a frozen piece is iced over, a
+//                  shielded one ringed, and a stone (a piece, t 's') shows
+//                  the moves it still stands for
+//   hints may also mark 'duck': a square the duck may be put on; and
+//   'target': a square an ability may be aimed at.
 //     hints        Map of square -> 'move' | 'capture' | 'premove'
 //     animation    the move to animate, as ui.js planned it, or null
 //   and returns whether that animation is still running.
@@ -65,8 +71,16 @@ window.GridBoardView = (function () {
 
     function render(state) {
       boardEl.innerHTML = '';
-      const { pieces, flip, lastMove, premove, selected, check, mustCapture, hill, fog, shadows, duck, zone, hints } = state;
+      const { pieces, flip, lastMove, premove, selected, check, mustCapture, hill, fog, shadows, duck, zone, hints, elements } = state;
       const shadowOn = new Map((shadows || []).map((s) => [s.sq, s]));
+      const frozenOn = new Set(), shieldOn = new Set();
+      const stoneOn = new Map(elements ? elements.stones.map((s) => [s.sq, s]) : []);
+      if (elements) {
+        for (const c of ['w', 'b']) {
+          if (elements.frozen[c] != null) frozenOn.add(elements.frozen[c]);
+          if (elements.shield[c] != null) shieldOn.add(elements.shield[c]);
+        }
+      }
       for (let row = 0; row < 8; row++) {
         for (let col = 0; col < 8; col++) {
           // row/col are visual indices (0=top/left). Translate to board r/f.
@@ -85,6 +99,8 @@ window.GridBoardView = (function () {
           if (premove && (premove.from === sq || premove.to === sq)) div.classList.add('premove');
           if (selected === sq) div.classList.add('selected');
           if (check === sq) div.classList.add('check');
+          if (frozenOn.has(sq)) div.classList.add('frozen');
+          if (shieldOn.has(sq)) div.classList.add('shielded');
 
           // Coordinate colour comes from CSS (opposite square colour, themeable).
           if (col === 0) {
@@ -135,6 +151,18 @@ window.GridBoardView = (function () {
             img.alt = piece.c + piece.t;
             div.appendChild(img);
           }
+          // Elemental Chess: what an effect is, and how long a stone has.
+          const badge = (text, cls, title) => {
+            const b = document.createElement('span');
+            b.className = 'element-badge ' + cls;
+            b.textContent = text;
+            b.title = title;
+            div.appendChild(b);
+          };
+          if (frozenOn.has(sq)) badge('❄', 'frozen-badge', 'Frozen: it can\'t move this turn');
+          if (shieldOn.has(sq)) badge('🛡', 'shield-badge', 'Shielded: it can\'t be captured or touched by an ability');
+          const stone = stoneOn.get(sq);
+          if (stone) badge(String(stone.left), 'stone-left', `Stands for ${stone.left === 1 ? 'one more move' : stone.left + ' more moves'}`);
 
           const hint = hints && hints.get(sq);
           if (hint) {

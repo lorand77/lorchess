@@ -123,18 +123,25 @@ const VARIANTS = [
   // sent only their side's view, as in Fog of War. No review; casual while new.
   // LorFish plays from what it sees (LorFish.hiddenGuess).
   { key: 'hidden', label: 'Hidden Armies', standardSetup: false, reviewable: false, rateable: false,
-    materialBadges: true, moveBadges: true, bot: true, freeSetup: true },
+    materialBadges: true, moveBadges: true, bot: true, freeSetup: true, hidesArmies: true },
   // Ours: Hidden Armies with an army bought on points, the king a hidden flag
   // that never moves (taking it wins), and two hidden mines a side (chess.js
   // isFortress). Set up in secret like Hidden Armies (`freeSetup`). The
   // armies differ by design, so no material badges. Casual while new.
   { key: 'fortress', label: 'Hidden Fortress', standardSetup: false, reviewable: false, rateable: false,
-    materialBadges: false, moveBadges: true, bot: true, freeSetup: true },
+    materialBadges: false, moveBadges: true, bot: true, freeSetup: true, hidesArmies: true },
   // A move, then the duck to an empty square; the duck blocks every piece, and
   // taking the king wins (chess.js isDuck, chess.com's rules). Opens from the
   // standard setup; a handicap leaves the rule alone. Casual while new.
   { key: 'duck', label: 'Duck Chess', standardSetup: true, reviewable: false, rateable: false,
     materialBadges: true, moveBadges: true, bot: true },
+  // Ours: each player drafts three of five abilities (Shield, Wind, Stone,
+  // Ice, Fire) and may use one before a move, paid for in energy that grows
+  // by a point a turn; check and mate count them (chess.js isElemental). The
+  // draft is the setup phase (`freeSetup`), from the standard position, so
+  // no handicap. LorFish weighs its abilities at its root. Casual while new.
+  { key: 'elemental', label: 'Elemental Chess', standardSetup: false, reviewable: false, rateable: false,
+    materialBadges: true, moveBadges: true, bot: true, freeSetup: true },
   // Two boards, two teams of two: a capture goes to the partner on the other
   // board (src/shared/bughouse.js, src/game/matches.js). `teams` keeps it out
   // of everything that seats two players — the lobby's pickers, quick match,
@@ -236,6 +243,14 @@ function hasSeatBots(name) {
   return !!VARIANTS_BY_KEY.get(resolveVariant(name)).seatBots;
 }
 
+// Does each player see only their own army while the game is on (Hidden
+// Armies, Hidden Fortress)? Then nobody is shown the whole board, its start
+// or its moves until it is over. (Elemental Chess has a setup too, its draft,
+// but both drafts are on show once it starts.)
+function hidesArmies(name) {
+  return !!VARIANTS_BY_KEY.get(resolveVariant(name)).hidesArmies;
+}
+
 // Where a game of this variant opens: null means the standard setup (or a
 // handicap built from it), a FEN is a fixed start of the variant's own,
 // 'shuffled' tells the caller to draw one per game, and 'setup' that the
@@ -249,6 +264,6 @@ function startOf(name) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     VARIANTS, VARIANTS_BY_KEY, resolveVariant, variantLabel, usesStandardSetup, isReviewable, isRateable,
-    hasMaterialBadges, hasMoveBadges, hasBot, isTeamGame, isFreeForAll, isFourPlayer, hasSeatBots, startOf,
+    hasMaterialBadges, hasMoveBadges, hasBot, isTeamGame, isFreeForAll, isFourPlayer, hasSeatBots, startOf, hidesArmies,
   };
 }

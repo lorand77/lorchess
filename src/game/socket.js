@@ -642,26 +642,29 @@ function stateOf(room, color, watchSide) {
       : queries.listSpectatorChat.all(room.gameId, CHAT_HISTORY),
   };
   if (room.chess.isFog && room.status === "active") return fogState(state, room, color || watchSide || "w");
+  if (room.setup && room.status === "active") return setupState(state, room, color || watchSide || "w");
   if (room.chess.isHidden && room.status === "active") return hiddenState(state, room, color || watchSide || "w");
   return state;
+}
+
+// While the players set up (Hidden Armies' armies, Elemental Chess's drafts)
+// there is no position yet, only `setup`: this player's setup if sent, who has
+// sent one, and the time left.
+function setupState(state, room, side) {
+  return {
+    ...state, fen: null, view: null, sees: side, sans: [], moves: null, startFen: null,
+    setup: {
+      mine: state.yourColor ? room.setup[state.yourColor] : null,
+      ready: { w: !!room.setup.w, b: !!room.setup.b },
+      msLeft: Math.max(0, room.setup.endsAt - Date.now()),
+    },
+  };
 }
 
 // A Hidden Armies game still being played, as `side` sees it: its view, the
 // SAN of its own moves and of every capture (which shows the piece), null for
 // the rest, and no moves or start to replay (they hold the other army).
-// While the players set up there is no position yet, only `setup`: this
-// player's setup if sent, who has sent one, and the time left.
 function hiddenState(state, room, side) {
-  if (room.setup) {
-    return {
-      ...state, fen: null, view: null, sees: side, sans: [], moves: null, startFen: null,
-      setup: {
-        mine: state.yourColor ? room.setup[state.yourColor] : null,
-        ready: { w: !!room.setup.w, b: !!room.setup.b },
-        msLeft: Math.max(0, room.setup.endsAt - Date.now()),
-      },
-    };
-  }
   const view = room.chess.hiddenView(side);
   // (Taking a Hidden Fortress mine is a capture too.)
   const shown = (h) => h.turn === side || !!h.captured;
@@ -697,7 +700,8 @@ function hiddenMoveFor(room, side, mover, move, san, sent) {
 // may stand); everyone hears who is ready, never what they set up. When both
 // have, or setup time runs out (anything not sent then is the usual setup),
 // the start is made from the two, written to the games row, and each side
-// is sent its view; then the clocks start as for any game.
+// is sent its view; then the clocks start as for any game. Elemental Chess
+// drafts its abilities the same way, and then everyone is sent the start.
 function armSetup(io, room) {
   if (!room || !room.setup || room.setupTimer) return;
   room.setupTimer = setTimeout(() => safely("setup timer", () => finishSetup(io, room)),
@@ -729,9 +733,11 @@ function finishSetup(io, room) {
   if (room.setupTimer) clearTimeout(room.setupTimer);
   room.setupTimer = null;
   room.setup = null;
-  for (const side of ["w", "b"]) {
-    io.to(fogRoom(room.gameId, side)).emit("setup:done", { gameId: room.gameId, view: room.chess.hiddenView(side) });
-  }
+  if (room.chess.isHidden) {
+    for (const side of ["w", "b"]) {
+      io.to(fogRoom(room.gameId, side)).emit("setup:done", { gameId: room.gameId, view: room.chess.hiddenView(side) });
+    }
+  } else io.to(`game:${room.gameId}`).emit("setup:done", { gameId: room.gameId, startFen: fen });
   log.info("game.setup_done", { game: room.gameId });
   startClocksIfReady(io, room);
 }
@@ -930,7 +936,13 @@ function handleMove(io, socket, payload, ack) {
     return reply(ack, { ok: false, error: "Illegal move." });
   }
   if (room.four && !isFourMove(payload)) return reply(ack, { ok: false, error: "Illegal move." });
-  let move = drop ? room.chess.findDrop(drop, to) : room.chess.findMove(from, to, promo);
+  // Elemental Chess: an ability used first ({ type, sq }), and the move as
+  // legal after it, checked whole (findTurn); no other variant takes one.
+  const ability = payload && payload.ability != null ? payload.ability : null;
+  if (ability && !room.chess.isElemental) return reply(ack, { ok: false, error: "Illegal move." });
+  let move = drop ? room.chess.findDrop(drop, to)
+    : ability ? room.chess.findTurn(from, to, promo, ability) : room.chess.findMove(from, to, promo);
+  if (!move && ability) return reply(ack, { ok: false, error: "That ability can't be used there, or the move isn't legal after it." });
   if (!move) return reply(ack, { ok: false, error: wrongPiece(room, from) || "Illegal move." });
   // Duck Chess: the turn is the move and the duck together, checked whole.
   if (room.chess.isDuck) {
@@ -1068,6 +1080,8 @@ function playMove(io, room, color, move, { byUser, premove: claimed, from, to, a
     dealt: room.chess.dealt || null,
     // Duck Chess: where the duck went (none after taking the king).
     duck: move.duck != null ? move.duck : null,
+    // Elemental Chess: the ability used before the move, { type, sq }.
+    ability: move.ability || null,
   });
 
   lobby.nudge(io); // keep the lobby's board previews roughly current

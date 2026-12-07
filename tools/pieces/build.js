@@ -4,7 +4,8 @@
 // public/assets/pieces/lorchess/ as twelve SVGs (wK.svg ... bP.svg); Duck
 // Chess's duck (public/assets/duck.svg); and for Capture the Flag and Hidden
 // Fortress the flag in both colours (flag-w.svg, flag-b.svg) and Hidden
-// Fortress's mine (mine.svg). Run by hand after changing a shape or a colour:
+// Fortress's mine (mine.svg); and Elemental Chess's stone (stone.svg). Run by
+// hand after changing a shape or a colour:
 //
 //   node tools/pieces/build.js
 //
@@ -183,3 +184,16 @@ const MINE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
   `</svg>\n`;
 fs.writeFileSync(path.join(OUT, "../../mine.svg"), MINE_SVG);
 console.log("wrote the mine to", path.relative(process.cwd(), path.join(OUT, "../../mine.svg")));
+
+// Elemental Chess's stone, nobody's: a grey boulder filling the square as a
+// piece does, lit from the top left, with a crack and a few facets.
+const STONE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">` +
+  `<defs><radialGradient id="stone" cx="0.35" cy="0.3" r="0.8">` +
+  `<stop offset="0" stop-color="#c9c6bd"/><stop offset="0.55" stop-color="#8d8a82"/><stop offset="1" stop-color="#55534e"/></radialGradient></defs>` +
+  `<path d="M14 80 L10 58 L20 34 L40 18 L64 16 L84 30 L91 54 L86 78 L68 90 L34 91 Z" fill="url(#stone)" stroke="#2e2d2a" stroke-width="2.6" stroke-linejoin="round"/>` +
+  `<path d="M40 18 L46 40 L20 34 M46 40 L64 16 M46 40 L60 58 L91 54 M60 58 L68 90 M60 58 L34 91 L46 40" fill="none" stroke="#5e5b55" stroke-width="1.6" stroke-linejoin="round" opacity="0.55"/>` +
+  `<path d="M70 34 L64 46 L70 52" fill="none" stroke="#2e2d2a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>` +
+  `<path d="M24 40 C30 30 38 24 48 22" fill="none" stroke="#ecebe6" stroke-width="3.5" stroke-linecap="round" opacity="0.6"/>` +
+  `</svg>\n`;
+fs.writeFileSync(path.join(OUT, "../../stone.svg"), STONE_SVG);
+console.log("wrote the stone to", path.relative(process.cwd(), path.join(OUT, "../../stone.svg")));

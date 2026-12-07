@@ -148,7 +148,7 @@ const LorFish = {
     let wPawns = 0, bPawns = 0;
     for (let i = 0; i < 64; i++) {
       const p = chess.squares[i];
-      if (!p) continue;
+      if (!p || p.t === 's') continue;   // (Elemental Chess: a stone is nobody's)
       if (p.c === W) {
         wPieces++;
         if (p.t === 'r' || p.t === 'q') wMajor++;
@@ -444,8 +444,9 @@ const LorFish = {
       // Racing Kings: a king's place is the race's, raceTerm below.
       if ((lk || chess.isRacingKings) && p.t === 'k') continue;
       // Hidden Fortress: a mine is worth nothing in itself; what it does to
-      // a piece that takes it, the search sees.
-      if (p.t === 'm') continue;
+      // a piece that takes it, the search sees. Elemental Chess: nor is a
+      // stone, which belongs to nobody.
+      if (p.t === 'm' || p.t === 's') continue;
       const idx = p.c === W ? sq : (sq ^ 56);
       const mgPst = this.pst[p.t][idx];
       const egTable = this.pstEnd[p.t];
@@ -710,7 +711,43 @@ const LorFish = {
     }
     // Hand and Brain Duel: the move, then the type the other side must move.
     if (chess.isHandBrainDuel) return chess.withName(best.move, this.pickName(chess, best.move, opts));
+    // Elemental Chess: the move, or an ability and a move if that is better.
+    if (chess.isElemental) return this.pickAbility(chess, depth, best) || best.move;
     return best.move;
+  },
+
+  // Elemental Chess: whether to use an ability before moving, and which. The
+  // search itself never uses one (abilities a ply would multiply the tree by
+  // the targets), so they are weighed here, at the root: each target of each
+  // ability LorFish can pay for is tried with a one-ply look, the two best
+  // are searched as deeply as the plain move was, and one is used only if
+  // its score, less ABILITY_COST_CP for each point of energy it costs, beats
+  // the plain move's. Returns the turn, or null to play `plain` as it is.
+  ABILITY_COST_CP: 15,
+  pickAbility(chess, depth, plain) {
+    const cost = (e) => e.cost * this.ABILITY_COST_CP;
+    const tries = [];
+    for (const e of chess.abilitiesOf(chess.turn)) {
+      for (const sq of chess.abilityTargets(e.type)) {
+        const ability = { type: e.type, sq };
+        const rec = chess.applyAbility(ability);
+        const quick = this.searchRoot(chess, 1, {}).best;
+        chess.revertAbility(rec);
+        if (quick) tries.push({ ability, e, quick: quick.raw - cost(e) });
+      }
+    }
+    tries.sort((a, b) => b.quick - a.quick);
+    let best = null, bestScore = plain.raw;
+    for (const t of tries.slice(0, 2)) {
+      const rec = chess.applyAbility(t.ability);
+      const found = this.searchRoot(chess, depth, { prune: true }).best;
+      chess.revertAbility(rec);
+      if (found && found.raw - cost(t.e) > bestScore) {
+        bestScore = found.raw - cost(t.e);
+        best = { ...found.move, ability: t.ability };
+      }
+    }
+    return best;
   },
 
   // Hidden Armies: the board as `side` might guess it, from what it has seen

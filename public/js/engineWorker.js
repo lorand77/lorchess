@@ -63,6 +63,8 @@ self.onmessage = (e) => {
             ...(move.duck != null ? { duck: move.duck } : {}),
             // Hand and Brain Duel: the type LorFish names for the player.
             ...(move.name ? { name: move.name } : {}),
+            // Elemental Chess: the ability LorFish uses before its move.
+            ...(move.ability ? { ability: move.ability } : {}),
           }
         : null,
     });
