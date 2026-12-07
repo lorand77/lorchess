@@ -59,7 +59,7 @@ describe("Elemental Chess: the draft and energy", () => {
 });
 
 describe("Elemental Chess: the abilities", () => {
-  test("Shield: no capture, no enemy ability, until the shielder's next turn; it goes with the piece", () => {
+  test("Shield: no capture, no enemy ability, until the shielder's next turn; the piece stays put", () => {
     const c = start("hsi", "wfi");
     play(c, "e2e4", "d7d5", "g1f3/he4");
     assert.equal(c.findMove(sq("d5"), sq("e4")), null, "the pawn can't be taken");
@@ -68,9 +68,15 @@ describe("Elemental Chess: the abilities", () => {
     assert.deepEqual(c.shield, { w: null, b: null }, "lifted as White's turn comes");
     assert.ok(c.findMove(sq("e4"), sq("d5")));
     assert.equal(c.abilityFits("h", sq("e1")), false, "never the king");
-    // A shielded knight that moves keeps it.
-    play(c, "f3g5", "a6a5", "g5f3/hg5");
-    assert.equal(c.shield.w, sq("f3"));
+    // The piece shielded doesn't move that turn: a shield can't carry a
+    // queen into a mate. (Nor can a shielded rook castle.)
+    play(c, "b1c3", "a6a5");
+    assert.equal(c.energy.w, 2);
+    assert.equal(turn(c, "f3", "g5", "h", "f3"), null);
+    assert.ok(turn(c, "e1", "e2", "h", "f3"));
+    const castle = el("4k3/8/8/8/8/8/8/4K2R w K - 0 1 hwi:6/hwi:0");
+    assert.equal(castle.findTurn(sq("e1"), sq("h1"), null, { type: "h", sq: sq("h1") }), null);
+    assert.ok(castle.findTurn(sq("e1"), sq("h1"), null, null));
   });
 
   test("Wind: an enemy piece one square back, onto an empty square, never the king", () => {
@@ -84,6 +90,22 @@ describe("Elemental Chess: the abilities", () => {
     assert.equal(e.abilityFits("w", sq("d2")), false, "a pawn never onto its own back rank");
     const blocked = el("4k3/8/8/8/3P4/3N4/8/4K3 b - - 0 1 hwi:0/hwi:6");
     assert.equal(blocked.abilityFits("w", sq("d4")), false, "onto an empty square only");
+  });
+
+  test("Wind: the piece blown can't be taken that turn, not even out of check", () => {
+    // White's queen on g7 checks the king on f7; blown back to g6, the h-pawn
+    // can't take it, though the king may walk away.
+    const c = el("6n1/5kQp/8/8/8/8/8/4K3 b - - 0 1 hwi:0/hwi:3");
+    assert.equal(turn(c, "h7", "g6", "w", "g7"), null);
+    assert.equal(turn(c, "f7", "g6", "w", "g7"), null, "nor the king");
+    const m = turn(c, "f7", "e7", "w", "g7");
+    assert.ok(m);
+    c.makeMove(m);
+    assert.equal(c.squares[sq("g6")].t, "q");
+    assert.equal(c.blown, null, "next turn it may be taken");
+    assert.equal(c.legalMoves("b").some((x) => x.to === sq("g6") && x.capture), true);
+    c.undoMove();
+    assert.equal(c.blown, null);
   });
 
   test("Wind on the pawn that has just stepped two ends en passant", () => {

@@ -361,10 +361,13 @@ class Chess {
   // move: { type, sq }), paid for in energy (`energy`): each side starts with
   // none and gains 1 at the start of each of its turns, up to ENERGY_CAP.
   //   Shield (h): one of your pieces, not the king, can't be captured or
-  //     touched by an ability until your next turn.
+  //     touched by an ability until your next turn; it doesn't move this
+  //     turn (a shield guards a piece where it stands, and would otherwise
+  //     carry a queen safe into a mate).
   //   Wind (w): push an enemy piece, not the king, one square straight back
   //     towards its own side, onto an empty square (a pawn not onto its own
-  //     back rank).
+  //     back rank). It can't be captured on that turn: Wind would otherwise
+  //     blow a queen onto a square a pawn guards, for 3.
   //   Stone (s): a stone on an empty square for STONE_PLIES moves (yours now,
   //     theirs, yours, theirs): nothing may land on it, take it or pass it.
   //   Ice (i): an enemy piece, not the king, can't move on its next turn. It
@@ -377,7 +380,8 @@ class Chess {
   //
   // `frozen` and `shield` hold a square or null for each side: the piece of
   // that side frozen for its coming turn, the piece of that side shielded
-  // until its next. `stones` is [{ sq, c, left }], `left` the moves it still
+  // until its next. `blown` is the square a piece was blown to this turn,
+  // or null. `stones` is [{ sq, c, left }], `left` the moves it still
   // stands for; its square holds STONE. A FEN carries the picks and energy as
   // a seventh field, "hwi:1/sif:0"; the effects are part of the position
   // (repetition) but no FEN has them, so a game is replayed from its moves.
@@ -445,7 +449,7 @@ class Chess {
   applyAbility(ab) {
     const c = this.turn, them = opp(c);
     const rec = {
-      energy: this.energy, frozen: this.frozen, shield: this.shield, stones: this.stones, ep: this.ep, changes: [],
+      energy: this.energy, frozen: this.frozen, shield: this.shield, stones: this.stones, blown: this.blown, ep: this.ep, changes: [],
     };
     const set = (sq, piece) => {
       rec.changes.push({ sq, piece: this.squares[sq] });
@@ -461,7 +465,10 @@ class Chess {
       set(ab.sq, STONE);
       this.stones = [...this.stones, { sq: ab.sq, c, left: STONE_PLIES }];
     } else if (ab.type === 'f' || ab.type === 'w') {
-      if (ab.type === 'w') set(this.windTo(ab.sq), this.squares[ab.sq]);
+      if (ab.type === 'w') {
+        this.blown = this.windTo(ab.sq);
+        set(this.blown, this.squares[ab.sq]);
+      }
       set(ab.sq, null);
       if (ab.sq === epPawn) this.ep = null;
     }
@@ -474,6 +481,7 @@ class Chess {
     this.frozen = rec.frozen;
     this.shield = rec.shield;
     this.stones = rec.stones;
+    this.blown = rec.blown;
     this.ep = rec.ep;
   }
 
@@ -504,35 +512,37 @@ class Chess {
   }
 
   // A move the frozen piece or the shield rules out: the frozen piece moving
-  // (or castling with), or a capture of a shielded piece.
+  // (or castling with), the piece its side has just shielded moving (the
+  // other side's shield is null on this side's turn), or a capture of a
+  // shielded piece or of the piece just blown.
   elementAllows(m) {
     const p = this.squares[m.from];
     if (!p) return true;
-    if (this.frozen[p.c] === m.from || (m.castle && this.frozen[p.c] === m.rookFrom)) return false;
+    for (const held of [this.frozen[p.c], this.shield[p.c]]) {
+      if (held === m.from || (m.castle && held === m.rookFrom)) return false;
+    }
     if (!m.capture && !m.enpassant) return true;
     const victim = m.enpassant ? sqIdx(fileOf(m.to), rankOf(m.from)) : m.to;
-    return this.shield[opp(p.c)] !== victim;
+    return this.shield[opp(p.c)] !== victim && this.blown !== victim;
   }
 
   // Before the mover's move: its ability, with what undoMove needs.
   elementalBefore(m) {
-    const rec = { energy: this.energy, frozen: this.frozen, shield: this.shield, stones: this.stones, ability: null, removed: [] };
+    const rec = { energy: this.energy, frozen: this.frozen, shield: this.shield, stones: this.stones, blown: this.blown, ability: null, removed: [] };
     if (m.ability) rec.ability = this.applyAbility(m.ability);
     return rec;
   }
 
-  // After the move (the turn already passed): a shield goes with its piece;
-  // the mover's frozen piece thaws, and so does one of the other side's it
-  // took; the other side's shield lifts, its turn come; every stone ages (and
-  // lifts at the end of its time); and the side now to move gains its energy.
+  // After the move (the turn already passed): the mover's frozen piece
+  // thaws, and so does one of the other side's it took; the other side's
+  // shield lifts, its turn come; every stone ages (and lifts at the end of
+  // its time); and the side now to move gains its energy.
   elementalAfter(m, rec) {
     const mover = opp(this.turn);
-    const r = rankOf(m.from);
     this.frozen = { ...this.frozen, [mover]: null };
     this.shield = { ...this.shield, [this.turn]: null };
-    if (this.shield[mover] === m.from) this.shield = { ...this.shield, [mover]: m.castle ? sqIdx(m.castle === 'K' ? 6 : 2, r) : m.to };
-    else if (m.castle && this.shield[mover] === m.rookFrom) this.shield = { ...this.shield, [mover]: sqIdx(m.castle === 'K' ? 5 : 3, r) };
-    const victim = m.enpassant ? sqIdx(fileOf(m.to), r) : m.to;
+    this.blown = null;
+    const victim = m.enpassant ? sqIdx(fileOf(m.to), rankOf(m.from)) : m.to;
     if (this.frozen[this.turn] === victim) this.frozen = { ...this.frozen, [this.turn]: null };
     const kept = [];
     for (const s of this.stones) {
@@ -2129,13 +2139,14 @@ class Chess {
       this.frozen = h.elemental.frozen;
       this.shield = h.elemental.shield;
       this.stones = h.elemental.stones;
+      this.blown = h.elemental.blown;
     }
   }
 
   // Elemental Chess: the drafts, energy and no effects yet.
   resetElements(white, black, energyW, energyB) {
     if (!this.isElemental) {
-      this.picks = this.energy = this.frozen = this.shield = null;
+      this.picks = this.energy = this.frozen = this.shield = this.blown = null;
       this.stones = null;
       return;
     }
@@ -2144,6 +2155,7 @@ class Chess {
     this.frozen = { [W]: null, [B]: null };
     this.shield = { [W]: null, [B]: null };
     this.stones = [];
+    this.blown = null;
   }
 
   isInsufficientMaterial() {

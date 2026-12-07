@@ -649,10 +649,14 @@ five before the game and paid for in energy. Each side starts with none and
 gains 1 at the start of each of its turns, to at most 6 (so White has 1 on
 move 1); a turn is a move, with at most one ability used before it. Shield
 (2): one of your pieces, not the king, can't be captured or touched by an
-ability until your next turn. Wind (3): push an enemy piece, not the king, one
-square straight back towards its own side onto an empty square (a pawn not
-onto its own back rank). Stone (3): a stone on an empty square that nothing
-may land on, take or pass (a knight jumps it), for four moves: the placer's,
+ability until your next turn, and doesn't move this turn. It first could:
+LorFish shielded its queen, put it next to the king and mated, the king
+unable to take it; a shield now guards a piece where it stands. Wind (3):
+push an enemy piece, not the king, one square straight back towards its own
+side onto an empty square (a pawn not onto its own back rank); it can't be
+captured that turn (`blown`), or Wind blew a queen onto a square a pawn
+guarded and took it, for 3. Stone (3): a stone on an empty square that
+nothing may land on, take or pass (a knight jumps it), for four moves: the placer's,
 then theirs, the placer's, theirs. Ice (4): an enemy piece, not the king,
 can't move on its next turn, but still attacks and gives check. Fire (5):
 burn an enemy pawn off the board, not one giving check. The prices follow
@@ -667,13 +671,13 @@ strength: Fire is a pawn for good, Ice can decide a mate.
   the whole turn or null: the ability drafted, paid for and aimed where it
   fits (`abilityFits`), then the move legal after it. `applyAbility` /
   `revertAbility` put one on and take it off; `makeMove` applies the move's
-  ability first, and afterwards the shield goes with its piece, the mover's
-  frozen piece thaws (and one of the other side's it took), the other side's
-  shield lifts, the stones age and crumble, and the side now to move gains
-  its energy; `undoMove` takes all of it back. `legalMoves` leaves out the
-  frozen piece's moves (and castling with it) and captures of a shielded
-  piece. `abilityTargets(type)` is where the side to move may aim one now
-  with a move to make after it.
+  ability first, and afterwards the mover's frozen piece thaws (and one of
+  the other side's it took), the other side's shield lifts, the stones age
+  and crumble, and the side now to move gains its energy; `undoMove` takes
+  all of it back. `legalMoves` leaves out the moves of the frozen piece and
+  of the piece just shielded (and castling with either) and captures of a
+  shielded piece or of the piece just blown. `abilityTargets(type)` is
+  where the side to move may aim one now with a move to make after it.
 - *Check and mate* are chess's with the abilities counted (`hasTurn`: a
   move, or an ability and then a move): in check without one is mate, out of
   check stalemate. So a Stone in the line or a Wind that blows the checking
@@ -717,7 +721,8 @@ strength: Fire is a pawn for good, Ice can decide a mate.
   deeply as the plain move, and uses one only if its score, less 15
   centipawns for each point of energy it costs, beats the plain move's (a
   test holds it to burning a pawn it can't otherwise stop; in self-play it
-  used Shield, Wind, Stone and Fire). The search doesn't see the other
+  used Shield, Wind, Stone and Fire, and once Shield stopped moving with its
+  piece, shielded pieces a knight forked). The search doesn't see the other
   side's abilities coming. At depth 2 a move took about 0.7 s in self-play,
   the abilities' searches included.
 - Casual, no review, no handicap (its start is the draft's); its badge is

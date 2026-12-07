@@ -1557,8 +1557,8 @@ function loadSetupDone(info) {
 }
 
 const ABILITY_TEXT = {
-  h: 'One of your pieces, not the king, can\'t be captured or touched by an ability until your next turn.',
-  w: 'Push an enemy piece, not the king, one square back towards its side, onto an empty square.',
+  h: 'One of your pieces, not the king, can\'t be captured or touched by an ability until your next turn. It stays where it is this turn.',
+  w: 'Push an enemy piece, not the king, one square back towards its side, onto an empty square. It can\'t be captured this turn.',
   s: 'A stone on an empty square for your move, theirs, yours and theirs: nothing lands on it or passes it.',
   i: 'An enemy piece, not the king, can\'t move on its next turn. It still attacks.',
   f: 'Burn an enemy pawn off the board — not one giving check.',
