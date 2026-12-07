@@ -703,7 +703,10 @@ const LorFish = {
     console.log(`LorFish evals (${side} to move, ${depthStr}${hotStr}):`);
     for (const e of sorted) console.log(`  ${e.san.padEnd(8)} ${e.v}  [raw=${e.raw}]`);
     console.log(`played=${best ? best.san : '-'} nodes=${this.nodes} time=${dt}s maxQ=${this.maxQ}`);
-    if (!best) return null;
+    // Elemental Chess: with no move at all, an ability may still open one
+    // (a check only a Wind or a Stone answers); the plain move then scores
+    // as no move.
+    if (!best) return chess.isElemental ? this.pickAbility(chess, depth, { raw: -Infinity }) : null;
     // Duck Chess: the move, then the duck (none after taking the king).
     if (chess.isDuck) {
       const target = chess.squares[best.move.to];
@@ -722,7 +725,8 @@ const LorFish = {
   // ability LorFish can pay for is tried with a one-ply look, the two best
   // are searched as deeply as the plain move was, and one is used only if
   // its score, less ABILITY_COST_CP for each point of energy it costs, beats
-  // the plain move's. Returns the turn, or null to play `plain` as it is.
+  // the plain move's (-Infinity when there is no plain move: then any turn
+  // found wins). Returns the turn, or null to play `plain` as it is.
   ABILITY_COST_CP: 15,
   pickAbility(chess, depth, plain) {
     const cost = (e) => e.cost * this.ABILITY_COST_CP;

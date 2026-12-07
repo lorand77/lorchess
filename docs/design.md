@@ -724,7 +724,10 @@ strength: Fire is a pawn for good, Ice can decide a mate.
   used Shield, Wind, Stone and Fire, and once Shield stopped moving with its
   piece, shielded pieces a knight forked). The search doesn't see the other
   side's abilities coming. At depth 2 a move took about 0.7 s in self-play,
-  the abilities' searches included.
+  the abilities' searches included. With no plain move at all it still
+  looks for an ability that opens one (it once stood still in check where
+  only a Wind or a Stone got out). Inside the search such a position, with
+  no move but an ability's, scores as a draw: an approximation.
 - Casual, no review, no handicap (its start is the draft's); its badge is
   `elemental_wins`, "Elementalist". Tested in `test/unit/elemental.test.js`,
   over the socket in `test/integration/elemental.games.test.js`, and in

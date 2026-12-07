@@ -245,6 +245,17 @@ describe("LorFish in Elemental Chess", () => {
     assert.ok(c.findTurn(m.from, m.to, m.promo, m.ability));
   });
 
+  test("with no move at all, it finds the ability that opens one", () => {
+    // Checked by a queen the f-pawn guards, Black's king has no move; Wind or
+    // Stone frees it (a game LorFish once stood still in).
+    const c = el("8/4R3/7k/6Q1/3P1P2/1P1K2P1/2P2N2/8 b - - 0 63 hsi:6/wsi:3");
+    assert.equal(c.legalMoves().length, 0);
+    assert.equal(c.isCheckmate(), false);
+    const m = quiet(() => LorFish.getBestMove(c, 2, { rng: () => 0.5 }));
+    assert.ok(m && m.ability, "a turn, with its ability");
+    assert.ok(c.findTurn(m.from, m.to, m.promo, m.ability));
+  });
+
   test("its turns are always legal, abilities and all", () => {
     const c = start("swf", "hif");
     for (let i = 0; i < 12 && !c.isGameOver(); i++) {
