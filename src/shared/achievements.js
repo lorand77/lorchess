@@ -169,7 +169,7 @@ const ACHIEVEMENTS = [
     desc: "Draw by repetition where your last six moves all gave check." },
   { key: "pacifist", name: "Pacifist", icon: "🕊️", group: "feats",
     desc: "Win a game without capturing a single piece." },
-  { key: "queen_sacrifice", name: "Queen Sacrifice", icon: "💎", group: "feats",
+  { key: "queen_sacrifice", name: "Queen Sacrifice", icon: "‼️", group: "feats",
     desc: "Give up your queen and win within the next 10 moves." },
   { key: "full_house", name: "Full House", icon: "🏠", group: "feats",
     desc: "Win a game with all 16 of your pieces still on the board at move 20." },

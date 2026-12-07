@@ -56,6 +56,10 @@ describe("achievement catalogue", () => {
     }
   });
 
+  test("no icon is the member's 💎: worn as flair, it would pass for membership", () => {
+    for (const a of ACHIEVEMENTS) assert.notEqual(a.icon, "💎", a.key);
+  });
+
   test("tiers are increasing thresholds, at most one per tier name", () => {
     for (const a of ACHIEVEMENTS.filter((x) => x.tiers)) {
       assert.ok(a.tiers.length >= 1 && a.tiers.length <= TIER_NAMES.length, a.key);
