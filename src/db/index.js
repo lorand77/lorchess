@@ -69,6 +69,9 @@ if (addColumnIfMissing("users", "chat_count", "INTEGER NOT NULL DEFAULT 0")) {
 }
 // When the user became a member, or NULL if they never redeemed a code.
 addColumnIfMissing("users", "member_since", "TEXT");
+// The achievement whose icon the user shows after their name (its key), or
+// NULL for none (src/achievements/flair.js).
+addColumnIfMissing("users", "flair", "TEXT");
 // Chess variants. Only the starting position differs, so existing games are
 // correctly labelled 'standard' by the default.
 addColumnIfMissing("games", "variant", "TEXT NOT NULL DEFAULT 'standard'");

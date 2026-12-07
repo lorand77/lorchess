@@ -162,7 +162,7 @@ describe("a free-for-all game", () => {
   test("its record has the players leaving and each seat's place", async () => {
     const mine = (await users[0].c.get("/api/games")).body.find((x) => x.id === g.gameId);
     assert.equal(mine.seat, "r");
-    assert.deepEqual(mine.seats.b, { id: uid("b"), username: users[1].user.username, bot: false, eliminated: "resign", points: 0, place: 1 });
+    assert.deepEqual(mine.seats.b, { id: uid("b"), username: users[1].user.username, bot: false, flair: null, eliminated: "resign", points: 0, place: 1 });
     const replay = await users[3].c.get(`/api/games/${g.gameId}`);
     assert.deepEqual(replay.body.moves.map((m) => m.uci),
       ["h2h4", "resign:b", "g13g11", "m10k10", "e2e3", "g11g10", "resign:y", "resign:g"]);

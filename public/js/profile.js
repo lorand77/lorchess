@@ -62,6 +62,7 @@
 
     nameEl.textContent = u.username;
     if (u.member) nameEl.appendChild(memberBadge());
+    if (u.flair) nameEl.appendChild(flairBadge(u.flair));
     document.title = "LorChess — " + u.username;
     metaEl.textContent = "Joined " + fmtDate(u.createdAt);
     if (!you) renderVisitor(u);

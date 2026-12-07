@@ -47,6 +47,8 @@ let whiteName = 'Human';
 let blackName = 'LorFish';
 let whiteMember = false; // PvP only: these come from the server's game state
 let blackMember = false;
+let whiteFlair = null;    // PvP only: the flair after each name ({ icon, title }), or null
+let blackFlair = null;
 let whiteId = null;       // null in AI games: LorFish has no profile to link to
 let blackId = null;
 let pgnEvent = 'Human vs LorFish';
@@ -1806,16 +1808,17 @@ function syncUndoButton() {
 function setLabels() {
   const youW = humanColor === W;
   const you = (isYou) => (isYou && !spectating ? ' (you)' : '');
-  fillLabel(whiteLabelEl, 'White: ', whiteName, whiteId, whiteMember, you(youW));
-  fillLabel(blackLabelEl, 'Black: ', blackName, blackId, blackMember, you(!youW));
+  fillLabel(whiteLabelEl, 'White: ', whiteName, whiteId, whiteMember, whiteFlair, you(youW));
+  fillLabel(blackLabelEl, 'Black: ', blackName, blackId, blackMember, blackFlair, you(!youW));
 }
 
-function fillLabel(node, prefix, name, userId, member, suffix) {
+function fillLabel(node, prefix, name, userId, member, flair, suffix) {
   node.textContent = prefix;
   node.appendChild(userId
     ? playerLink(userId, name, { newTab: true, cls: 'player-link' })
     : document.createTextNode(name));
   if (member) node.appendChild(memberBadge());
+  if (flair) node.appendChild(flairBadge(flair));
   node.appendChild(document.createTextNode(suffix));
 }
 
@@ -2337,6 +2340,7 @@ function chatLine(m) {
   // messages, so there is nothing to disambiguate.
   who.textContent = m.username;
   if (m.member) who.appendChild(memberBadge());
+  if (m.flair) who.appendChild(flairBadge(m.flair));
   who.appendChild(document.createTextNode(':'));
   const text = document.createElement('span');
   text.className = 'chat-text';
@@ -2829,6 +2833,8 @@ function applyPvpState(socket, state) {
   blackName = state.black;
   whiteMember = !!state.whiteMember;
   blackMember = !!state.blackMember;
+  whiteFlair = state.whiteFlair || null;
+  blackFlair = state.blackFlair || null;
   whiteId = state.whiteId || null;
   blackId = state.blackId || null;
   lastPvpState = state;

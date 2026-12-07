@@ -35,6 +35,7 @@ const handicap = require("../shared/handicap");
 const chess960 = require("../shared/chess960");
 const { resolveVariant, variantLabel, usesStandardSetup, isRateable, isTeamGame, isFourPlayer, hasSeatBots } = require("../shared/variants");
 const ratings = require("./ratings");
+const { flairMap } = require("../achievements/flair");
 
 const LOBBY_ROOM = "lobby";
 
@@ -177,6 +178,9 @@ const memberIds = () => new Set(queries.listMemberIds.all().map((r) => r.id));
 
 function snapshot() {
   const members = memberIds();
+  // Each player's flair, beside the 💎 wherever a player is named.
+  const flairs = flairMap();
+  const flair = (id) => flairs.get(id) || null;
   // One query, not one per player: both sides of every live PvP game, with
   // the game id so a "playing" badge can double as a Watch link.
   const busy = new Map(); // userId -> gameId
@@ -191,6 +195,7 @@ function snapshot() {
       username: p.username,
       rating: p.ratings.standard,
       member: members.has(p.userId),
+      flair: flair(p.userId),
       playing: busy.has(p.userId),
       gameId: busy.get(p.userId) || null,
     }))
@@ -213,7 +218,7 @@ function snapshot() {
     .map((r) => (r.four ? {
       gameId: r.gameId,
       seats: r.colors.map((c) => Object.assign({
-        color: c, userId: r.players[c], username: r.names[c], member: members.has(r.players[c]),
+        color: c, userId: r.players[c], username: r.names[c], member: members.has(r.players[c]), flair: flair(r.players[c]),
         bot: r.players[c] === ai, rating: r.players[c] === ai ? null : ratingOf(r.players[c], r.variant),
       }, r.ffa ? { points: r.chess.points[c], out: !!r.chess.out[c] } : {})),
       tc: r.timeControl,
@@ -225,11 +230,11 @@ function snapshot() {
       gameId: r.gameId,
       white: {
         userId: r.players.w, username: r.names.w, rating: ratingOf(r.players.w, r.variant),
-        member: members.has(r.players.w),
+        member: members.has(r.players.w), flair: flair(r.players.w),
       },
       black: {
         userId: r.players.b, username: r.names.b, rating: ratingOf(r.players.b, r.variant),
-        member: members.has(r.players.b),
+        member: members.has(r.players.b), flair: flair(r.players.b),
       },
       tc: r.timeControl,
       rated: r.rated,
@@ -253,13 +258,14 @@ function snapshot() {
     username: s.username,
     rating: s.rating,
     member: members.has(s.userId),
+    flair: flair(s.userId),
     tc: s.tc,
     rated: s.rated,
     color: s.color,
     variant: s.variant || "standard",
     handicap: s.handicap ? s.handicap.label : null,
   }));
-  const seated = (p) => (p ? { userId: p.userId, username: p.username, rating: p.rating, member: members.has(p.userId) } : null);
+  const seated = (p) => (p ? { userId: p.userId, username: p.username, rating: p.rating, member: members.has(p.userId), flair: flair(p.userId) } : null);
   const open4 = [...tables.values()].map((t) => ({
     id: t.id,
     hostId: t.hostId,
@@ -278,6 +284,7 @@ function pushChallenges(io, userId) {
   const entry = presence.get(userId);
   if (!entry) return;
   const members = memberIds();
+  const flairs = flairMap();
   const mine = { incoming: [], outgoing: [] };
   for (const c of challenges.values()) {
     const view = {
@@ -289,9 +296,9 @@ function pushChallenges(io, userId) {
       handicap: c.handicap ? c.handicap.label : null,
       from: {
         userId: c.fromId, username: c.fromName, rating: c.fromRating,
-        member: members.has(c.fromId),
+        member: members.has(c.fromId), flair: flairs.get(c.fromId) || null,
       },
-      to: { userId: c.toId, username: c.toName, member: members.has(c.toId) },
+      to: { userId: c.toId, username: c.toName, member: members.has(c.toId), flair: flairs.get(c.toId) || null },
     };
     if (c.toId === userId) mine.incoming.push(view);
     else if (c.fromId === userId) mine.outgoing.push(view);

@@ -2547,6 +2547,21 @@ unlock toasts (`public/js/achievementToast.js`) on the game, puzzle and lobby
 pages; the profile's Achievements tab (`profile.html#achievements`) lists the
 catalogue, and `?id=<id>` shows someone else's.
 
+**Flair.** A player may wear the icon of one achievement they have earned,
+any tier, hidden ones too, after their name wherever players are listed:
+the user bar, the profile, the leaderboard, friends, the game list, the
+lobby, a game's labels and its chat, four-player seats. `users.flair` holds
+the achievement's key, never the emoji: `PUT /api/achievements/flair` sets it
+only if the achievement is earned (or clears it with `null`), and the icon
+follows the catalogue. Pages are sent `{ icon, title }` beside each `member`
+flag (`src/achievements/flair.js`: `flairOf` for one player, `flairMap` for a
+list, one query), the title the achievement's name and what its tier took,
+so they need no catalogue; `flairBadge` in `authGuard.js` draws it after the
+💎. It is chosen on your own Achievements tab ("Use as flair" on each earned
+card, the one worn outlined). Achievements are never taken away, so a flair
+never goes stale; deleting the account clears it. One emoji, not three:
+next to a name, one reads; more would crowd every list.
+
 ## Premoves
 
 One move may be queued while the opponent is on move (`premove` in ui.js).

@@ -3,6 +3,9 @@
 // Achievements API.
 //   GET /api/achievements/me          my earned list (evaluating time-based ones first)
 //   GET /api/achievements/user/:id    someone else's earned list
+//   PUT /api/achievements/flair       { key } — show that earned achievement's
+//                                     icon after my name; { key: null } clears it
+// Both lists carry `flair`, the key of the achievement worn as flair, or null.
 // The catalogue itself is static and served at /js/achievements.js.
 
 const express = require("express");
@@ -10,6 +13,7 @@ const queries = require("../db/queries");
 const { requireAuth } = require("../auth/middleware");
 const config = require("../config");
 const svc = require("./service");
+const flair = require("./flair");
 
 const router = express.Router();
 router.use(requireAuth);
@@ -20,11 +24,21 @@ const AI_ID = queries.getUserByUsername.get(config.AI_USERNAME).id;
 function listFor(userId) {
   const user = queries.getUserById.get(userId);
   if (!user) return null;
+  const worn = queries.getFlair.get(userId);
   return {
     user: { id: user.id, username: user.username, created_at: user.created_at },
     earned: queries.listAchievements.all(userId),
+    flair: worn ? worn.flair : null,
   };
 }
+
+router.put("/flair", (req, res) => {
+  const key = req.body && "key" in req.body ? req.body.key : undefined;
+  if (key === undefined) return res.status(400).json({ error: "Say which achievement, or null for none." });
+  const error = flair.setFlair(req.session.userId, key);
+  if (error) return res.status(400).json({ error });
+  res.json({ flair: key, view: flair.flairOf(req.session.userId) });
+});
 
 router.get("/me", (req, res) => {
   const uid = req.session.userId;

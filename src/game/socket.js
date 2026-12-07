@@ -22,6 +22,7 @@ const queries = require("../db/queries");
 const config = require("../config");
 const db = require("../db/index");
 const ratings = require("./ratings");
+const { flairOf, flairMap } = require("../achievements/flair");
 const achievements = require("../achievements/service");
 const handicap = require("../shared/handicap");
 const { formatUci } = require("../shared/uci");
@@ -578,6 +579,8 @@ function handleGameJoin(io, socket, payload, ack) {
 // watches through `watchSide`'s eyes.
 function stateOf(room, color, watchSide) {
   const members = new Set(queries.listMemberIds.all().map((r) => r.id));
+  const flairs = flairMap();
+  const flair = (id) => flairs.get(id) || null;
   const state = {
     gameId: room.gameId,
     fen: room.chess.fen(),
@@ -597,7 +600,7 @@ function stateOf(room, color, watchSide) {
     // { id, name, member, bot } in turn order (bot: LorFish holds it).
     ...(room.four
       ? { seats: Object.fromEntries(room.colors.map((c) => [c, {
-        id: room.players[c], name: room.names[c], member: members.has(room.players[c]),
+        id: room.players[c], name: room.names[c], member: members.has(room.players[c]), flair: flair(room.players[c]),
         bot: !!(room.bots && room.bots[c]),
       }])) }
       : {
@@ -607,6 +610,8 @@ function stateOf(room, color, watchSide) {
         blackId: room.players.b,
         whiteMember: members.has(room.players.w),
         blackMember: members.has(room.players.b),
+        whiteFlair: flair(room.players.w),
+        blackFlair: flair(room.players.b),
       }),
     // Free-for-all: each colour's points, and how each player out went
     // ({ how, by }, null while in).
@@ -637,9 +642,9 @@ function stateOf(room, color, watchSide) {
     spectators: room.spectators.size,
     // Only this recipient's side of the conversation. `color` is null for a
     // spectator, which is exactly the audience distinction we need.
-    chat: color
+    chat: (color
       ? queries.listPlayerChat.all(room.gameId, CHAT_HISTORY)
-      : queries.listSpectatorChat.all(room.gameId, CHAT_HISTORY),
+      : queries.listSpectatorChat.all(room.gameId, CHAT_HISTORY)).map((m) => ({ ...m, flair: flair(m.userId) })),
   };
   if (room.chess.isFog && room.status === "active") return fogState(state, room, color || watchSide || "w");
   if (room.setup && room.status === "active") return setupState(state, room, color || watchSide || "w");
@@ -839,7 +844,7 @@ function handleChat(io, socket, payload, ack) {
     queries.bumpChatCount.run(socket.userId);
     return res;
   })();
-  const msg = queries.getChatById.get(Number(info.lastInsertRowid));
+  const msg = { ...queries.getChatById.get(Number(info.lastInsertRowid)), flair: flairOf(socket.userId) };
   // Players hear players; spectators hear spectators. Never across.
   io.to(chatRoom(gameId, audienceOf(role))).emit("chat:message", msg);
   reply(ack, { ok: true });

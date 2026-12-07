@@ -16,6 +16,7 @@ const config = require("../config");
 const { AI_LEVELS } = require("../shared/aiLevels");
 const { variantLabel } = require("../shared/variants");
 const ratings = require("../game/ratings");
+const { flairOf } = require("../achievements/flair");
 
 const router = express.Router();
 router.use(requireAuth);
@@ -138,6 +139,7 @@ function statsFor(userId) {
       puzzleRating: extra ? extra.puzzle_rating : null,
       createdAt: user.created_at,
       member: !!user.member_since,
+      flair: flairOf(user.id),
     },
     games: { ...buildStats(userId), ratingHistory: buildRatingHistory(userId) },
     puzzles: buildPuzzles(userId),

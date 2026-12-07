@@ -106,6 +106,7 @@
       from.appendChild(playerLink(r.userId, r.username, { newTab: true, cls: "player-link" }));
       text.appendChild(from);
       if (r.member) text.appendChild(memberBadge());
+      if (r.flair) text.appendChild(flairBadge(r.flair));
       text.appendChild(el("span", "rating", "(" + r.rating + ")"));
       text.appendChild(document.createTextNode(" wants to be friends"));
       box.appendChild(text);
@@ -122,6 +123,7 @@
       from.appendChild(playerLink(c.from.userId, c.from.username, { newTab: true, cls: "player-link" }));
       text.appendChild(from);
       if (c.from.member) text.appendChild(memberBadge());
+      if (c.from.flair) text.appendChild(flairBadge(c.from.flair));
       text.appendChild(el("span", "rating", "(" + c.from.rating + ")"));
       const tc = findTimeControl(c.tc);
       const terms = [tc ? tc.label : c.tc, c.rated ? "rated" : "casual"];
@@ -141,6 +143,7 @@
       const who = el("span", "row-main");
       who.appendChild(playerLink(f.userId, f.username, { newTab: true }));
       if (f.member) who.appendChild(memberBadge());
+      if (f.flair) who.appendChild(flairBadge(f.flair));
       who.appendChild(el("span", "rating", "(" + f.rating + ")"));
       if (!p) who.appendChild(el("span", "tag offline", "offline"));
       else if (p.playing) who.appendChild(el("span", "tag playing", "playing"));
@@ -172,6 +175,7 @@
       const who = el("span", "row-main");
       who.appendChild(playerLink(r.userId, r.username, { newTab: true }));
       if (r.member) who.appendChild(memberBadge());
+      if (r.flair) who.appendChild(flairBadge(r.flair));
       who.appendChild(el("span", "rating", "(" + r.rating + ")"));
       who.appendChild(el("span", "tag pending", "request sent"));
       row.appendChild(who);
@@ -222,6 +226,7 @@ async function visitorList(userId) {
     who.className = "row-main";
     who.appendChild(playerLink(f.userId, f.username));
     if (f.member) who.appendChild(memberBadge());
+    if (f.flair) who.appendChild(flairBadge(f.flair));
     const rating = document.createElement("span");
     rating.className = "rating";
     rating.textContent = "(" + f.rating + ")";

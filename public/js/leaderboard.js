@@ -156,6 +156,7 @@ const COLUMNS = [
       const who = el("td");
       who.appendChild(playerLink(r.id, r.username));
       if (r.member) who.appendChild(memberBadge());
+      if (r.flair) who.appendChild(flairBadge(r.flair));
       if (r.id === user.id) who.appendChild(el("span", "tag you", "you"));
       tr.appendChild(who);
 

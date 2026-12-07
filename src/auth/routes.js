@@ -5,6 +5,7 @@
 const express = require("express");
 const argon2 = require("argon2");
 const queries = require("../db/queries");
+const { flairOf } = require("../achievements/flair");
 const { requireAuth } = require("./middleware");
 const config = require("../config");
 const achievements = require("../achievements/service");
@@ -178,7 +179,8 @@ router.post("/logout", (req, res) => {
 router.get("/me", requireAuth, (req, res) => {
   const user = queries.getUserById.get(req.session.userId);
   if (!user) return res.status(401).json({ error: "Authentication required." });
-  return res.json(user);
+  // The flair worn after the name in the user bar ({ icon, title } or null).
+  return res.json({ ...user, flair: flairOf(user.id) });
 });
 
 module.exports = router;

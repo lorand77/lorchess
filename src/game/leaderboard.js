@@ -15,6 +15,7 @@ const queries = require("../db/queries");
 const { requireAuth } = require("../auth/middleware");
 const config = require("../config");
 const { RATED } = require("./ratings");
+const { flairMap } = require("../achievements/flair");
 
 const router = express.Router();
 
@@ -28,7 +29,9 @@ router.get("/", (req, res) => {
     ? req.query.dir
     : sort === "player" ? "asc" : "desc";
   const variant = RATED.includes(req.query.variant) ? req.query.variant : "standard";
-  res.json(queries.leaderboard[`${sort}:${dir}`].all({ ai: config.AI_USERNAME, variant }));
+  const flairs = flairMap();
+  res.json(queries.leaderboard[`${sort}:${dir}`].all({ ai: config.AI_USERNAME, variant })
+    .map((r) => ({ ...r, flair: flairs.get(r.id) || null })));
 });
 
 module.exports = router;

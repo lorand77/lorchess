@@ -38,6 +38,18 @@ window.memberBadge = function () {
   return b;
 };
 
+// A player's flair after their name: the icon of an achievement they chose to
+// wear ({ icon, title } as the server sends it), its name and what it took on
+// hover.
+window.flairBadge = function (flair) {
+  const b = document.createElement("span");
+  b.className = "flair-icon";
+  b.textContent = flair.icon;
+  b.title = flair.title;
+  b.setAttribute("aria-label", flair.title);
+  return b;
+};
+
 (function () {
   // Only a 401 means "not signed in". Anything else — the server restarting,
   // a proxy error page, a dropped connection — is retried a few times, then the
@@ -80,6 +92,8 @@ window.memberBadge = function () {
     bar.append(msg, retry);
   }
 
+  // Exposed so a page that changes what the bar shows (the flair) can redraw it.
+  window.renderUserBar = renderUserBar;
   function renderUserBar(user) {
     const bar = document.getElementById("userbar");
     if (!bar) return;
@@ -100,6 +114,7 @@ window.memberBadge = function () {
       location.href = "/login.html";
     });
     if (user.member_since) who.appendChild(memberBadge());
+    if (user.flair) who.appendChild(flairBadge(user.flair));
     bar.append(who, rating, logout);
   }
 })();

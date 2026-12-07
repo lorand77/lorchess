@@ -48,6 +48,9 @@ const FOUR_COLOURS = { r: "Red", b: "Blue", y: "Yellow", g: "Green" };
     return;
   }
 
+  // A player's flair after their name, as HTML for these cells (or nothing).
+  const flairHtml = (flair) => (flair ? flairBadge(flair).outerHTML : "");
+
   // Your stars, as they are now: a star changed in one list shows in the other.
   const starredIds = new Set(games.filter((g) => g.starred).map((g) => g.id));
   let starredOnly = false;
@@ -62,7 +65,7 @@ const FOUR_COLOURS = { r: "Red", b: "Blue", y: "Yellow", g: "Green" };
     const opp = asWhite ? g.black_username : g.white_username;
     const oppId = Number(asWhite ? g.black_id : g.white_id);
     let oppCell = g.mode === "pvp" && oppId
-      ? playerLink(oppId, opp || "?").outerHTML
+      ? playerLink(oppId, opp || "?").outerHTML + flairHtml(asWhite ? g.black_flair : g.white_flair)
       : escapeHtml(opp || "?");
     const strength = g.mode === "ai" ? aiStrength(g) : null;
     if (strength) oppCell += ` <span class="muted small">${escapeHtml(strength)}</span>`;
@@ -76,16 +79,16 @@ const FOUR_COLOURS = { r: "Red", b: "Blue", y: "Yellow", g: "Green" };
 
   // A starred game you didn't play: its players, and its result as it stands.
   function otherRow(g) {
-    const name = (id, username, bot) => (bot || !id ? escapeHtml(username || "?") : playerLink(id, username || "?").outerHTML);
+    const name = (id, username, bot, flair) => (bot || !id ? escapeHtml(username || "?") : playerLink(id, username || "?").outerHTML + flairHtml(flair));
     let cell, opp, text;
     if (isFourPlayer(g.variant)) {
       const order = ["r", "b", "y", "g"];
-      cell = order.map((c) => name(g.seats[c].id, g.seats[c].username, g.seats[c].bot)).join(", ");
+      cell = order.map((c) => name(g.seats[c].id, g.seats[c].username, g.seats[c].bot, g.seats[c].flair)).join(", ");
       opp = order.map((c) => g.seats[c].username).join(", ");
       text = fourResult(g);
     } else {
       const aiWhite = g.mode === "ai" && g.ai_color === "w", aiBlack = g.mode === "ai" && g.ai_color === "b";
-      cell = `${name(g.white_id, g.white_username, aiWhite)} vs ${name(g.black_id, g.black_username, aiBlack)}`;
+      cell = `${name(g.white_id, g.white_username, aiWhite, g.white_flair)} vs ${name(g.black_id, g.black_username, aiBlack, g.black_flair)}`;
       opp = `${g.white_username || ""} vs ${g.black_username || ""}`;
       text = { "1-0": "White won", "0-1": "Black won", "1/2-1/2": "Draw" }[g.result] || "";
     }
@@ -109,7 +112,7 @@ const FOUR_COLOURS = { r: "Red", b: "Blue", y: "Yellow", g: "Green" };
   function fourRow(g) {
     const name = (c) => {
       const s = g.seats[c];
-      return s.bot ? escapeHtml(s.username) : playerLink(s.id, s.username).outerHTML;
+      return s.bot ? escapeHtml(s.username) : playerLink(s.id, s.username).outerHTML + flairHtml(s.flair);
     };
     const after = { r: "b", b: "y", y: "g", g: "r" };
     const partner = after[after[g.seat]];
@@ -127,7 +130,7 @@ const FOUR_COLOURS = { r: "Red", b: "Blue", y: "Yellow", g: "Green" };
   function ffaRow(g) {
     const name = (c) => {
       const s = g.seats[c];
-      return s.bot ? escapeHtml(s.username) : playerLink(s.id, s.username).outerHTML;
+      return s.bot ? escapeHtml(s.username) : playerLink(s.id, s.username).outerHTML + flairHtml(s.flair);
     };
     const others = ["r", "b", "y", "g"].filter((c) => c !== g.seat);
     const oppCell = others.map(name).join(", ");

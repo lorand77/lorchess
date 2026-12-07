@@ -152,7 +152,7 @@ module.exports = {
   scrubDeletedUser: db.prepare(`
     UPDATE users
        SET username = 'deleted-' || id, password_hash = NULL, prefs = NULL,
-           member_since = NULL, chat_count = 0, puzzle_current = NULL,
+           member_since = NULL, flair = NULL, chat_count = 0, puzzle_current = NULL,
            daily_streak = 0, daily_last_date = NULL, daily_streak_since = NULL, streak_freezes = 0,
            deactivated_at = COALESCE(deactivated_at, datetime('now'))
      WHERE id = @id
@@ -614,6 +614,18 @@ module.exports = {
   getUserAchievement: db.prepare(
     "SELECT tier FROM user_achievements WHERE user_id = ? AND key = ?"
   ),
+  // --- flair (src/achievements/flair.js): the key and the tier earned ---
+  setFlair: db.prepare("UPDATE users SET flair = ? WHERE id = ?"),
+  getFlair: db.prepare(`
+    SELECT u.flair, a.tier FROM users u
+    JOIN user_achievements a ON a.user_id = u.id AND a.key = u.flair
+    WHERE u.id = ?
+  `),
+  listFlairs: db.prepare(`
+    SELECT u.id, u.flair, a.tier FROM users u
+    JOIN user_achievements a ON a.user_id = u.id AND a.key = u.flair
+    WHERE u.flair IS NOT NULL AND u.deactivated_at IS NULL
+  `),
   awardAchievement: db.prepare(`
     INSERT INTO user_achievements (user_id, key, tier, earned_at, game_id, puzzle_id)
     VALUES (@userId, @key, @tier, COALESCE(@at, datetime('now')), @gameId, @puzzleId)

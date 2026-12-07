@@ -11,6 +11,7 @@
 
 const express = require("express");
 const queries = require("../db/queries");
+const { flairMap } = require("../achievements/flair");
 const { requireAuth } = require("../auth/middleware");
 const { STANDARD_START, Chess } = require("../shared/chess");
 const { aiLevelOf, aiLevelForDepth } = require("../shared/aiLevels");
@@ -153,11 +154,16 @@ function gamesOf(userId, viewerId) {
 // A Fog of War game between people, still being played, lists without its
 // position, which would show the whole board. (Against LorFish the page
 // holds the whole game anyway.)
+// Each player's flair goes with their name (white_flair, black_flair, a
+// seat's flair).
 function withSeats(games) {
+  const flair = flairLookup();
   return games.map((g) => ({
     ...g,
     starred: !!g.starred,
-    ...(isFourPlayer(g.variant) ? { seats: seatsOf(g) } : {}),
+    white_flair: flair(g.white_id),
+    black_flair: flair(g.black_id),
+    ...(isFourPlayer(g.variant) ? { seats: seatsOf(g, flair) } : {}),
     ...(g.variant === "fog" && g.mode === "pvp" && g.status === "active" ? { current_fen: null } : {}),
     // Hidden Armies likewise, and its start, which shows the other army.
     ...(hidesArmies(g.variant) && g.mode === "pvp" && g.status === "active" ? { current_fen: null, start_fen: null } : {}),
@@ -292,11 +298,18 @@ router.post("/:id/star", (req, res) => {
 // bot }, `bot` for LorFish's, which has no profile to link to. Free-for-all's
 // add how the player went out (`eliminated`, null while in) and, once it is
 // over, their `points` and `place`.
-function seatsOf(game) {
+// Each player's flair by id (null for none): flairMap, as one lookup.
+function flairLookup() {
+  const flairs = flairMap();
+  return (id) => (id == null ? null : flairs.get(id) || null);
+}
+
+function seatsOf(game, flair = flairLookup()) {
   const seats = {};
   for (const [c, s] of Object.entries(fourGames.seatsOf(game.id))) {
     const u = queries.getUserById.get(s.userId);
     seats[c] = { id: s.userId, username: u ? u.username : "?", bot: s.userId === AI_ID };
+    seats[c].flair = flair(s.userId);
     if (isFreeForAll(game.variant)) Object.assign(seats[c], { eliminated: s.eliminated, points: s.points, place: s.place });
   }
   return seats;

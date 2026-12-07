@@ -20,29 +20,32 @@ const queries = require("../db/queries");
 const { requireAuth } = require("../auth/middleware");
 const lobby = require("../game/lobby");
 const config = require("../config");
+const { flairMap } = require("../achievements/flair");
 
 const router = express.Router();
 router.use(requireAuth);
 
 const AI_ID = queries.getUserByUsername.get(config.AI_USERNAME).id;
 
-function view(row) {
+function view(row, flairs) {
   return {
     id: row.id,
     userId: row.other_id,
     username: row.other_username,
     rating: row.other_rating,
     member: !!row.other_member,
+    flair: flairs.get(row.other_id) || null,
     since: row.responded_at || row.created_at,
   };
 }
 
 function listFor(userId) {
   const out = { friends: [], incoming: [], outgoing: [] };
+  const flairs = flairMap();
   for (const row of queries.listFriendshipsForUser.all({ me: userId })) {
-    if (row.status === "accepted") out.friends.push(view(row));
-    else if (row.addressee_id === userId) out.incoming.push(view(row));
-    else out.outgoing.push(view(row));
+    if (row.status === "accepted") out.friends.push(view(row, flairs));
+    else if (row.addressee_id === userId) out.incoming.push(view(row, flairs));
+    else out.outgoing.push(view(row, flairs));
   }
   return out;
 }

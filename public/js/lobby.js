@@ -414,6 +414,7 @@ function renderSeeks() {
     const who = el("span", "row-main");
     who.appendChild(playerLink(s.userId, s.username, { newTab: true }));
     if (s.member) who.appendChild(memberBadge());
+    if (s.flair) who.appendChild(flairBadge(s.flair));
     who.appendChild(el("span", "rating", "(" + s.rating + ")"));
     who.appendChild(el("span", "tag", tcLabel(s.tc)));
     who.appendChild(el("span", "tag " + (s.rated ? "rated" : "casual"), s.rated ? "rated" : "casual"));
@@ -473,6 +474,7 @@ function renderGames() {
       if (p.bot) into.appendChild(document.createTextNode(p.username));
       else into.appendChild(playerLink(p.userId, p.username, { newTab: true }));
       if (p.member) into.appendChild(memberBadge());
+      if (p.flair) into.appendChild(flairBadge(p.flair));
       if (p.rating != null) into.appendChild(el("span", "rating", "(" + p.rating + ")"));
     };
     if (four && isFreeForAll(g.variant)) {
@@ -540,6 +542,7 @@ function renderPlayers() {
     if (friendIds.has(p.userId)) who.appendChild(el("span", "friend-star", "★"));
     who.appendChild(playerLink(p.userId, p.username, { newTab: true }));
     if (p.member) who.appendChild(memberBadge());
+    if (p.flair) who.appendChild(flairBadge(p.flair));
     who.appendChild(el("span", "rating", "(" + p.rating + ")"));
     if (p.userId === myId()) who.appendChild(el("span", "tag you", "you"));
     if (p.playing) who.appendChild(el("span", "tag playing", "playing"));
@@ -599,6 +602,7 @@ function renderIncoming() {
     from.appendChild(playerLink(c.from.userId, c.from.username, { newTab: true, cls: "player-link" }));
     text.appendChild(from);
     if (c.from.member) text.appendChild(memberBadge());
+    if (c.from.flair) text.appendChild(flairBadge(c.from.flair));
     text.appendChild(el("span", "rating", "(" + c.from.rating + ")"));
     text.appendChild(document.createTextNode(" challenges you — "));
     text.appendChild(el("span", "tag", tcLabel(c.tc)));

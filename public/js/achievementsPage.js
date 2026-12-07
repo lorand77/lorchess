@@ -2,7 +2,10 @@
 
 // The profile's Achievements tab: the whole catalogue, grouped, with what this
 // user has earned. On someone else's profile only their earned badges are
-// returned; the locked ones still render so the tab reads the same.
+// returned; the locked ones still render so the tab reads the same. On your
+// own, each earned one offers its icon as your flair, shown after your name
+// wherever players are listed (src/achievements/flair.js); the one worn is
+// marked, and can be taken off.
 
 (window.profileTabs = window.profileTabs || {}).achievements = async function ({ you, userId }) {
   const content = document.getElementById("achContent");
@@ -26,27 +29,32 @@
 
   const earned = {};
   for (const e of data.earned) earned[e.key] = e;
+  let worn = data.flair || null;
 
   const total = ACHIEVEMENTS.length;
   const got = ACHIEVEMENTS.filter((a) => earned[a.key]).length;
   const maxed = ACHIEVEMENTS.filter((a) => earned[a.key] && earned[a.key].tier >= maxTier(a)).length;
   summary.textContent = `${got} of ${total} unlocked · ${maxed} at the highest tier`;
 
-  content.innerHTML = "";
-  for (const g of GROUPS) {
-    const items = ACHIEVEMENTS.filter((a) => a.group === g.key);
-    if (!items.length) continue;
-    const panel = el("section", "panel");
-    const h = el("h2", "", g.title + " ");
-    h.appendChild(el("span", "count", `${items.filter((a) => earned[a.key]).length}/${items.length}`));
-    panel.appendChild(h);
-    if (g.key === "hidden") {
-      panel.appendChild(el("p", "muted small ach-hint", "These reveal themselves only once earned."));
+  draw();
+
+  function draw() {
+    content.innerHTML = "";
+    for (const g of GROUPS) {
+      const items = ACHIEVEMENTS.filter((a) => a.group === g.key);
+      if (!items.length) continue;
+      const panel = el("section", "panel");
+      const h = el("h2", "", g.title + " ");
+      h.appendChild(el("span", "count", `${items.filter((a) => earned[a.key]).length}/${items.length}`));
+      panel.appendChild(h);
+      if (g.key === "hidden") {
+        panel.appendChild(el("p", "muted small ach-hint", "These reveal themselves only once earned."));
+      }
+      const grid = el("div", "ach-grid");
+      for (const a of items) grid.appendChild(card(a, earned[a.key]));
+      panel.appendChild(grid);
+      content.appendChild(panel);
     }
-    const grid = el("div", "ach-grid");
-    for (const a of items) grid.appendChild(card(a, earned[a.key]));
-    panel.appendChild(grid);
-    content.appendChild(panel);
   }
 
   function card(a, e) {
@@ -84,9 +92,49 @@
         meta.appendChild(link);
       }
       body.appendChild(meta);
+      if (you) body.appendChild(flairButton(a));
     }
+    if (worn === a.key) c.classList.add("worn");
     c.appendChild(body);
     return c;
+  }
+
+  // Wear this achievement's icon after your name, or take it off.
+  function flairButton(a) {
+    const on = worn === a.key;
+    const b = el("button", "flair-btn small", on ? "✓ Your flair — take off" : "Use as flair");
+    b.type = "button";
+    b.title = on ? "Stop showing " + a.icon + " after your name" : "Show " + a.icon + " after your name wherever players are listed";
+    b.addEventListener("click", async () => {
+      b.disabled = true;
+      const key = on ? null : a.key;
+      try {
+        const res = await fetch("/api/achievements/flair", {
+          method: "PUT",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ key }),
+        });
+        const out = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(out.error || "HTTP " + res.status);
+        worn = key;
+        if (window.currentUser && window.renderUserBar) {
+          window.currentUser.flair = out.view;
+          window.renderUserBar(window.currentUser);
+        }
+        // The profile's heading wears it too.
+        const heading = document.getElementById("profileName");
+        if (heading) {
+          for (const old of heading.querySelectorAll(".flair-icon")) old.remove();
+          if (out.view) heading.appendChild(flairBadge(out.view));
+        }
+        draw();
+      } catch (e) {
+        b.disabled = false;
+        b.textContent = "Couldn't change it — try again";
+      }
+    });
+    return b;
   }
 
   // SQLite datetime('now') is UTC like "2026-06-26 13:35:07".

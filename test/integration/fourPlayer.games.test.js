@@ -157,7 +157,7 @@ describe("a four-player game", () => {
     const s = joined.state;
     assert.deepEqual([s.yourColor, s.turn, s.variant, s.rated, s.fen], ["g", "r", "fourplayer", false, new FourPlayer().fen()]);
     assert.deepEqual(Object.keys(s.seats), COLORS);
-    assert.deepEqual(s.seats.y, { id: users[2].user.id, name: users[2].user.username, member: false, bot: false });
+    assert.deepEqual(s.seats.y, { id: users[2].user.id, name: users[2].user.username, member: false, flair: null, bot: false });
     assert.equal(s.white, undefined);
   });
 
@@ -182,7 +182,7 @@ describe("a four-player game", () => {
     const yellow = await users[2].c.get(`/api/games/${g.gameId}`);
     assert.equal(yellow.status, 200);
     assert.equal(yellow.body.variant, "fourplayer");
-    assert.deepEqual(yellow.body.seats, Object.fromEntries(COLORS.map((c, i) => [c, { id: users[i].user.id, username: users[i].user.username, bot: false }])));
+    assert.deepEqual(yellow.body.seats, Object.fromEntries(COLORS.map((c, i) => [c, { id: users[i].user.id, username: users[i].user.username, bot: false, flair: null }])));
     assert.equal((await outsider.c.get(`/api/games/${g.gameId}`)).status, 403);
   });
 
@@ -243,7 +243,7 @@ describe("a four-player game", () => {
   });
 
   test("is in each player's history, by their colour, and anyone may replay it", async () => {
-    const seats = Object.fromEntries(COLORS.map((c, i) => [c, { id: users[i].user.id, username: users[i].user.username, bot: false }]));
+    const seats = Object.fromEntries(COLORS.map((c, i) => [c, { id: users[i].user.id, username: users[i].user.username, bot: false, flair: null }]));
     for (const [i, c] of COLORS.entries()) {
       const mine = (await users[i].c.get("/api/games")).body.find((x) => x.id === g.gameId);
       assert.deepEqual([mine.seat, mine.result, mine.move_count], [c, "1-0", 2], c);

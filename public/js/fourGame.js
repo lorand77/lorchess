@@ -283,6 +283,7 @@ function renderPlates() {
     else if (s) {
       who.appendChild(playerLink(s.id, s.name, { newTab: true }));
       if (s.member) who.appendChild(memberBadge());
+      if (s.flair) who.appendChild(flairBadge(s.flair));
     }
     if (c === me) who.appendChild(document.createTextNode(' (you)'));
     else if (!ffa && me && c === FourPlayer.partnerOf(me)) who.appendChild(document.createTextNode(' (partner)'));
@@ -566,6 +567,7 @@ function chatLine(m) {
   who.className = 'chat-who';
   who.textContent = m.username;
   if (m.member) who.appendChild(memberBadge());
+  if (m.flair) who.appendChild(flairBadge(m.flair));
   who.appendChild(document.createTextNode(':'));
   const text = document.createElement('span');
   text.className = 'chat-text';
