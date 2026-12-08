@@ -12,14 +12,47 @@
 //   key        stable id, stored in user_achievements.key
 //   name       display name
 //   icon       an emoji
-//   group      'milestones' | 'formats' | 'feats' | 'hidden'
+//   group      'milestones' | 'formats' | 'feats' | 'hidden' | 'seasonal'
 //   desc       description; tiered entries use {n} for the tier's threshold
 //   tiers      thresholds for tiered achievements (Bronze/Silver/Gold/Diamond);
 //              omitted for one-shot achievements
 //   tierDescs  per-tier descriptions when the tiers aren't a single number
 //   hidden     not shown (name/description) until earned
+//   season     seasonal challenges only: the SEASONS key whose window it can
+//              be earned in, and shown in (once earned, always shown); its
+//              tiers count the years it was earned in (seasonal() below)
 
 const TIER_NAMES = ["Bronze", "Silver", "Gold", "Diamond"];
+
+// When the seasonal challenges can be earned, by UTC date: the four seasons
+// by month, and events of a few days on top. `from` and `to` are MM-DD, both
+// days included; a window whose `to` comes before its `from` runs over New
+// Year. (Seasons are named the northern hemisphere's way.)
+const SEASONS = {
+  winter: { label: "Winter", icon: "❄️", from: "12-01", to: "02-29" },
+  spring: { label: "Spring", icon: "🌱", from: "03-01", to: "05-31" },
+  summer: { label: "Summer", icon: "☀️", from: "06-01", to: "08-31" },
+  autumn: { label: "Autumn", icon: "🍂", from: "09-01", to: "11-30" },
+  christmas: { label: "Christmas", icon: "🎄", from: "12-24", to: "12-26", event: true },
+  newyear: { label: "New Year", icon: "🎆", from: "12-31", to: "01-02", event: true },
+  // A one-day occasion gets the week around it, so a player has a chance to
+  // be here for it.
+  piday: { label: "Pi Day", icon: "🥧", from: "03-11", to: "03-17", event: true },
+  aprilfools: { label: "April Fools' Day", icon: "🤪", from: "03-29", to: "04-04", event: true },
+  chessday: { label: "International Chess Day", icon: "🌐", from: "07-17", to: "07-23", event: true },
+  halloween: { label: "Halloween", icon: "👻", from: "10-25", to: "10-31", event: true },
+};
+
+// A seasonal challenge: earned once a season, its tiers the years it was
+// earned in (Bronze one, Silver two, Gold three).
+function seasonal(key, name, icon, season, what) {
+  return {
+    key, name, icon, group: "seasonal", season,
+    desc: `${what}.`,
+    tiers: [1, 2, 3],
+    tierDescs: [`${what}.`, `${what} — in two different years.`, `${what} — in three different years.`],
+  };
+}
 
 const ACHIEVEMENTS = [
   // ---- milestones (tiered counters) ----
@@ -214,6 +247,24 @@ const ACHIEVEMENTS = [
     desc: "Deliver checkmate by capturing en passant." },
   { key: "mate_castle", name: "Castle Mate", icon: "🤯", group: "hidden", hidden: true,
     desc: "Deliver checkmate by castling." },
+
+  // ---- seasonal: only earned, and only shown, in their season ----
+  seasonal("snowball", "Snowball", "⛄", "winter", "Win 3 games in a row this winter"),
+  seasonal("deep_freeze", "Deep Freeze", "🧊", "winter", "Win an Elemental Chess game in which you used Ice twice"),
+  seasonal("under_the_tree", "Under the Tree", "🎄", "christmas", "Win a game at Christmas (24–26 December)"),
+  seasonal("countdown", "Countdown", "🎇", "newyear", "Play 12 games over New Year (31 December – 2 January)"),
+  seasonal("blossom", "Blossom", "🌸", "spring", "Promote three pawns in one game"),
+  seasonal("spring_cleaning", "Spring Cleaning", "🧹", "spring", "Win with every one of your opponent's pawns captured"),
+  seasonal("pi_day", "Pi Day", "🥧", "piday", "Win a game that ends on move 31 or 41, in the week of Pi Day (11–17 March)"),
+  seasonal("fools_gold", "Fool's Gold", "🤪", "aprilfools", "Win a game of Antichess, Gambling Madness or Duck Chess in the week of April Fools' Day (29 March – 4 April)"),
+  seasonal("heatwave", "Heatwave", "🥵", "summer", "Win 5 bullet games this summer"),
+  seasonal("long_days", "Long Days", "🌞", "summer", "Play on 30 different days this summer"),
+  seasonal("chess_day", "Chess Day", "🌐", "chessday", "Play a game against a friend in the week of International Chess Day (17–23 July)"),
+  seasonal("beach_read", "Beach Read", "📖", "summer", "Solve 50 puzzles this summer"),
+  seasonal("harvest", "Harvest", "🌾", "autumn", "Capture 100 pieces this autumn"),
+  seasonal("falling_leaves", "Falling Leaves", "🍁", "autumn", "Checkmate a bare king this autumn"),
+  seasonal("haunted", "Haunted", "👻", "halloween", "Win a game of Fog of War, Hidden Armies, Hidden Fortress or Shadow Chess at Halloween"),
+  seasonal("trick_or_treat", "Trick or Treat", "🎃", "halloween", "Win after being a queen down, at Halloween"),
 ];
 
 const GROUPS = [
@@ -221,6 +272,7 @@ const GROUPS = [
   { key: "formats", title: "Modes & formats" },
   { key: "feats", title: "Feats" },
   { key: "hidden", title: "Hidden" },
+  { key: "seasonal", title: "Seasonal" },
 ];
 
 const BY_KEY = {};
@@ -240,6 +292,26 @@ function describeAchievement(a, tier) {
   return a.desc.replace("{n}", String(a.tiers[t - 1]));
 }
 
+// The run of a season (a SEASONS key) that `ymd` (a UTC 'YYYY-MM-DD') falls
+// in, as { start, end } dates, both included; or null if out of season.
+function seasonWindow(season, ymd) {
+  const s = SEASONS[season];
+  if (!s || typeof ymd !== "string") return null;
+  const year = Number(ymd.slice(0, 4));
+  const md = ymd.slice(5, 10);
+  // The last day of February is the 28th in most years.
+  const day = (y, m) => (m === "02-29" && new Date(Date.UTC(y, 1, 29)).getUTCMonth() !== 1 ? `${y}-02-28` : `${y}-${m}`);
+  if (s.from <= s.to) return md >= s.from && md <= s.to ? { start: day(year, s.from), end: day(year, s.to) } : null;
+  if (md >= s.from) return { start: day(year, s.from), end: day(year + 1, s.to) };
+  if (md <= s.to) return { start: day(year - 1, s.from), end: day(year, s.to) };
+  return null;
+}
+
+// The seasonal challenges that can be earned on `ymd`.
+function activeSeasonal(ymd) {
+  return ACHIEVEMENTS.filter((a) => a.season && seasonWindow(a.season, ymd));
+}
+
 // "Gold" etc. for a tiered achievement, or null for a one-shot one.
 function tierName(a, tier) {
   if (!a.tiers) return null;
@@ -247,5 +319,7 @@ function tierName(a, tier) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { ACHIEVEMENTS, GROUPS, BY_KEY, TIER_NAMES, maxTier, describeAchievement, tierName };
+  module.exports = {
+    ACHIEVEMENTS, GROUPS, BY_KEY, TIER_NAMES, SEASONS, maxTier, describeAchievement, tierName, seasonWindow, activeSeasonal,
+  };
 }

@@ -9,6 +9,8 @@
 //                  wins per time control, puzzle streaks, rating, ...). Cheap
 //                  aggregate queries, run after every game / puzzle / chat.
 //   puzzle       — the bits that only make sense right after a puzzle.
+//   seasonal     — challenges only earned in their season (seasonal.js),
+//                  after every game and puzzle, tiered by the years earned.
 //
 // Awarding is idempotent: awardAchievement only writes when the tier goes up,
 // so re-running any evaluation (or the backfill script) never double-counts.
@@ -25,6 +27,7 @@ const { SPEEDS, speedOf } = require("../shared/timeControls");
 const { VARIANTS, hasMaterialBadges, hasMoveBadges, isFourPlayer, startOf } = require("../shared/variants");
 const chess960 = require("../shared/chess960");
 const { BY_KEY, describeAchievement, tierName } = require("../shared/achievements");
+const seasonal = require("./seasonal");
 
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
@@ -589,9 +592,34 @@ function onGameFinished(gameId, extra) {
       earned.push(...evaluateRecord(uid, game, extra));
     }
     if (!(extra && extra.skipStats)) earned.push(...evaluateStats(uid, { gameId, at: extra && extra.at }));
+    earned.push(...evaluateSeasonal(uid, game, analysis, extra));
     out[uid] = earned;
   }
   return out;
+}
+
+// The seasonal challenges after a game, never failing the rest: a check that
+// throws is logged and skipped, as runChecks does for the feats. A game
+// against LorFish from a pasted position earns only what its result shows,
+// as with the feats: its moves are whatever the page reported.
+function evaluateSeasonal(userId, game, analysis, extra) {
+  try {
+    const trusted = game.mode === "pvp" || !!(analysis && analysis.trustedStart);
+    if (!trusted) analysis = null;
+    const me = game.white_id === userId ? "w" : "b";
+    let startBalance = 0;
+    if (analysis) {
+      const ch = new Chess();
+      ch.setVariant(game.variant || "standard");
+      if (analysis.standardStart) ch.reset(); else ch.loadFen(game.start_fen);
+      const sig = signature(ch);
+      startBalance = (sig.material.w - sig.material.b) * (me === "w" ? 1 : -1);
+    }
+    return seasonal.onGame(award, { userId, game, analysis, startBalance, extra, trusted });
+  } catch (e) {
+    log.error("achievements.seasonal_failed", { game: game.id, user: userId, err: e });
+    return [];
+  }
 }
 
 let aiUserId = null;
@@ -610,7 +638,10 @@ function isHuman(userId) {
 // earned with help, doesn't reach a new "Puzzle Climber" tier on its own.
 function onPuzzleFinished(userId, puzzle) {
   const attempt = queries.getAttempt.get(userId, puzzle.id);
-  return evaluateStats(userId, { puzzleId: puzzle.id, hinted: !!(attempt && attempt.hints) });
+  return [
+    ...evaluateStats(userId, { puzzleId: puzzle.id, hinted: !!(attempt && attempt.hints) }),
+    ...seasonal.onPuzzle(award, userId, puzzle.id),
+  ];
 }
 
 function onChat(userId) {

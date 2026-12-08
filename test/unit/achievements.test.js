@@ -60,6 +60,30 @@ describe("achievement catalogue", () => {
     for (const a of ACHIEVEMENTS) assert.notEqual(a.icon, "💎", a.key);
   });
 
+  test("seasonal challenges: a season each, three tiers, and windows that run over New Year", () => {
+    const { SEASONS, seasonWindow, activeSeasonal } = require("../../src/shared/achievements");
+    for (const a of ACHIEVEMENTS.filter((x) => x.group === "seasonal")) {
+      assert.ok(SEASONS[a.season], a.key);
+      assert.deepEqual(a.tiers, [1, 2, 3], a.key);
+    }
+    assert.equal(ACHIEVEMENTS.some((x) => x.season && x.group !== "seasonal"), false);
+    assert.deepEqual(seasonWindow("winter", "2026-12-08"), { start: "2026-12-01", end: "2027-02-28" });
+    assert.deepEqual(seasonWindow("winter", "2028-01-15"), { start: "2027-12-01", end: "2028-02-29" }, "a leap year");
+    assert.equal(seasonWindow("winter", "2027-03-01"), null);
+    assert.deepEqual(seasonWindow("newyear", "2027-01-02"), { start: "2026-12-31", end: "2027-01-02" });
+    assert.deepEqual(seasonWindow("summer", "2027-06-01"), { start: "2027-06-01", end: "2027-08-31" });
+    assert.deepEqual(seasonWindow("piday", "2027-03-14"), { start: "2027-03-11", end: "2027-03-17" }, "a week around the day");
+    assert.deepEqual(seasonWindow("aprilfools", "2027-04-04"), { start: "2027-03-29", end: "2027-04-04" });
+    assert.equal(seasonWindow("nope", "2027-06-01"), null);
+    assert.equal(seasonWindow("summer", null), null);
+    assert.deepEqual(activeSeasonal("2026-12-25").map((x) => x.key), ["snowball", "deep_freeze", "under_the_tree"]);
+    assert.deepEqual(activeSeasonal("2027-10-31").map((x) => x.key), ["harvest", "falling_leaves", "haunted", "trick_or_treat"]);
+    // Every day of the year has a season on.
+    for (let d = new Date(Date.UTC(2027, 0, 1)); d.getUTCFullYear() === 2027; d.setUTCDate(d.getUTCDate() + 1)) {
+      assert.ok(activeSeasonal(d.toISOString().slice(0, 10)).length >= 2, d.toISOString());
+    }
+  });
+
   test("every icon is its own: as flair, each says which achievement it is", () => {
     const seen = new Map();
     for (const a of ACHIEVEMENTS) {
@@ -96,7 +120,8 @@ describe("achievement catalogue", () => {
   test("every key is handled by the server's evaluator", () => {
     // The evaluator opens the database when loaded, so read its source: each
     // key must appear as a whole word, as a check-table property or a literal.
-    const source = fs.readFileSync(path.join(__dirname, "../../src/achievements/service.js"), "utf8");
+    const source = ["service.js", "seasonal.js"]
+      .map((f) => fs.readFileSync(path.join(__dirname, "../../src/achievements", f), "utf8")).join("\n");
     const unhandled = ACHIEVEMENTS.map((a) => a.key).filter((k) => !new RegExp(`\\b${k}\\b`).test(source));
     assert.deepEqual(unhandled, []);
   });

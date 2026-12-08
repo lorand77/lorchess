@@ -1683,6 +1683,12 @@ body.has-shell .lobby-shell { grid-template-columns: minmax(0, 1fr) 300px; }
 /* A player's flair: the icon of an achievement they chose to wear. */
 .flair-icon { margin-left: 4px; font-size: 0.95em; cursor: default; }
 .flair-btn { margin-top: 6px; padding: 2px 8px; }
+/* Seasonal challenges: the lobby's banner, and a card's season. */
+.season-banner { display: block; margin: 0 0 10px; padding: 8px 12px; border-radius: 6px;
+  background: var(--sunken); color: var(--text); text-decoration: none; font-weight: bold; }
+.season-banner[hidden] { display: none; }
+.season-banner:hover { outline: 1px solid var(--gold); }
+.ach-season { color: var(--gold); margin-top: 2px; }
 .ach-card.worn { outline: 2px solid var(--gold); }
 
 /* The board + 280px side panel need the rail's width on top of their own. The

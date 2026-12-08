@@ -1835,6 +1835,7 @@ Events:
   `backfilled=<table>.<column>`), `db.case_duplicates` (`warn`, `names`),
   `chat.retention` (`removed`, `days`) and `chat.retention_failed` (`error`),
   `achievements.check_failed` (`error`: `check`, `game`, `user`),
+  `achievements.seasonal_failed` (`error`: `game`, `user`),
   `achievements.game_failed` (`error`: the whole evaluation after a game),
   `achievements.visit_failed` (`error`: the time-based check on login or a
   profile visit), `lobby.broadcast_failed` (`error`).
@@ -2561,6 +2562,28 @@ so they need no catalogue; `flairBadge` in `authGuard.js` draws it after the
 card, the one worn outlined). Achievements are never taken away, so a flair
 never goes stale; deleting the account clears it. One emoji, not three:
 next to a name, one reads; more would crowd every list.
+
+**Seasonal challenges** are achievements (group `seasonal`) that can be
+earned, and are shown, only while their season is on: the four seasons by
+month (winter December to February, spring, summer, autumn; northern
+hemisphere names) and events of a few days on top (Christmas 24–26
+December, New Year 31 December – 2 January, Halloween 25–31 October, and
+the week around a one-day occasion, so a player has a chance to be there:
+Pi Day 11–17 March, April Fools' Day 29 March – 4 April, International
+Chess Day 17–23 July), by UTC date
+(`SEASONS` and `seasonWindow` in `achievements.js`). Two to four are on at
+any time. Each counts once a season, and its tiers are the years it was
+earned in (Bronze one, Silver two, Gold three), so coming back each year
+moves it on without a badge per year. Whether this season has counted is
+read off the award's `earned_at`, which moves with each new tier, so
+nothing more is stored; the award is stamped with the game's own end, so
+the backfill counts old seasons right. `src/achievements/seasonal.js` holds
+the checks, one per key, run after every game (judged by the day it
+finished) and every puzzle; a game against LorFish from a pasted position
+earns only the ones its result shows. The Achievements tab lists a
+challenge only in season or once earned, with its season and end date; the
+lobby's banner names the season, the events on, how many are left and the
+days to go. They can be worn as flair like any achievement.
 
 ## Premoves
 

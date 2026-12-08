@@ -614,6 +614,35 @@ module.exports = {
   getUserAchievement: db.prepare(
     "SELECT tier FROM user_achievements WHERE user_id = ? AND key = ?"
   ),
+  // --- seasonal challenges (src/achievements/seasonal.js): @me's games and
+  // puzzles between two UTC times (@from, @to), both included ---
+  achievementEarned: db.prepare(
+    "SELECT tier, earned_at FROM user_achievements WHERE user_id = ? AND key = ?"
+  ),
+  seasonLastGames: db.prepare(`
+    SELECT result, white_id, black_id, finished_at FROM games
+    WHERE (white_id = @me OR black_id = @me) AND status = 'finished'
+    ORDER BY id DESC LIMIT @n
+  `),
+  seasonGames: db.prepare(`
+    SELECT COUNT(*) AS n, COUNT(DISTINCT date(finished_at)) AS days FROM games
+    WHERE status = 'finished' AND finished_at BETWEEN @from AND @to
+      AND (white_id = @me OR black_id = @me OR id IN (SELECT game_id FROM game_seats WHERE user_id = @me))
+  `),
+  seasonWins: db.prepare(`
+    SELECT initial_ms, increment_ms FROM games
+    WHERE status = 'finished' AND finished_at BETWEEN @from AND @to
+      AND ((result = '1-0' AND white_id = @me) OR (result = '0-1' AND black_id = @me))
+  `),
+  seasonCaptures: db.prepare(`
+    SELECT COUNT(*) AS n FROM moves m JOIN games g ON g.id = m.game_id
+    WHERE m.by_user = @me AND instr(m.san, 'x') > 0
+      AND g.status = 'finished' AND g.finished_at BETWEEN @from AND @to
+  `),
+  seasonPuzzles: db.prepare(`
+    SELECT COUNT(*) AS n FROM puzzle_attempts
+    WHERE user_id = @me AND solved = 1 AND created_at BETWEEN @from AND @to
+  `),
   // --- flair (src/achievements/flair.js): the key and the tier earned ---
   setFlair: db.prepare("UPDATE users SET flair = ? WHERE id = ?"),
   getFlair: db.prepare(`

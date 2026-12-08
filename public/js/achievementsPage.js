@@ -5,7 +5,8 @@
 // returned; the locked ones still render so the tab reads the same. On your
 // own, each earned one offers its icon as your flair, shown after your name
 // wherever players are listed (src/achievements/flair.js); the one worn is
-// marked, and can be taken off.
+// marked, and can be taken off. A seasonal challenge shows only while its
+// season is on (UTC) or once earned, with its season and when it ends.
 
 (window.profileTabs = window.profileTabs || {}).achievements = async function ({ you, userId }) {
   const content = document.getElementById("achContent");
@@ -31,9 +32,12 @@
   for (const e of data.earned) earned[e.key] = e;
   let worn = data.flair || null;
 
-  const total = ACHIEVEMENTS.length;
-  const got = ACHIEVEMENTS.filter((a) => earned[a.key]).length;
-  const maxed = ACHIEVEMENTS.filter((a) => earned[a.key] && earned[a.key].tier >= maxTier(a)).length;
+  const today = new Date().toISOString().slice(0, 10);
+  const shown = (a) => !a.season || !!earned[a.key] || !!seasonWindow(a.season, today);
+  const listed = ACHIEVEMENTS.filter(shown);
+  const total = listed.length;
+  const got = listed.filter((a) => earned[a.key]).length;
+  const maxed = listed.filter((a) => earned[a.key] && earned[a.key].tier >= maxTier(a)).length;
   summary.textContent = `${got} of ${total} unlocked · ${maxed} at the highest tier`;
 
   draw();
@@ -41,7 +45,7 @@
   function draw() {
     content.innerHTML = "";
     for (const g of GROUPS) {
-      const items = ACHIEVEMENTS.filter((a) => a.group === g.key);
+      const items = listed.filter((a) => a.group === g.key);
       if (!items.length) continue;
       const panel = el("section", "panel");
       const h = el("h2", "", g.title + " ");
@@ -49,6 +53,10 @@
       panel.appendChild(h);
       if (g.key === "hidden") {
         panel.appendChild(el("p", "muted small ach-hint", "These reveal themselves only once earned."));
+      }
+      if (g.key === "seasonal") {
+        panel.appendChild(el("p", "muted small ach-hint",
+          "Only while their season is on. Each counts once a season: earn it again another year for the next tier."));
       }
       const grid = el("div", "ach-grid");
       for (const a of items) grid.appendChild(card(a, earned[a.key]));
@@ -68,6 +76,11 @@
 
     const body = el("div", "ach-body");
     body.appendChild(el("div", "ach-name", secret ? "???" : a.name));
+    if (a.season) {
+      const s = SEASONS[a.season];
+      const on = seasonWindow(a.season, today);
+      body.appendChild(el("div", "ach-season small", `${s.icon} ${s.label}` + (on ? ` · until ${fmtDay(on.end)}` : "")));
+    }
     body.appendChild(el("div", "ach-desc", secret ? "Hidden achievement." : describeAchievement(a, locked ? 1 : tier)));
 
     if (a.tiers && !secret) {
@@ -135,6 +148,11 @@
       }
     });
     return b;
+  }
+
+  // "2027-02-28" as "28 Feb".
+  function fmtDay(ymd) {
+    return new Date(ymd + "T00:00:00Z").toLocaleDateString(undefined, { day: "numeric", month: "short", timeZone: "UTC" });
   }
 
   // SQLite datetime('now') is UTC like "2026-06-26 13:35:07".

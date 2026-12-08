@@ -639,7 +639,37 @@ async function refreshFriends() {
 // instead of a different random one.
 
 async function loadPuzzleCards() {
-  await Promise.all([loadDailyCard(), loadTrainCard()]);
+  await Promise.all([loadDailyCard(), loadTrainCard(), loadSeasonBanner()]);
+}
+
+// The seasonal challenges on now (the catalogue's, by UTC date): how many of
+// them are still to earn this season, and when the season ends. A link to
+// the Achievements tab; hidden when nothing is on.
+async function loadSeasonBanner() {
+  const banner = document.getElementById("seasonBanner");
+  const today = new Date().toISOString().slice(0, 10);
+  const on = activeSeasonal(today);
+  if (!on.length) return;
+  let earned = [];
+  try {
+    const res = await fetch("/api/achievements/me", { credentials: "same-origin" });
+    if (res.ok) earned = (await res.json()).earned;
+  } catch (e) { /* the banner still shows what is on */ }
+  const when = new Map(earned.map((e) => [e.key, e.earned_at.slice(0, 10)]));
+  const left = on.filter((a) => {
+    const w = seasonWindow(a.season, today);
+    return !(when.has(a.key) && when.get(a.key) >= w.start && when.get(a.key) <= w.end);
+  });
+  // The season (not an event) leads the banner; an event on now is named too.
+  const main = on.map((a) => SEASONS[a.season]).find((s) => !s.event) || SEASONS[on[0].season];
+  const events = [...new Set(on.map((a) => a.season).filter((k) => SEASONS[k].event))].map((k) => SEASONS[k]);
+  const end = seasonWindow(Object.keys(SEASONS).find((k) => SEASONS[k] === main), today).end;
+  const days = Math.round((Date.parse(end + "T00:00:00Z") - Date.parse(today + "T00:00:00Z")) / 86400000) + 1;
+  banner.textContent = `${main.icon} ${main.label} challenges: ${left.length ? left.length + " of " + on.length + " left" : "all done!"}`
+    + events.map((e) => ` · ${e.icon} ${e.label} now`).join("")
+    + ` · ${days} ${days === 1 ? "day" : "days"} to go`;
+  banner.title = on.map((a) => `${a.icon} ${a.name}: ${a.desc}`).join("\n");
+  banner.hidden = false;
 }
 
 // The streak freezes, in words: how many are left and how they come.
