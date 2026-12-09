@@ -7,6 +7,9 @@
 // wherever players are listed (src/achievements/flair.js); the one worn is
 // marked, and can be taken off. A seasonal challenge shows only while its
 // season is on (UTC) or once earned, with its season and when it ends.
+// A hidden achievement someone else has earned shows its icon and name but
+// not what it takes, nor the game it was earned in: that is for each player
+// to find out.
 
 (window.profileTabs = window.profileTabs || {}).achievements = async function ({ you, userId }) {
   const content = document.getElementById("achContent");
@@ -68,6 +71,7 @@
   function card(a, e) {
     const locked = !e;
     const secret = locked && a.hidden;
+    const veiled = !you && !locked && a.hidden;
     const tier = e ? e.tier : 0;
     const max = maxTier(a);
     const c = el("div", "ach-card" + (locked ? " locked" : "") + (tier >= max && !locked ? " maxed" : ""));
@@ -81,9 +85,9 @@
       const on = seasonWindow(a.season, today);
       body.appendChild(el("div", "ach-season small", `${s.icon} ${s.label}` + (on ? ` · until ${fmtDay(on.end)}` : "")));
     }
-    body.appendChild(el("div", "ach-desc", secret ? "Hidden achievement." : describeAchievement(a, locked ? 1 : tier)));
+    body.appendChild(el("div", "ach-desc", secret || veiled ? "Hidden achievement." : describeAchievement(a, locked ? 1 : tier)));
 
-    if (a.tiers && !secret) {
+    if (a.tiers && !secret && !veiled) {
       const pips = el("div", "ach-tiers");
       a.tiers.forEach((n, i) => {
         const p = el("span", "ach-pip" + (i < tier ? " on" : ""), "");
@@ -98,7 +102,7 @@
     if (e) {
       const meta = el("div", "ach-meta muted small");
       meta.appendChild(document.createTextNode("Earned " + fmtDate(e.earned_at)));
-      if (e.game_id) {
+      if (e.game_id && !veiled) {
         meta.appendChild(document.createTextNode(" · "));
         const link = el("a", "nav-link", "view game →");
         link.href = "/replay.html?id=" + e.game_id;

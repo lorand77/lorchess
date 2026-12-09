@@ -9,7 +9,8 @@
 //
 // What a page is sent for it is { icon, title }, the title the achievement's
 // name and what it took at the tier earned ("Chain Reaction: Win 10 Atomic
-// games."), so pages need no catalogue to show it.
+// games."), so pages need no catalogue to show it. A hidden achievement's is
+// its name alone: worn, it shouldn't tell everyone how it was earned.
 
 const queries = require("../db/queries");
 const { BY_KEY, describeAchievement } = require("../shared/achievements");
@@ -17,7 +18,7 @@ const { BY_KEY, describeAchievement } = require("../shared/achievements");
 function view(key, tier) {
   const a = BY_KEY[key];
   if (!a || !tier) return null;
-  return { icon: a.icon, title: `${a.name}: ${describeAchievement(a, tier)}` };
+  return { icon: a.icon, title: a.hidden ? a.name : `${a.name}: ${describeAchievement(a, tier)}` };
 }
 
 // One player's flair, or null.
