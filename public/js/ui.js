@@ -397,9 +397,15 @@ function renderCaptured() {
     for (const t of taken[W]) byBlack.push({ t, c: W });
   }
   for (const h of taken ? [] : chess.history) {
-    // Elemental Chess: a pawn burnt by Fire is lost as one taken is.
-    const burnt = h.move && h.move.ability && h.move.ability.type === 'f' ? h.elemental.ability.changes[0].piece : null;
-    if (burnt) (burnt.c === B ? byWhite : byBlack).push(burnt);
+    // Elemental Chess: a piece Fire or Lightning struck off is lost as one
+    // taken is; a pawn Growth brought back is no longer lost.
+    const { struck, grown } = Chess.abilityTook(h);
+    if (struck) (struck.c === B ? byWhite : byBlack).push(struck);
+    if (grown) {
+      const lost = grown === B ? byWhite : byBlack;
+      const i = lost.findIndex((x) => x.t === 'p');
+      if (i !== -1) lost.splice(i, 1);
+    }
     if (!h.captured) continue;
     (h.captured.c === B ? byWhite : byBlack).push(h.captured);
   }
@@ -1424,7 +1430,7 @@ function renderSetupPanel() {
   const fortress = gameVariant === 'fortress';
   const draft = draftOnly();
   const task = draft
-    ? 'Pick three of the five abilities. Each turn you gain 1 energy, and may spend it on one ability before your move.'
+    ? 'Pick three of the nine abilities. Each turn you gain 1 energy, and may spend it on one ability before your move.'
     : fortress
       ? 'Buy your army on 39 points and place it, your flag and two mines on your three nearest ranks — no pawn on the back rank.'
       : 'Arrange your sixteen pieces on your three nearest ranks — no pawn on the back rank.';
@@ -1543,7 +1549,7 @@ document.getElementById('setupReadyBtn').addEventListener('click', () => setupMo
 setupTimer = setInterval(() => { if (setupMode && setupMode.endsAt != null) renderSetupClock(); }, 500);
 
 // ---- Elemental Chess: the draft, and abilities in play ----
-// The setup phase is the draft: three of the five abilities (the draft is
+// The setup phase is the draft: three of the nine abilities (the draft is
 // their letters), picked in the setup panel rather than on the board, which
 // shows the standard setup meanwhile.
 function draftOnly() {
@@ -1564,9 +1570,13 @@ const ABILITY_TEXT = {
   s: 'A stone on an empty square for your move, theirs, yours and theirs: nothing lands on it or passes it.',
   i: 'An enemy piece, not the king, can\'t move on its next turn. It still attacks.',
   f: 'Burn an enemy pawn off the board — not one giving check.',
+  d: 'Aim it at the enemy king: your opponent loses up to 2 of their stored energy.',
+  t: 'Pull an enemy piece, not the king, one square towards your side, onto an empty square. It can\'t be captured this turn.',
+  g: 'One of your pawns back, on an empty square of your second rank, while you have fewer than eight.',
+  l: 'Strike an enemy pawn, knight or bishop off the board — not one giving check.',
 };
 
-// The draft's five abilities, each a button that picks or drops it.
+// The draft's abilities, each a button that picks or drops it.
 function renderAbilityDraft(on) {
   const box = document.getElementById('setupPalette');
   const count = document.getElementById('setupBudget');

@@ -7,7 +7,8 @@
 // Crazyhouse drop is the piece's letter, "@" and the square: "N@e4", "P@e4".
 // A Duck Chess turn adds "@" and the duck's square: "g1f3@d5". An Elemental
 // Chess turn with an ability adds "/", its letter and its square ("g1f3/ic6":
-// Ice on c6, then Nf3; chess.js ELEMENTS has the letters).
+// Ice on c6, then Nf3; chess.js ELEMENTS has the letters, and a test keeps
+// the list below to them).
 // An infinite-chess move is ICN's compact form, coordinates on a board with
 // no edges: "5,2>5,4", with a promotion letter in the mover's case
 // ("4,7>4,8Q" for White, "4,2>4,1q" for Black).
@@ -22,7 +23,7 @@
 // still read a move's squares.
 
 // The promotion letter can be a king's: Antichess pawns may promote to one.
-const UCI_MOVE = /^([a-h])([1-8])([a-h])([1-8])([qrbnk]?)(?:@([a-h])([1-8]))?(?:\/([hwsif])([a-h])([1-8]))?$/;
+const UCI_MOVE = /^([a-h])([1-8])([a-h])([1-8])([qrbnk]?)(?:@([a-h])([1-8]))?(?:\/([hdwtsigfl])([a-h])([1-8]))?$/;
 const UCI_DROP = /^([QRBNP])@([a-h])([1-8])$/;
 // Coordinates are whole numbers written plainly: no leading zeros, no "-0".
 const ICN_MOVE = /^((?:0|-?[1-9]\d{0,14})),((?:0|-?[1-9]\d{0,14}))>((?:0|-?[1-9]\d{0,14})),((?:0|-?[1-9]\d{0,14}))([QRBNqrbn]?)$/;

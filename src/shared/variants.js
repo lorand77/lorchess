@@ -135,9 +135,10 @@ const VARIANTS = [
   // standard setup; a handicap leaves the rule alone. Casual while new.
   { key: 'duck', label: 'Duck Chess', standardSetup: true, reviewable: false, rateable: false,
     materialBadges: true, moveBadges: true, bot: true },
-  // Ours: each player drafts three of five abilities (Shield, Wind, Stone,
-  // Ice, Fire) and may use one before a move, paid for in energy that grows
-  // by a point a turn; check and mate count them (chess.js isElemental). The
+  // Ours: each player drafts three of nine abilities (Shield, Shadow, Wind,
+  // Water, Stone, Ice, Growth, Fire, Lightning) and may use one before a
+  // move, paid for in energy that grows by a point a turn; check and mate
+  // count them (chess.js isElemental). The
   // draft is the setup phase (`freeSetup`), from the standard position, so
   // no handicap. LorFish weighs its abilities at its root. Casual while new.
   { key: 'elemental', label: 'Elemental Chess', standardSetup: false, reviewable: false, rateable: false,

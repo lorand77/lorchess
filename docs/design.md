@@ -645,8 +645,8 @@ never runs out.
   replay).
 
 **Elemental Chess** is ours: chess, plus three abilities each, drafted from
-five before the game and paid for in energy. Each side starts with none and
-gains 1 at the start of each of its turns, to at most 6 (so White has 1 on
+nine before the game and paid for in energy. Each side starts with none and
+gains 1 at the start of each of its turns, to at most 8 (so White has 1 on
 move 1); a turn is a move, with at most one ability used before it. Shield
 (2): one of your pieces, not the king, can't be captured or touched by an
 ability until your next turn, and doesn't move this turn. It first could:
@@ -660,9 +660,22 @@ nothing may land on, take or pass (a knight jumps it), for four moves: the place
 then theirs, the placer's, theirs. Ice (4): an enemy piece, not the king,
 can't move on its next turn, but still attacks and gives check. Fire (5):
 burn an enemy pawn off the board, not one giving check. The prices follow
-strength: Fire is a pawn for good, Ice can decide a mate.
+strength: Fire is a pawn for good, Ice can decide a mate. Four more came
+later, with the cap raised from 6 to 8 so the dearest can be paid for with
+some left over: Shadow (2), aimed at the enemy king, drains up to 2 of the
+other side's energy, gaining nothing (it would be free otherwise), against a
+player saving up; Water (3), Wind the other way, pulls an enemy piece one
+square towards you (a pawn not onto its promotion rank), and like Wind's it
+can't be captured that turn; Growth (4) puts one of your pawns back on an
+empty square of your second rank while you have fewer than eight (counted
+on the board, so a promoted pawn can be grown again); Lightning (6) strikes
+an enemy pawn, knight or bishop off the board, not one giving check
+(`givesCheck`, as Fire). New ones go into `ELEMENTS` by cost, after the
+first five at the same price, so a draft stored before them reads the same.
+With Growth drafted, bare kings aren't dead material and a bare king can
+still win on time.
 - *In the engine* (`isElemental`): `picks` (three letters each, cheapest
-  first, `ELEMENTS` naming them h w s i f), `energy`, `frozen` and `shield`
+  first, `ELEMENTS` naming them h d w t s i g f l), `energy`, `frozen` and `shield`
   (a square or null for each side: the piece of that side frozen for its
   coming turn, shielded until its next) and `stones` ([{ sq, c, left }], the
   square holding `STONE`, a frozen piece of no side, so the ordinary rules
@@ -703,7 +716,7 @@ strength: Fire is a pawn for good, Ice can decide a mate.
   whole by `findTurn` ("That ability can't be used there, or the move isn't
   legal after it."); `move:made` carries it; the moves are stored as
   `g1f3/he4`, so a rebuilt room replays them.
-- *The game page*: the draft is five buttons in the setup panel (Ready once
+- *The game page*: the draft is nine buttons in the setup panel (Ready once
   three are picked), the board showing the standard setup. In play, the
   ability bar (`#elementBar`) shows each side's energy and abilities; yours
   are buttons on your turn, enabled when you can pay. Picking one marks its
@@ -714,7 +727,8 @@ strength: Fire is a pawn for good, Ice can decide a mate.
   again, or anything that changes the position takes it back. The board
   view and the replay ice over a frozen piece, ring a shielded one and show
   a stone (`/assets/stone.svg`, by `tools/pieces/build.js`) with the moves
-  it has left; a burnt pawn shows among the pieces taken.
+  it has left; a piece Fire or Lightning struck shows among the pieces
+  taken, and a pawn Growth brought back leaves them (`Chess.abilityTook`).
 - *LorFish* never uses an ability inside its search (one a ply would
   multiply the tree by the targets). At the root it tries each target of
   each ability it can pay for with a one-ply look, searches the two best as
@@ -726,7 +740,9 @@ strength: Fire is a pawn for good, Ice can decide a mate.
   side's abilities coming. At depth 2 a move took about 0.7 s in self-play,
   the abilities' searches included. With no plain move at all it still
   looks for an ability that opens one (it once stood still in check where
-  only a Wind or a Stone got out). Inside the search such a position, with
+  only a Wind or a Stone got out). Shadow changes nothing on the board, so
+  the energy it drains is credited at 25 centipawns a point, more than
+  LorFish's own costs. Inside the search such a position, with
   no move but an ability's, scores as a draw: an approximation.
 - Casual, no review, no handicap (its start is the draft's); its badge is
   `elemental_wins`, "Elementalist". Tested in `test/unit/elemental.test.js`,

@@ -412,9 +412,15 @@ function renderCaptured() {
   }
   const byWhite = [], byBlack = [];
   for (const h of chess.history) {
-    // Elemental Chess: a pawn burnt by Fire is lost as one taken is.
-    const burnt = h.move && h.move.ability && h.move.ability.type === "f" ? h.elemental.ability.changes[0].piece : null;
-    if (burnt) (burnt.c === B ? byWhite : byBlack).push(burnt);
+    // Elemental Chess: a piece Fire or Lightning struck off is lost as one
+    // taken is; a pawn Growth brought back is no longer lost.
+    const { struck, grown } = Chess.abilityTook(h);
+    if (struck) (struck.c === B ? byWhite : byBlack).push(struck);
+    if (grown) {
+      const lost = grown === B ? byWhite : byBlack;
+      const i = lost.findIndex((x) => x.t === "p");
+      if (i !== -1) lost.splice(i, 1);
+    }
     if (!h.captured) continue;
     (h.captured.c === B ? byWhite : byBlack).push(h.captured);
   }

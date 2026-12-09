@@ -1,7 +1,7 @@
 "use strict";
 
 // Elemental Chess on the game page, against LorFish: the draft (pick three of
-// five, Ready only with three), then the ability bar: Shield picked, its
+// nine, Ready only with three), then the ability bar: Shield picked, its
 // targets marked, aimed at a pawn, and the move after it played as one turn.
 const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
@@ -36,7 +36,7 @@ test("draft three abilities, then Shield a pawn and move", async (t) => {
   await page.waitForURL(/variant=elemental/);
   const draft = page.locator("#setupPalette button[data-ability]");
   await draft.first().waitFor();
-  assert.equal(await draft.count(), 5);
+  assert.equal(await draft.count(), 9);
   assert.deepEqual(await page.locator("#setupPalette button.on").evaluateAll((bs) => bs.map((b) => b.dataset.ability)), ["h", "w", "i"]);
   await page.locator('#setupPalette button[data-ability="w"]').click();
   assert.match(await page.locator("#setupBudget").textContent(), /Picked 2 of 3/);
@@ -47,7 +47,7 @@ test("draft three abilities, then Shield a pawn and move", async (t) => {
   const bar = page.locator("#elementBar");
   await bar.waitFor();
   await until(page, () => gameStore.currentId() != null);
-  assert.match(await bar.locator(".element-row").last().textContent(), /You⚡ 1\/6.*Shield.*Stone.*Ice/);
+  assert.match(await bar.locator(".element-row").last().textContent(), /You⚡ 1\/8.*Shield.*Stone.*Ice/);
   await square(page, "e2").click();
   await square(page, "e4").click();
   await until(page, () => chess.history.length === 2 && !thinking);

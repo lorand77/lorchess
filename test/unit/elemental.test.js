@@ -1,15 +1,17 @@
 "use strict";
 
 // Elemental Chess in the rules engine (src/shared/chess.js, variant
-// 'elemental'): a draft of three abilities, energy (1 a turn, at most 6), one
-// ability before a move, and what each does — Shield, Wind, Stone, Ice, Fire;
-// check and mate with the abilities counted; and LorFish using them.
+// 'elemental'): a draft of three abilities, energy (1 a turn, at most 8), one
+// ability before a move, and what each does — Shield, Shadow, Wind, Water,
+// Stone, Ice, Growth, Fire, Lightning; check and mate with the abilities
+// counted; and LorFish using them.
 
 const { describe, test } = require("node:test");
 const assert = require("node:assert/strict");
 const { Chess, STANDARD_START } = require("../../src/shared/chess");
 const { LorFish } = require("../../src/shared/lorfish");
-const { formatUci, moveFromUci } = require("../../src/shared/uci");
+const { formatUci, moveFromUci, parseUci } = require("../../src/shared/uci");
+const { ELEMENTS } = require("../../src/shared/chess");
 const { fromFen, play, sq } = require("../helpers/board");
 
 const el = (fen) => fromFen(fen, "elemental");
@@ -34,15 +36,28 @@ describe("Elemental Chess: the draft and energy", () => {
     assert.deepEqual(start().picks, { w: "hsi", b: "wif" });
   });
 
-  test("1 energy at the start of each turn, at most 6; the FEN says so", () => {
+  test("1 energy at the start of each turn, at most 8; the FEN says so", () => {
     const c = start();
     assert.deepEqual(c.energy, { w: 1, b: 0 });
     play(c, "e2e4");
     assert.deepEqual(c.energy, { w: 1, b: 1 });
     play(c, "e7e5", "g1f3", "b8c6", "f1c4", "g8f6", "b1c3", "f8c5", "d2d3", "d7d6", "c1g5", "c8g4", "a2a3", "a7a6");
-    assert.deepEqual(c.energy, { w: 6, b: 6 }, "capped");
-    assert.match(c.fen(), / hsi:6\/wif:6$/);
-    assert.deepEqual(el(c.fen()).energy, { w: 6, b: 6 }, "and reads back");
+    assert.deepEqual(c.energy, { w: 8, b: 7 });
+    play(c, "h2h3", "h7h6", "b2b3", "b7b6");
+    assert.deepEqual(c.energy, { w: 8, b: 8 }, "capped");
+    assert.match(c.fen(), / hsi:8\/wif:8$/);
+    assert.deepEqual(el(c.fen()).energy, { w: 8, b: 8 }, "and reads back");
+  });
+
+  test("nine abilities: every letter drafts, reads from a FEN and from UCI; old drafts read the same", () => {
+    assert.equal(ELEMENTS.length, 9);
+    assert.equal(new Set(ELEMENTS.map((e) => e.icon)).size, 9, "an icon each");
+    for (let i = 1; i < ELEMENTS.length; i++) assert.ok(ELEMENTS[i - 1].cost <= ELEMENTS[i].cost, "cheapest first");
+    for (const e of ELEMENTS) assert.equal(parseUci(`g1f3/${e.type}e4`).ability.type, e.type, e.name);
+    assert.equal(Chess.setupError("elemental", "dtl"), null);
+    assert.equal(Chess.setupFen("elemental", "ldg", "tfh"), `${STANDARD_START} dgl:1/htf:0`);
+    assert.deepEqual(el(`${STANDARD_START} dgl:1/htf:0`).picks, { w: "dgl", b: "htf" });
+    assert.equal(Chess.setupFen("elemental", "ihs", "fwi"), `${STANDARD_START} hsi:1/wif:0`, "the first five keep their order");
   });
 
   test("an ability costs its energy, and only a drafted one may be used", () => {
@@ -159,6 +174,66 @@ describe("Elemental Chess: the abilities", () => {
     assert.equal(checking.abilityFits("f", sq("d2")), false);
     assert.deepEqual(el("4k3/8/8/8/8/8/8/4K3 w - - 0 1").isInsufficientMaterial(), true);
   });
+
+  test("Shadow: aimed at the enemy king, drains up to 2 of its energy, and gains nothing", () => {
+    const c = el("4k3/8/8/8/8/8/8/R3K3 w - - 0 1 dwi:4/hwi:3");
+    assert.equal(c.abilityFits("d", sq("e1")), false, "not your own king");
+    assert.equal(c.abilityFits("d", sq("a1")), false, "only the king");
+    play(c, "a1a2/de8");
+    assert.deepEqual(c.energy, { w: 2, b: 2 }, "3 less 2, then Black's turn's 1; White paid 2");
+    const one = el("4k3/8/8/8/8/8/8/R3K3 w - - 0 1 dwi:2/hwi:1");
+    play(one, "a1a2/de8");
+    assert.equal(one.energy.b, 1, "only what there was, then the turn's 1");
+    assert.equal(el("4k3/8/8/8/8/8/8/R3K3 w - - 0 1 dwi:2/hwi:0").abilityFits("d", sq("e8")), false, "nothing to drain");
+  });
+
+  test("Water: an enemy piece one square towards you, safe that turn; never the king, nor a pawn onto its promotion", () => {
+    const c = el("4k3/8/3n4/8/8/8/8/4K3 w - - 0 1 hti:6/hwi:0");
+    play(c, "e1f1/td6");
+    assert.equal(c.squares[sq("d5")].t, "n", "a black piece comes down the board");
+    assert.equal(c.squares[sq("d6")], null);
+    // Pulled onto the e-pawn's square of attack, the knight still can't be taken that turn.
+    const safe = el("4k3/8/3n4/8/4P3/8/8/4K3 w - - 0 1 hti:6/hwi:0");
+    assert.equal(turn(safe, "e4", "d5", "t", "d6"), null);
+    assert.ok(turn(safe, "e1", "e2", "t", "d6"));
+    assert.equal(c.abilityFits("t", sq("e8")), false);
+    const pawn = el("4k3/8/8/8/8/8/3p4/4K3 w - - 0 1 hti:6/hwi:0");
+    assert.equal(pawn.abilityFits("t", sq("d2")), false, "a black pawn never onto the first rank");
+    assert.equal(el("4k3/8/3n4/3P4/8/8/8/4K3 w - - 0 1 hti:6/hwi:0").abilityFits("t", sq("d6")), false, "onto an empty square only");
+  });
+
+  test("Growth: a pawn back on your second rank, while you have fewer than eight", () => {
+    assert.equal(start("hgi", "hwi").abilityFits("g", sq("a3")), false);
+    const full = el(`${STANDARD_START.replace("PPPPPPPP", "PPPPPPP1")} hgi:6/hwi:0`);
+    assert.equal(full.abilityFits("g", sq("h2")), true);
+    assert.equal(full.abilityFits("g", sq("h3")), false, "the second rank only");
+    assert.equal(full.abilityFits("g", sq("g2")), false, "an empty square");
+    play(full, "g1f3/gh2");
+    assert.equal(full.squares[sq("h2")].t, "p");
+    assert.equal(full.energy.w, 2);
+    assert.equal(Chess.abilityTook(full.history[0]).grown, "w");
+    play(full, "a7a6");
+    assert.ok(full.findMove(sq("h2"), sq("h4")), "a grown pawn may step two");
+    full.undoMove();
+    full.undoMove();
+    assert.equal(full.squares[sq("h2")], null, "undo takes it back");
+    const black = el("4k3/8/8/8/8/8/8/4K3 b - - 0 1 hwi:0/hgi:4");
+    assert.equal(black.abilityFits("g", sq("d7")), true, "Black's second rank is the seventh");
+  });
+
+  test("Lightning: an enemy pawn, knight or bishop off the board, but not one giving check", () => {
+    const c = el("r3k3/8/8/3b4/8/8/8/4K3 w - - 0 1 hil:6/hwi:0");
+    assert.equal(c.abilityFits("l", sq("a8")), false, "not a rook");
+    play(c, "e1f1/ld5");
+    assert.equal(c.squares[sq("d5")], null);
+    assert.equal(Chess.abilityTook(c.history[0]).struck.t, "b", "lost as one taken is");
+    const knight = el("4k3/8/8/8/8/5n2/8/4K3 w - - 0 1 hil:6/hwi:0");
+    assert.equal(knight.abilityFits("l", sq("f3")), false, "the knight gives check");
+    const bishop = el("4k3/8/8/8/1b6/8/8/4K3 w - - 0 1 hil:6/hwi:0");
+    assert.equal(bishop.abilityFits("l", sq("b4")), false, "the bishop gives check");
+    assert.equal(el("4k3/8/8/8/1b6/2P5/8/4K3 w - - 0 1 hil:6/hwi:0").abilityFits("l", sq("b4")), true, "a blocked bishop doesn't");
+    assert.equal(el("4k3/8/8/3b4/8/8/8/4K3 w - - 0 1 hil:5/hwi:0").abilityTargets("l").length, 0, "6 energy");
+  });
 });
 
 describe("Elemental Chess: check and mate", () => {
@@ -199,6 +274,11 @@ describe("Elemental Chess: check and mate", () => {
     assert.equal(el("7k/8/8/8/8/8/8/KB6 w - - 0 1").isInsufficientMaterial(), false, "a bishop and a stone might mate");
     assert.equal(c.hasMatingMaterial("w"), true);
     assert.equal(c.hasMatingMaterial("b"), false);
+    // Growth brings pawns back, so not even bare kings are dead if either drafted it.
+    const growth = el("7k/8/8/8/8/8/8/K7 w - - 0 1 hwi:0/hgi:0");
+    assert.equal(growth.isInsufficientMaterial(), false);
+    assert.equal(growth.hasMatingMaterial("b"), true, "its bare king can still win on time");
+    assert.equal(growth.hasMatingMaterial("w"), false);
   });
 });
 
@@ -245,6 +325,15 @@ describe("LorFish in Elemental Chess", () => {
     assert.ok(c.findTurn(m.from, m.to, m.promo, m.ability));
   });
 
+  test("strikes a knight with Lightning, and drains energy saved up with Shadow", () => {
+    const c = el("7k/8/8/3n4/8/8/8/K7 w - - 0 1 hil:6/hwi:0");
+    assert.deepEqual(quiet(() => LorFish.getBestMove(c, 2, { rng: () => 0.5 })).ability, { type: "l", sq: sq("d5") });
+    const d = el("7k/6pp/8/8/8/8/6PP/7K w - - 0 1 hdi:2/hwi:4");
+    const m = quiet(() => LorFish.getBestMove(d, 2, { rng: () => 0.5 }));
+    assert.deepEqual(m.ability, { type: "d", sq: sq("h8") });
+    assert.ok(d.findTurn(m.from, m.to, m.promo, m.ability));
+  });
+
   test("with no move at all, it finds the ability that opens one", () => {
     // Checked by a queen the f-pawn guards, Black's king has no move; Wind or
     // Stone frees it (a game LorFish once stood still in).
@@ -257,12 +346,14 @@ describe("LorFish in Elemental Chess", () => {
   });
 
   test("its turns are always legal, abilities and all", () => {
-    const c = start("swf", "hif");
-    for (let i = 0; i < 12 && !c.isGameOver(); i++) {
-      const m = quiet(() => LorFish.getBestMove(c, 1, { rng: () => 0.5 }));
-      const again = c.findTurn(m.from, m.castle && m.rookFrom != null ? m.rookFrom : m.to, m.promo, m.ability || null);
-      assert.ok(again, formatUci(m));
-      c.makeMove(again);
+    for (const [w, b, plies] of [["swf", "hif", 12], ["dtl", "gdf", 14]]) {
+      const c = start(w, b);
+      for (let i = 0; i < plies && !c.isGameOver(); i++) {
+        const m = quiet(() => LorFish.getBestMove(c, 1, { rng: () => 0.5 }));
+        const again = c.findTurn(m.from, m.castle && m.rookFrom != null ? m.rookFrom : m.to, m.promo, m.ability || null);
+        assert.ok(again, formatUci(m));
+        c.makeMove(again);
+      }
     }
   });
 });

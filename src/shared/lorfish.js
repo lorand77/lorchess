@@ -727,17 +727,23 @@ const LorFish = {
   // its score, less ABILITY_COST_CP for each point of energy it costs, beats
   // the plain move's (-Infinity when there is no plain move: then any turn
   // found wins). Returns the turn, or null to play `plain` as it is.
+  // Shadow changes nothing on the board, so the search can't see what it
+  // does: the energy it drains is counted at DRAIN_CP a point, worth more
+  // than LorFish's own (it is an ability the other side no longer has).
   ABILITY_COST_CP: 15,
+  DRAIN_CP: 25,
   pickAbility(chess, depth, plain) {
-    const cost = (e) => e.cost * this.ABILITY_COST_CP;
     const tries = [];
+    const them = chess.turn === W ? B : W;
     for (const e of chess.abilitiesOf(chess.turn)) {
       for (const sq of chess.abilityTargets(e.type)) {
         const ability = { type: e.type, sq };
+        const before = chess.energy[them];
         const rec = chess.applyAbility(ability);
+        const cost = e.cost * this.ABILITY_COST_CP - (before - chess.energy[them]) * this.DRAIN_CP;
         const quick = this.searchRoot(chess, 1, {}).best;
         chess.revertAbility(rec);
-        if (quick) tries.push({ ability, e, quick: quick.raw - cost(e) });
+        if (quick) tries.push({ ability, cost, quick: quick.raw - cost });
       }
     }
     tries.sort((a, b) => b.quick - a.quick);
@@ -746,8 +752,8 @@ const LorFish = {
       const rec = chess.applyAbility(t.ability);
       const found = this.searchRoot(chess, depth, { prune: true }).best;
       chess.revertAbility(rec);
-      if (found && found.raw - cost(t.e) > bestScore) {
-        bestScore = found.raw - cost(t.e);
+      if (found && found.raw - t.cost > bestScore) {
+        bestScore = found.raw - t.cost;
         best = { ...found.move, ability: t.ability };
       }
     }
