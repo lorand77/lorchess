@@ -161,7 +161,8 @@ function signature(chess) {
   const types = { w: [], b: [] };
   for (let i = 0; i < 64; i++) {
     const p = chess.squares[i];
-    if (!p) continue;
+    // Nobody's: an Elemental Chess stone (a Duck Chess duck is kept off the squares).
+    if (!p || !types[p.c]) continue;
     material[p.c] += VALUE[p.t];
     types[p.c].push(p.t);
   }

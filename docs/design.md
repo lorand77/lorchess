@@ -2577,7 +2577,8 @@ earned in (Bronze one, Silver two, Gold three), so coming back each year
 moves it on without a badge per year. Whether this season has counted is
 read off the award's `earned_at`, which moves with each new tier, so
 nothing more is stored; the award is stamped with the game's own end, so
-the backfill counts old seasons right. `src/achievements/seasonal.js` holds
+the backfill counts old seasons right, and a season that has counted, or a
+later one, earns nothing more however often old games are replayed. `src/achievements/seasonal.js` holds
 the checks, one per key, run after every game (judged by the day it
 finished) and every puzzle; a game against LorFish from a pasted position
 earns only the ones its result shows. The Achievements tab lists a

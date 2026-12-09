@@ -26,7 +26,9 @@ const range = (w) => ({ from: `${w.start} 00:00:00`, to: `${w.end} 23:59:59` });
 const CHECKS = {
   snowball: (c) => {
     if (!c.won) return false;
-    const last = queries.seasonLastGames.all({ me: c.userId, n: 3 });
+    // The last three up to this one, by when they ended (the backfill
+    // evaluates old games after newer ones exist).
+    const last = queries.seasonLastGames.all({ me: c.userId, n: 3, at: c.game.finished_at });
     const won = (g) => (g.result === "1-0" && g.white_id === c.userId) || (g.result === "0-1" && g.black_id === c.userId);
     return last.length === 3 && last.every((g) => won(g) && g.finished_at >= range(c.window).from);
   },
@@ -64,8 +66,12 @@ const CHECKS = {
   haunted: (c) => c.won && ["fog", "hidden", "fortress", "shadow"].includes(c.game.variant),
   trick_or_treat: (c) => {
     if (!c.won || !c.analysis) return false;
+    // Still a queen down after your own move, or when the game ended: a queen
+    // taken and taken back straight away (a trade) isn't one.
     const sign = c.me === "w" ? 1 : -1;
-    return c.analysis.plies.some((p) => (p.material.w - p.material.b) * sign - c.startBalance <= -9);
+    const plies = c.analysis.plies;
+    return plies.some((p, i) => (p.color === c.me || i === plies.length - 1) &&
+      (p.material.w - p.material.b) * sign - c.startBalance <= -9);
   },
 };
 
@@ -75,10 +81,11 @@ const PUZZLE_CHECKS = {
 };
 
 // Award `key` for this season if it hasn't counted yet: one tier more than
-// before, up to the last.
+// before, up to the last. Last earned this season or a later one (an old game
+// evaluated again by the backfill) is counted already.
 function awardSeason(award, userId, key, window, ref) {
   const before = queries.achievementEarned.get(userId, key);
-  if (before && before.earned_at >= range(window).from && before.earned_at <= range(window).to) return null;
+  if (before && before.earned_at >= range(window).from) return null;
   return award(userId, key, Math.min((before ? before.tier : 0) + 1, BY_KEY[key].tiers.length), ref);
 }
 

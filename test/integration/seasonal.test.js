@@ -42,6 +42,20 @@ describe("the season, and the years", () => {
     assert.equal(tier(me, "under_the_tree"), 3, "Gold is as far as it goes");
     assert.equal(tier(foe, "under_the_tree"), 0, "a loss earns nothing");
   });
+
+  test("evaluating old games again (the backfill) earns nothing more", () => {
+    const me = makeUser("again");
+    const foe = makeUser("foe");
+    const ids = ["2026-12-25", "2027-12-25"].map((day) => {
+      const id = recordGame({ white: me.id, black: foe.id, result: "1-0", termination: "resign", moves: ["e2e4", "e7e5"] });
+      db.prepare("UPDATE games SET finished_at = ? WHERE id = ?").run(`${day} 12:00:00`, id);
+      return id;
+    });
+    for (let run = 0; run < 2; run++) {
+      for (const id of ids) achievements.onGameFinished(id, { skipStats: true, at: queries.getGameById.get(id).finished_at });
+    }
+    assert.equal(tier(me, "under_the_tree"), 2, "two Christmases, however often replayed");
+  });
 });
 
 describe("winter", () => {
@@ -57,6 +71,15 @@ describe("winter", () => {
     assert.ok(win(me, foe, "2026-12-07").includes("snowball"));
   });
 
+  test("Snowball: the three games up to this one, not the newest three", () => {
+    const me = makeUser("snow2");
+    const foe = makeUser("foe");
+    for (const day of ["2026-12-20", "2026-12-21", "2026-12-22"]) win(me, foe, day);
+    db.prepare("DELETE FROM user_achievements WHERE user_id = ?").run(me.id);
+    // An older win evaluated now, as the backfill does: nothing came before it.
+    assert.equal(win(me, foe, "2026-12-09").includes("snowball"), false);
+  });
+
   test("Deep Freeze: an Elemental Chess win with Ice used twice", () => {
     const me = makeUser("ice");
     const foe = makeUser("foe");
@@ -66,6 +89,26 @@ describe("winter", () => {
     assert.ok(win(me, foe, "2027-01-10", { variant: "elemental", start, moves }).includes("deep_freeze"));
     const once = moves.slice(0, 9);
     assert.equal(win(makeUser("ice1"), foe, "2027-01-10", { variant: "elemental", start, moves: once }).includes("deep_freeze"), false);
+  });
+
+  test("Deep Freeze: with a stone on the board, as Black, and against LorFish", () => {
+    const foe = makeUser("foe");
+    // A stone is nobody's piece: the replay must not trip over it.
+    const stone = makeUser("stone");
+    const withStone = ["e2e4", "e7e5", "g1f3", "b8c6", "d2d4/sd5", "d7d6", "b1c3", "a7a6", "h2h3", "a6a5",
+      "a2a3", "a5a4", "b2b3/ic6", "h7h6", "c1e3", "h6h5", "f1d3", "g7g6", "a1b1", "g6g5", "h1h2/if8"];
+    const keys = win(stone, foe, "2027-01-10", { variant: "elemental", start: Chess.elementalSetupFen("hsi", "hwi"), moves: withStone });
+    assert.ok(keys.includes("deep_freeze") && keys.includes("elemental_wins"));
+
+    const black = makeUser("iceb");
+    const asBlack = ["e2e4", "e7e5", "g1f3", "b8c6", "d2d4", "d7d6", "b1c3", "a7a6", "h2h3", "a6a5/if3",
+      "a2a3", "a5a4", "b2b3", "h7h6", "c1e3", "g7g6", "c3b1", "f7f6/ib1", "a1a2"];
+    assert.ok(finished(black, "2027-01-10", { white: foe.id, black: black.id, result: "0-1", variant: "elemental",
+      start: Chess.elementalSetupFen("hwi", "hsi"), moves: asBlack }).includes("deep_freeze"));
+
+    const ai = makeUser("iceai");
+    assert.ok(win(ai, { id: lorfishId() }, "2027-01-10", { mode: "ai", aiColor: "b", aiLevel: "beginner", rated: 0, initialMs: null,
+      variant: "elemental", start: Chess.elementalSetupFen("hsi", "hwi"), moves: withStone }).includes("deep_freeze"));
   });
 
   test("Countdown: twelve games over New Year", () => {
@@ -170,6 +213,8 @@ describe("autumn", () => {
     assert.ok(win(me, foe, "2027-10-31", { variant: "fog", moves: ["e2e4", "e7e5"] }).includes("haunted"));
     const keys = win(me, foe, "2027-10-30", { moves: ["e2e4", "d7d5", "d1g4", "c8g4"] });
     assert.ok(keys.includes("trick_or_treat"));
+    const trade = ["e2e4", "d7d5", "e4d5", "d8d5", "d1f3", "d5f3", "g1f3"];
+    assert.equal(win(makeUser("trade"), foe, "2027-10-30", { moves: trade }).includes("trick_or_treat"), false, "a queen trade isn't a queen down");
     assert.equal(win(me, foe, "2027-10-20", { variant: "fog", moves: ["e2e4", "e7e5"] }).includes("haunted"), false, "not yet Halloween");
   });
 
@@ -180,7 +225,7 @@ describe("autumn", () => {
       start: "4k3/PPP5/8/8/8/8/8/4K3 w - - 0 1", moves: ["a7a8q", "e8e7", "b7b8q", "e7e6", "c7c8q"],
     });
     assert.equal(keys.includes("blossom"), false);
-    assert.ok(win(makeUser("std"), lorfishId(), "2026-12-25", { mode: "ai", aiColor: "b", aiLevel: "beginner", rated: 0, initialMs: null,
+    assert.ok(win(makeUser("std"), { id: lorfishId() }, "2026-12-25", { mode: "ai", aiColor: "b", aiLevel: "beginner", rated: 0, initialMs: null,
       start: STANDARD_START }).includes("under_the_tree"), "a win's a win");
   });
 });

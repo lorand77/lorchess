@@ -621,8 +621,8 @@ module.exports = {
   ),
   seasonLastGames: db.prepare(`
     SELECT result, white_id, black_id, finished_at FROM games
-    WHERE (white_id = @me OR black_id = @me) AND status = 'finished'
-    ORDER BY id DESC LIMIT @n
+    WHERE (white_id = @me OR black_id = @me) AND status = 'finished' AND finished_at <= @at
+    ORDER BY finished_at DESC, id DESC LIMIT @n
   `),
   seasonGames: db.prepare(`
     SELECT COUNT(*) AS n, COUNT(DISTINCT date(finished_at)) AS days FROM games
