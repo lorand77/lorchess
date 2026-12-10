@@ -175,13 +175,14 @@ describe("Elemental Chess: the abilities", () => {
     assert.deepEqual(el("4k3/8/8/8/8/8/8/4K3 w - - 0 1").isInsufficientMaterial(), true);
   });
 
-  test("Shadow: aimed at the enemy king, drains up to 2 of its energy, and gains nothing", () => {
+  test("Shadow: costs 3, aimed at the enemy king, drains up to 2 of its energy, and gains nothing", () => {
     const c = el("4k3/8/8/8/8/8/8/R3K3 w - - 0 1 dwi:4/hwi:3");
     assert.equal(c.abilityFits("d", sq("e1")), false, "not your own king");
     assert.equal(c.abilityFits("d", sq("a1")), false, "only the king");
     play(c, "a1a2/de8");
-    assert.deepEqual(c.energy, { w: 2, b: 2 }, "3 less 2, then Black's turn's 1; White paid 2");
-    const one = el("4k3/8/8/8/8/8/8/R3K3 w - - 0 1 dwi:2/hwi:1");
+    assert.deepEqual(c.energy, { w: 1, b: 2 }, "3 less 2, then Black's turn's 1; White paid 3");
+    assert.equal(el("4k3/8/8/8/8/8/8/R3K3 w - - 0 1 dwi:2/hwi:3").abilityTargets("d").length, 0, "2 isn't enough");
+    const one = el("4k3/8/8/8/8/8/8/R3K3 w - - 0 1 dwi:3/hwi:1");
     play(one, "a1a2/de8");
     assert.equal(one.energy.b, 1, "only what there was, then the turn's 1");
     assert.equal(el("4k3/8/8/8/8/8/8/R3K3 w - - 0 1 dwi:2/hwi:0").abilityFits("d", sq("e8")), false, "nothing to drain");
@@ -237,6 +238,30 @@ describe("Elemental Chess: the abilities", () => {
 });
 
 describe("Elemental Chess: check and mate", () => {
+  test("a king is never taken: an ability that uncovers it gives check instead", () => {
+    // Lightning strikes the knight on g7; the bishop on b2 then sees the king
+    // on h8, but White's move may not take it, and Black must answer the check.
+    const c = el("7k/6n1/8/8/8/8/1B6/K7 w - - 0 1 hil:6/hwi:0");
+    assert.equal(turn(c, "b2", "h8", "l", "g7"), null);
+    play(c, "a1a2/lg7");
+    assert.equal(c.inCheck(), true);
+    assert.ok(c.legalMoves().every((m) => m.from === sq("h8")), "the king steps out of it");
+    // The same for a pawn grown beside the king, and for Wind, Water and Fire.
+    assert.equal(turn(el("8/8/8/8/8/3k4/8/K7 w - - 0 1 hgi:6/hwi:0"), "e2", "d3", "g", "e2"), null);
+    for (const [type, draft] of [["w", "hwi"], ["t", "hti"], ["f", "hif"]]) {
+      const d = el(`7k/6${type === "f" ? "p" : "n"}1/8/8/8/8/1B6/K7 w - - 0 1 ${draft}:6/hwi:0`);
+      assert.equal(turn(d, "b2", "h8", type, "g7"), null, type);
+    }
+  });
+
+  test("Growth can mate: a pawn grown with check, and a move that closes the rest", () => {
+    const c = el("8/8/8/8/8/7k/5K2/R4N2 w - - 0 1 hgi:4/hwi:0");
+    const t = c.findTurn(sq("a1"), sq("a4"), null, { type: "g", sq: sq("g2") });
+    assert.equal(c.moveToSan(t), "🌱g2 Ra4#");
+    c.makeMove(t);
+    assert.equal(c.isCheckmate(), true);
+  });
+
   // White's king on h1 is mated along the first rank by the rook on a1.
   const backRank = (picks, energy) => el(`6k1/8/8/8/8/8/6PP/r6K w - - 0 1 ${picks}:${energy}/hwi:0`);
 
@@ -328,10 +353,41 @@ describe("LorFish in Elemental Chess", () => {
   test("strikes a knight with Lightning, and drains energy saved up with Shadow", () => {
     const c = el("7k/8/8/3n4/8/8/8/K7 w - - 0 1 hil:6/hwi:0");
     assert.deepEqual(quiet(() => LorFish.getBestMove(c, 2, { rng: () => 0.5 })).ability, { type: "l", sq: sq("d5") });
-    const d = el("7k/6pp/8/8/8/8/6PP/7K w - - 0 1 hdi:2/hwi:4");
+    // Black, on 4, would have Ice next turn; drained to 2, it won't.
+    const d = el("7k/6pp/8/8/8/8/6PP/7K w - - 0 1 hdi:3/hwi:4");
     const m = quiet(() => LorFish.getBestMove(d, 2, { rng: () => 0.5 }));
     assert.deepEqual(m.ability, { type: "d", sq: sq("h8") });
     assert.ok(d.findTurn(m.from, m.to, m.promo, m.ability));
+  });
+
+  test("looks at each ability target one ply deep, even in an endgame", () => {
+    // An endgame deepens every search; the look at Stone's 48 squares was
+    // deepened too, and this move took 18 s.
+    const c = el("2r2b1n/2p3p1/4k3/4pp2/8/2N1B1P1/PPP2P2/4K3 b - - 1 21 hwi:3/sif:4");
+    assert.ok(LorFish.searchRoot(c, 1, {}).effDepth > 1, "an endgame");
+    const depths = [];
+    const searchRoot = LorFish.searchRoot;
+    LorFish.searchRoot = function (chess, depth, opts) {
+      const out = searchRoot.call(this, chess, depth, opts);
+      depths.push(out.effDepth);
+      return out;
+    };
+    try {
+      quiet(() => LorFish.pickAbility(c, 1, { raw: 0 }));
+    } finally {
+      LorFish.searchRoot = searchRoot;
+    }
+    assert.ok(depths.filter((d) => d === 1).length >= 48, "a one-ply look at every square");
+  });
+
+  test("never drains energy that stops nothing", () => {
+    // On 8, Black can pay for anything next turn, drained or not. On 2 with
+    // nothing dearer than 3, a drain stops only what costs what Shadow does:
+    // no gain (this was every turn, once).
+    for (const fen of ["7k/6pp/8/8/8/8/6PP/7K w - - 0 1 hdi:8/hwi:8", "7k/6pp/8/8/8/8/6PP/7K w - - 0 1 hdi:8/hws:2"]) {
+      const m = quiet(() => LorFish.getBestMove(el(fen), 2, { rng: () => 0.5 }));
+      assert.ok(!m.ability || m.ability.type !== "d", fen);
+    }
   });
 
   test("with no move at all, it finds the ability that opens one", () => {

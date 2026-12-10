@@ -28,7 +28,7 @@ const STONE_PLIES = 4;
 // and the drafts already stored stay as they were written.
 const ELEMENTS = [
   { type: 'h', name: 'Shield', cost: 2, icon: '🛡' },
-  { type: 'd', name: 'Shadow', cost: 2, icon: '🌑' },
+  { type: 'd', name: 'Shadow', cost: 3, icon: '🌑' },
   { type: 'w', name: 'Wind', cost: 3, icon: '💨' },
   { type: 't', name: 'Water', cost: 3, icon: '🌊' },
   { type: 's', name: 'Stone', cost: 3, icon: '🪨' },
@@ -554,10 +554,15 @@ class Chess {
   // A move the frozen piece or the shield rules out: the frozen piece moving
   // (or castling with), the piece its side has just shielded moving (the
   // other side's shield is null on this side's turn), or a capture of a
-  // shielded piece or of the piece just blown.
+  // shielded piece or of the piece just blown. Nor is a king ever taken: an
+  // ability that uncovers one (Fire or Lightning striking a piece in the
+  // way, Wind or Water moving it, a pawn grown beside it) gives check, and
+  // the other side must answer it on its turn.
   elementAllows(m) {
     const p = this.squares[m.from];
     if (!p) return true;
+    const target = this.squares[m.to];
+    if (target && target.t === 'k' && target.c !== p.c) return false;
     for (const held of [this.frozen[p.c], this.shield[p.c]]) {
       if (held === m.from || (m.castle && held === m.rookFrom)) return false;
     }

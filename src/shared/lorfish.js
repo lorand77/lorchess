@@ -644,7 +644,8 @@ const LorFish = {
     this.rootPly = chess.history.length;
     this.killers = [];
     this.maxQ = 0;
-    const effDepth = this.adaptiveDepth(chess, this.clampDepth(depth));
+    // `exact`: the depth asked for, not deepened in a simple position.
+    const effDepth = o.exact ? this.clampDepth(depth) : this.adaptiveDepth(chess, this.clampDepth(depth));
     const moves = this.orderMoves(chess, chess.legalMoves());
     const evals = [];
     let best = null;
@@ -728,10 +729,10 @@ const LorFish = {
   // the plain move's (-Infinity when there is no plain move: then any turn
   // found wins). Returns the turn, or null to play `plain` as it is.
   // Shadow changes nothing on the board, so the search can't see what it
-  // does: the energy it drains is counted at DRAIN_CP a point, worth more
-  // than LorFish's own (it is an ability the other side no longer has).
+  // does: it is worth the dearest ability it stops the other side paying for
+  // on its next turn, at the same rate, and nothing if it stops none (drained
+  // energy for its own sake had LorFish drain every chance it got).
   ABILITY_COST_CP: 15,
-  DRAIN_CP: 25,
   pickAbility(chess, depth, plain) {
     const tries = [];
     const them = chess.turn === W ? B : W;
@@ -740,8 +741,10 @@ const LorFish = {
         const ability = { type: e.type, sq };
         const before = chess.energy[them];
         const rec = chess.applyAbility(ability);
-        const cost = e.cost * this.ABILITY_COST_CP - (before - chess.energy[them]) * this.DRAIN_CP;
-        const quick = this.searchRoot(chess, 1, {}).best;
+        const cost = (e.cost - this.denied(chess, them, before)) * this.ABILITY_COST_CP;
+        // One ply only: deepened in an endgame like any search, the look at
+        // each of a Stone's forty-odd squares took a move to 18 s.
+        const quick = this.searchRoot(chess, 1, { exact: true }).best;
         chess.revertAbility(rec);
         if (quick) tries.push({ ability, cost, quick: quick.raw - cost });
       }
@@ -758,6 +761,16 @@ const LorFish = {
       }
     }
     return best;
+  },
+
+  // The cost of the dearest of `them`'s abilities it could pay for on its next
+  // turn with `before` energy but can't with what it has now, or 0.
+  denied(chess, them, before) {
+    let most = 0;
+    for (const e of chess.abilitiesOf(them)) {
+      if (before + 1 >= e.cost && chess.energy[them] + 1 < e.cost) most = Math.max(most, e.cost);
+    }
+    return most;
   },
 
   // Hidden Armies: the board as `side` might guess it, from what it has seen

@@ -662,16 +662,19 @@ can't move on its next turn, but still attacks and gives check. Fire (5):
 burn an enemy pawn off the board, not one giving check. The prices follow
 strength: Fire is a pawn for good, Ice can decide a mate. Four more came
 later, with the cap raised from 6 to 8 so the dearest can be paid for with
-some left over: Shadow (2), aimed at the enemy king, drains up to 2 of the
+some left over: Shadow (3), aimed at the enemy king, drains up to 2 of the
 other side's energy, gaining nothing (it would be free otherwise), against a
-player saving up; Water (3), Wind the other way, pulls an enemy piece one
+player saving up. It first cost 2, an even trade, so a player could keep
+the other near empty all game (LorFish did, every game it had it); at 3
+each drain costs more than it takes, and the drained side catches up. Water (3), Wind the other way, pulls an enemy piece one
 square towards you (a pawn not onto its promotion rank), and like Wind's it
 can't be captured that turn; Growth (4) puts one of your pawns back on an
 empty square of your second rank while you have fewer than eight (counted
 on the board, so a promoted pawn can be grown again); Lightning (6) strikes
 an enemy pawn, knight or bishop off the board, not one giving check
-(`givesCheck`, as Fire). New ones go into `ELEMENTS` by cost, after the
-first five at the same price, so a draft stored before them reads the same.
+(`givesCheck`, as Fire). New ones go into `ELEMENTS` by cost without
+reordering what is there, so a draft stored before them reads the same
+(Shadow, repriced, kept its place ahead of Wind for the same reason).
 With Growth drafted, bare kings aren't dead material and a bare king can
 still win on time.
 - *In the engine* (`isElemental`): `picks` (three letters each, cheapest
@@ -695,7 +698,12 @@ still win on time.
   move, or an ability and then a move): in check without one is mate, out of
   check stalemate. So a Stone in the line or a Wind that blows the checking
   piece away is a way out, and Ice, which leaves the attack, is not. A
-  frozen piece still gives check. Only bare kings are dead material, since a
+  frozen piece still gives check. A king is never taken: an ability that
+  uncovers one (a piece struck or moved out of the way, a pawn grown beside
+  it) gives check, the move after it may not take the king (`elementAllows`),
+  and the other side must answer the check; so Growth can mate (`🌱g2 Ra4#`).
+  Until this, the move could take it, and the game was scored a stalemate.
+  Only bare kings are dead material, since a
   stone can corner a king; a flag loses unless the other side has nothing
   but its king. SAN writes the ability's icon and square before the move as
   played after it (`❄c6 Bb5`), its `#` asking `isCheckmate`; UCI adds `/`,
@@ -738,11 +746,15 @@ still win on time.
   used Shield, Wind, Stone and Fire, and once Shield stopped moving with its
   piece, shielded pieces a knight forked). The search doesn't see the other
   side's abilities coming. At depth 2 a move took about 0.7 s in self-play,
-  the abilities' searches included. With no plain move at all it still
+  the abilities' searches included. The one-ply look is one ply exactly
+  (`searchRoot`'s `exact`): deepened in an endgame as every search is, its
+  look at each of a Stone's forty-odd squares once took a move to 18 s. With no plain move at all it still
   looks for an ability that opens one (it once stood still in check where
   only a Wind or a Stone got out). Shadow changes nothing on the board, so
-  the energy it drains is credited at 25 centipawns a point, more than
-  LorFish's own costs. Inside the search such a position, with
+  it is credited with the dearest ability it stops the other side paying
+  for on its next turn (`denied`), at the same 15 a point, and nothing when
+  it stops none: crediting drained energy as such had LorFish drain at
+  every chance. Inside the search such a position, with
   no move but an ability's, scores as a draw: an approximation.
 - Casual, no review, no handicap (its start is the draft's); its badge is
   `elemental_wins`, "Elementalist". Tested in `test/unit/elemental.test.js`,
