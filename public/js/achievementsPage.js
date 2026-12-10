@@ -7,9 +7,10 @@
 // wherever players are listed (src/achievements/flair.js); the one worn is
 // marked, and can be taken off. A seasonal challenge shows only while its
 // season is on (UTC) or once earned, with its season and when it ends.
-// A hidden achievement someone else has earned shows its icon and name but
-// not what it takes, nor the game it was earned in: that is for each player
-// to find out.
+// A hidden achievement someone else has earned shows as earned, but not
+// which one: no icon, no name (most names say what it takes), no game. The
+// count says how many they have found; what they are is for each player to
+// find out.
 
 (window.profileTabs = window.profileTabs || {}).achievements = async function ({ you, userId }) {
   const content = document.getElementById("achContent");
@@ -76,16 +77,17 @@
     const max = maxTier(a);
     const c = el("div", "ach-card" + (locked ? " locked" : "") + (tier >= max && !locked ? " maxed" : ""));
 
-    c.appendChild(el("div", "ach-icon", secret ? "❔" : a.icon));
+    c.appendChild(el("div", "ach-icon", secret || veiled ? "❔" : a.icon));
 
     const body = el("div", "ach-body");
-    body.appendChild(el("div", "ach-name", secret ? "???" : a.name));
+    body.appendChild(el("div", "ach-name", secret ? "???" : veiled ? "Hidden achievement (earned)" : a.name));
     if (a.season) {
       const s = SEASONS[a.season];
       const on = seasonWindow(a.season, today);
       body.appendChild(el("div", "ach-season small", `${s.icon} ${s.label}` + (on ? ` · until ${fmtDay(on.end)}` : "")));
     }
-    body.appendChild(el("div", "ach-desc", secret || veiled ? "Hidden achievement." : describeAchievement(a, locked ? 1 : tier)));
+    body.appendChild(el("div", "ach-desc", secret ? "Hidden achievement." : veiled ? "Which one is a secret."
+      : describeAchievement(a, locked ? 1 : tier)));
 
     if (a.tiers && !secret && !veiled) {
       const pips = el("div", "ach-tiers");

@@ -38,12 +38,12 @@ test("only an earned achievement, and it can be taken off", async () => {
   assert.equal((await alice.c.get("/api/achievements/me")).body.flair, "wins");
   assert.equal((await bob.c.get(`/api/achievements/user/${alice.user.id}`)).body.flair, "wins", "others see it");
 
-  // A hidden achievement is fine to wear too, once earned, and its title is
-  // its name alone: wearing it doesn't say how it was earned.
+  // A hidden achievement is fine to wear too, once earned, and its title
+  // doesn't name it: most names say what it takes.
   achievements.award(alice.user.id, "oops", 1);
   const hidden = await set("oops");
   assert.equal(hidden.status, 200);
-  assert.deepEqual(hidden.body.view, { icon: BY_KEY.oops.icon, title: BY_KEY.oops.name });
+  assert.deepEqual(hidden.body.view, { icon: BY_KEY.oops.icon, title: "Hidden achievement" });
   assert.deepEqual((await set(null)).body, { flair: null, view: null });
   assert.equal((await alice.c.get("/api/me")).body.flair, null);
   await set("wins");
