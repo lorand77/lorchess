@@ -15,7 +15,9 @@
 // A level is a key from src/shared/aiLevels.js ("casual"), or d<depth>,
 // optionally followed by t<temperature>: "d2" is the depth-2 bot with its ±10
 // jitter, "d1t120" searches depth 1 and picks by temperature 120 (see
-// LorFish.sample).
+// LorFish.sample). With a temperature, g<pct> and m<pct> add a beginner's
+// habits (LorFish.humanPick): take a free piece pct% of the time, overlook a
+// mate pct% of the time. "d1t300g80m50".
 //
 // sf<elo> is the vendored Stockfish 19 with UCI_LimitStrength at that UCI_Elo
 // (1320 to 3190), thinking --movetime ms a move: an outside anchor, since
@@ -46,8 +48,10 @@
 //
 // profile: what kind of mistakes each level makes, judged by a deeper LorFish
 // search over the same positions: average loss, how often a move gives away
-// 100 or 300 centipawns, how often it allows or misses a mate in one, and how
-// often two runs on the same position play the same move.
+// 100 or 300 centipawns, how often it allows or misses a mate in one, how
+// often it takes a piece left for free (by humanPick's rule, judged by the
+// deeper search), and how often two runs on the same position play the same
+// move.
 //
 // Every run is seeded and can be repeated exactly, Stockfish's moves aside.
 
@@ -76,7 +80,7 @@ const STOCKFISH = path.join(__dirname, "../../public/js/vendor/stockfish/stockfi
 
 function parseLevel(spec) {
   const ai = AI_LEVELS_BY_KEY.get(spec);
-  if (ai) return { spec, depth: ai.depth, temperature: ai.temperature };
+  if (ai) return { spec, depth: ai.depth, temperature: ai.temperature, grab: ai.grab, missMate: ai.missMate };
   const sf = /^sf(\d+)(?:r(\d+))?$/.exec(spec);
   if (sf) {
     const elo = Number(sf[1]);
@@ -85,9 +89,12 @@ function parseLevel(spec) {
     if (random > 1) throw new Error(`bad level "${spec}": at most 100% random moves`);
     return { spec, stockfish: elo, random };
   }
-  const m = /^d(\d+)(?:t(\d+(?:\.\d+)?))?$/.exec(spec);
-  if (!m) throw new Error(`bad level "${spec}": expected a level key, d<depth>, d<depth>t<temperature>, sf<elo> or sf<elo>r<pct>`);
-  return { spec, depth: Number(m[1]), temperature: m[2] ? Number(m[2]) : 0 };
+  const m = /^d(\d+)(?:t(\d+(?:\.\d+)?)(?:g(\d+))?(?:m(\d+))?)?$/.exec(spec);
+  if (!m) throw new Error(`bad level "${spec}": expected a level key, d<depth>, d<depth>t<temperature>[g<pct>][m<pct>], sf<elo> or sf<elo>r<pct>`);
+  const level = { spec, depth: Number(m[1]), temperature: m[2] ? Number(m[2]) : 0 };
+  if (m[3]) level.grab = Math.min(100, Number(m[3])) / 100;
+  if (m[4]) level.missMate = Math.min(100, Number(m[4])) / 100;
+  return level;
 }
 
 // One independent random stream per (run seed, purpose, item).
@@ -95,7 +102,9 @@ const rngFor = (seed, purpose, n) =>
   seeded(Math.imul(seed, 0x9e3779b1) ^ Math.imul(n + 1, 0x85ebca6b) ^ Math.imul(purpose, 0xc2b2ae35));
 
 function choose(chess, level, rng) {
-  const { best } = LorFish.searchRoot(chess, level.depth, { noise: true, temperature: level.temperature, rng });
+  const { best } = LorFish.searchRoot(chess, level.depth, {
+    noise: true, temperature: level.temperature, grab: level.grab, missMate: level.missMate, rng,
+  });
   return best ? best.move : null;
 }
 
@@ -256,6 +265,14 @@ function profilePosition({ seed, index, levels, judge }) {
   const scores = new Map(evals.map((e) => [key(e.move), e.raw]));
   const top = Math.max(...scores.values());
   const canMate = hasMateInOne(chess);
+  // The free captures, as humanPick tells them, by the judge's scores.
+  const quiet = evals.filter((e) => !e.move.capture).map((e) => e.raw);
+  const bar = quiet.length ? Math.max(...quiet) : -Infinity;
+  const free = new Set(evals.filter((e) => {
+    const victim = e.move.capture && !e.move.enpassant ? chess.squares[e.move.to] : null;
+    const value = victim ? LorFish.pieceValues[victim.t] : 0;
+    return value >= LorFish.pieceValues.n && e.raw < 99000 && e.raw - bar >= value * LorFish.FREE_SHARE;
+  }).map((e) => key(e.move)));
   return levels.map((level, i) => {
     const m = choose(chess, level, rngFor(seed, 10 + 2 * i, index));
     const again = choose(chess, level, rngFor(seed, 11 + 2 * i, index));
@@ -268,6 +285,8 @@ function profilePosition({ seed, index, levels, judge }) {
       allows,
       canMate,
       missed: canMate && !mated,
+      hasFree: !canMate && free.size > 0,
+      tookFree: !canMate && free.has(key(m)),
       same: key(m) === key(again),
     };
   });
@@ -534,8 +553,9 @@ async function profile(specs, opts) {
   process.stderr.write("\n");
 
   const mates = rows.filter((r) => r[0].canMate).length;
-  console.log(`${rows.length} positions used, ${mates} with a mate in one on the board\n`);
-  const header = ["level", "avg loss", "loss>=100", "loss>=300", "allows M1", "misses M1", "same move"];
+  const frees = rows.filter((r) => r[0].hasFree).length;
+  console.log(`${rows.length} positions used, ${mates} with a mate in one on the board, ${frees} with a piece to take for free\n`);
+  const header = ["level", "avg loss", "loss>=100", "loss>=300", "allows M1", "misses M1", "takes free", "same move"];
   const table = levels.map((level, i) => {
     const col = rows.map((r) => r[i]);
     const share = (f) => pct(col.filter(f).length / col.length);
@@ -546,6 +566,7 @@ async function profile(specs, opts) {
       share((c) => c.loss >= 300),
       share((c) => c.allows),
       mates ? `${col.filter((c) => c.missed).length}/${mates}` : "-",
+      frees ? `${col.filter((c) => c.tookFree).length}/${frees}` : "-",
       share((c) => c.same),
     ];
   });

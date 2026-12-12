@@ -1236,6 +1236,8 @@ function botTurn(io, room) {
     fen: room.chess.fen(),
     depth: Math.min(level.depth, config.BOT_MAX_DEPTH),
     temperature: level.temperature,
+    grab: level.grab,
+    missMate: level.missMate,
   }).then((answer) => safely("bot move", () => {
     // Still this seat's move in a live game? Asked when the answer comes, and
     // again when it is played: the game can end in between.

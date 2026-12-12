@@ -722,3 +722,34 @@ describe("LorFish plays a Bughouse board", () => {
     assert.equal(LorFish.negamax(waiting, 1, -Infinity, Infinity), 0, "scored level, not as mate");
   });
 });
+
+// humanPick: a weak level's beginner habits (grab, missMate) on top of sample.
+describe("humanPick", () => {
+  const pickMany = (fen, opts, n = 60) => {
+    const rng = seeded(7);
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const c = fromFen(fen);
+      out.push(uci(LorFish.searchRoot(c, 1, { temperature: 300, exact: true, rng, ...opts }).best.move));
+    }
+    return out;
+  };
+  const share = (list, move) => list.filter((m) => m === move).length / list.length;
+
+  test("grab: a hanging queen is taken that often", () => {
+    assert.equal(share(pickMany("4k3/8/8/3q4/8/8/8/3RK3 w - - 0 1", { grab: 1 }), "d1d5"), 1);
+  });
+
+  test("grab: a piece that is won back isn't free", () => {
+    // The knight on d5 is guarded by the e6 pawn: Rxd5 exd5 loses the rook.
+    assert.ok(share(pickMany("4k3/8/4p3/3n4/8/8/8/3RK3 w - - 0 1", { grab: 1 }), "d1d5") < 0.5);
+  });
+
+  test("missMate: a mate in one is overlooked that often, and played otherwise", () => {
+    const fen = "6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1";
+    assert.equal(share(pickMany(fen, { missMate: 0.001 }), "a1a8"), 1);
+    assert.equal(share(pickMany(fen, { missMate: 1 }), "a1a8"), 0);
+    const half = share(pickMany(fen, { missMate: 0.5 }, 200), "a1a8");
+    assert.ok(half > 0.35 && half < 0.65, String(half));
+  });
+});

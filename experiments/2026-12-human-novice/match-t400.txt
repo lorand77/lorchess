@@ -1,0 +1,4 @@
+d1t400g80m50 vs novice: 400 games on 11 workers, seed 1
+d1t400g80m50: +130 =88 -182, score 43.5% (95%: 39.2%–47.8%)
+d1t400g80m50 is -45 Elo above novice (95%: -76 to -15)
+average 168 plies, 61 stopped at 300, 47.1 s per game, 30.2 min in all

@@ -4,7 +4,7 @@
 // Web Worker keeps the UI responsive — no more setTimeout paint hacks or
 // "scanner" sound to mask a freeze, because the freeze no longer happens.
 //
-// Pick a move — { id, startFen, moves, depth, temperature }
+// Pick a move — { id, startFen, moves, depth, temperature, grab, missMate }
 //   startFen : starting position FEN (ICN for infinite chess), or null for
 //              the variant's own start
 //   variant  : the catalogue key; infinite chess has an engine and a LorFish
@@ -14,6 +14,8 @@
 //              repetition is rebuilt correctly (loadFen and reset both wipe it).
 //   depth, temperature : the game's level (src/shared/aiLevels.js); a
 //              temperature of 0 is the plain search with its tiebreak jitter.
+//   grab, missMate : the level's beginner habits, if it has them (Novice;
+//              see LorFish.humanPick).
 //   dealt    : Gambling Madness, the piece type LorFish was dealt, which only
 //              the page knows; its search then moves only that type at the
 //              root, and expects the other side may move anything after.
@@ -26,7 +28,7 @@ importScripts("/js/chess.js", "/js/infiniteChess.js", "/js/engines.js", "/js/uci
   "/js/lorfish.js", "/js/lorfishInfinite.js");
 
 self.onmessage = (e) => {
-  const { id, startFen, variant, moves, depth, temperature, dealt } = e.data || {};
+  const { id, startFen, variant, moves, depth, temperature, grab, missMate, dealt } = e.data || {};
   try {
     // The variant's engine, at its own start, then the game's start if it has
     // one: loading never changes the rules.
@@ -44,7 +46,7 @@ self.onmessage = (e) => {
     }
     if (dealt) chess.deal(dealt);
 
-    const move = bot.getBestMove(chess, depth, { temperature });
+    const move = bot.getBestMove(chess, depth, { temperature, grab, missMate });
     self.postMessage({
       id,
       // Castling spelled by the rook square: on a shuffled back rank the king's

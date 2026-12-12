@@ -10,9 +10,13 @@
 // tools/lorfish/levels.js measured against Stockfish's UCI_Elo (see
 // experiments/2026-10-ai-ratings/ and "Engine" in docs/design.md). Beginner
 // and Casual share a depth, so a game stores the level, not just the depth.
+// Novice also has a beginner's habits (LorFish.humanPick): it takes a free
+// piece 80% of the time (`grab`) and overlooks a mate half the time
+// (`missMate`), at a temperature that keeps it as strong as before
+// (experiments/2026-12-human-novice/).
 
 const AI_LEVELS = [
-  { key: 'novice',       label: 'Novice',       elo: 200,  depth: 1, temperature: 300 },
+  { key: 'novice',       label: 'Novice',       elo: 200,  depth: 1, temperature: 375, grab: 0.8, missMate: 0.5 },
   { key: 'beginner',     label: 'Beginner',     elo: 600,  depth: 1, temperature: 120 },
   { key: 'casual',       label: 'Casual',       elo: 1000, depth: 1, temperature: 10 },
   { key: 'intermediate', label: 'Intermediate', elo: 1400, depth: 2, temperature: 0 },

@@ -6,7 +6,7 @@
 // the position (a FEN, which for a Bughouse board carries its pockets), the
 // variant's rules and how hard to look, and replies with the move.
 //
-//   in:  { id, variant, fen, depth, temperature }
+//   in:  { id, variant, fen, depth, temperature, grab, missMate }
 //   out: { id, move: { from, to, promo, drop } | null } or { id, error }
 //
 // It searches as getBestMove does (the jitter, the pruned root, a temperature
@@ -23,12 +23,12 @@ const { LorFishFfa } = require("../shared/lorfishFfa");
 
 const SEARCHES = { fourplayer: LorFishFour, fourplayer_ffa: LorFishFfa };
 
-parentPort.on("message", ({ id, variant, fen, depth, temperature }) => {
+parentPort.on("message", ({ id, variant, fen, depth, temperature, grab, missMate }) => {
   try {
     const chess = createEngine(variant);
     chess.loadFen(fen);
     const search = SEARCHES[variant] || LorFish;
-    const { best } = search.searchRoot(chess, depth, { noise: true, prune: true, temperature });
+    const { best } = search.searchRoot(chess, depth, { noise: true, prune: true, temperature, grab, missMate });
     const m = best && best.move;
     parentPort.postMessage({
       id,

@@ -102,6 +102,8 @@ function createAiMoveSource(env) {
       dealt: pos.dealt,
       depth: level.depth,
       temperature: level.temperature,
+      grab: level.grab,
+      missMate: level.missMate,
     });
   }
 

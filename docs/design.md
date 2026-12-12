@@ -93,6 +93,20 @@ they leave out how far Stockfish's own labels are off. Games still going at
 300 plies count as draws; 104 did, 67 of them Novice's, and dropping them puts
 Novice at 364 and moves no other level more than 4.
 
+Novice was then made to err more like a beginner (December 2026,
+`experiments/2026-12-human-novice/`). Sampling alone never missed a mate it
+saw, and left a free piece about as often as it took it, both unlike a
+200-rated player. `LorFish.humanPick` adds two habits for a level that sets
+them: `grab`, the chance it takes a free piece (a knight or more, scoring at
+least 75% of its value above the best move that captures nothing), and
+`missMate`, the chance it overlooks every mate that turn. Novice takes free
+pieces 80% of the time (85% measured, against 31% before) and overlooks mates
+half the time. With them, at T=300 it beat the old Novice by 68 Elo, and at
+T=400 lost by 45; T=360 was +30, so it plays at T=375, between them, to stay
+the old Novice's strength (interpolated, not measured). The four-player and
+infinite-chess searches have no `humanPick`: their Novice is only the hotter
+sample.
+
 Dead-material detection follows the variant: in Atomic, opposing bishops on
 the same square colour can explode a king and must not trigger the standard
 bishop-ending draw. The Atomic material cases follow the

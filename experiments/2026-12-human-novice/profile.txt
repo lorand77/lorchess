@@ -1,0 +1,6 @@
+1500 positions judged at depth 2, seed 1
+1375 positions used, 5 with a mate in one on the board, 39 with a piece to take for free
+
+     level  avg loss loss>=100 loss>=300 allows M1 misses M1takes free same move
+    novice       156     49.7%     15.1%      0.4%       1/5     12/39      5.8%
+d1t300g80m50       142     45.2%     12.7%      0.4%       2/5     33/39      9.2%

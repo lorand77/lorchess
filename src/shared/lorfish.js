@@ -663,8 +663,36 @@ const LorFish = {
       if (!best || v > best.v) best = { move: m, san, raw, v };
       evals.push({ move: m, san, raw, v });
     }
-    if (hot && evals.length) best = this.sample(evals, o.temperature, rng);
+    if (hot && evals.length) best = o.grab || o.missMate ? this.humanPick(chess, evals, o, rng) : this.sample(evals, o.temperature, rng);
     return { evals, best, effDepth };
+  },
+
+  // A weak level's pick with two of a beginner's habits on top of sample():
+  // `missMate`, the chance a mate it sees is overlooked this turn (any move
+  // that mates is then left out); and `grab`, the chance that, with a piece
+  // (a knight or more) to take for free, it takes it. A capture is free when
+  // it scores at least FREE_SHARE of the piece's value above the best move
+  // that captures nothing, so the piece isn't won back. sample() alone treats
+  // a free queen as one good move among thirty, and often leaves it.
+  FREE_SHARE: 0.75,
+  humanPick(chess, evals, o, rng) {
+    let pool = evals;
+    if (o.missMate && rng() < o.missMate) {
+      const unseen = evals.filter((e) => e.raw < 99000);
+      if (unseen.length) pool = unseen;
+    }
+    if (pool.some((e) => e.raw >= 99000)) return this.sample(pool, o.temperature, rng);
+    if (o.grab) {
+      const quiet = pool.filter((e) => !e.move.capture);
+      const bar = quiet.length ? Math.max(...quiet.map((e) => e.raw)) : -Infinity;
+      const free = pool.filter((e) => {
+        const victim = e.move.capture && !e.move.enpassant ? chess.squares[e.move.to] : null;
+        const value = victim ? this.pieceValues[victim.t] : 0;
+        return value >= this.pieceValues.n && e.raw - bar >= value * this.FREE_SHARE;
+      });
+      if (free.length && rng() < o.grab) return free.reduce((a, b) => (b.raw > a.raw ? b : a));
+    }
+    return this.sample(pool, o.temperature, rng);
   },
 
   // Weaker play: every root move is a candidate, weighted exp(-loss / T) where
