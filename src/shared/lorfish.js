@@ -663,22 +663,34 @@ const LorFish = {
       if (!best || v > best.v) best = { move: m, san, raw, v };
       evals.push({ move: m, san, raw, v });
     }
-    if (hot && evals.length) best = o.grab || o.missMate ? this.humanPick(chess, evals, o, rng) : this.sample(evals, o.temperature, rng);
+    if (hot && evals.length) best = o.grab || o.missMate || o.missThreat ? this.humanPick(chess, evals, o, rng) : this.sample(evals, o.temperature, rng);
     return { evals, best, effDepth };
   },
 
-  // A weak level's pick with two of a beginner's habits on top of sample():
+  // A weak level's pick with three of a beginner's habits on top of sample():
   // `missMate`, the chance a mate it sees is overlooked this turn (any move
-  // that mates is then left out); and `grab`, the chance that, with a piece
-  // (a knight or more) to take for free, it takes it. A capture is free when
+  // that mates is then left out); `missThreat`, the chance a mate in one it
+  // sees coming is overlooked this turn (each move that allows one is then
+  // judged by the board it leaves, as if the reply weren't there); and
+  // `grab`, the chance that, with a piece (a knight or more) to take for
+  // free, it takes it. A capture is free when
   // it scores at least FREE_SHARE of the piece's value above the best move
   // that captures nothing, so the piece isn't won back. sample() alone treats
   // a free queen as one good move among thirty, and often leaves it.
   FREE_SHARE: 0.75,
   humanPick(chess, evals, o, rng) {
     let pool = evals;
+    if (o.missThreat && rng() < o.missThreat) {
+      pool = pool.map((e) => {
+        if (e.raw !== -(this.MATE - 2)) return e;
+        chess.makeMove(e.move);
+        const raw = -this.evaluate(chess);
+        chess.undoMove();
+        return { ...e, raw, v: raw };
+      });
+    }
     if (o.missMate && rng() < o.missMate) {
-      const unseen = evals.filter((e) => e.raw < 99000);
+      const unseen = pool.filter((e) => e.raw < 99000);
       if (unseen.length) pool = unseen;
     }
     if (pool.some((e) => e.raw >= 99000)) return this.sample(pool, o.temperature, rng);
@@ -700,7 +712,8 @@ const LorFish = {
   // worse is e (about 2.7) times less likely than the best one, so small slips
   // are common and big blunders rare. Mate scores are left as they are, so a
   // mate the search sees is always taken and one it sees coming always dodged;
-  // at these levels the depth decides which mates get missed.
+  // at these levels the depth decides which mates get missed (humanPick's
+  // `missMate` and `missThreat` miss some of the others).
   sample(evals, temperature, rng) {
     let top = -Infinity;
     for (const e of evals) if (e.raw > top) top = e.raw;

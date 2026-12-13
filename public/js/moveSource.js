@@ -104,6 +104,7 @@ function createAiMoveSource(env) {
       temperature: level.temperature,
       grab: level.grab,
       missMate: level.missMate,
+      missThreat: level.missThreat,
     });
   }
 

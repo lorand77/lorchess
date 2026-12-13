@@ -723,7 +723,7 @@ describe("LorFish plays a Bughouse board", () => {
   });
 });
 
-// humanPick: a weak level's beginner habits (grab, missMate) on top of sample.
+// humanPick: a weak level's beginner habits (grab, missMate, missThreat) on top of sample.
 describe("humanPick", () => {
   const pickMany = (fen, opts, n = 60) => {
     const rng = seeded(7);
@@ -751,5 +751,27 @@ describe("humanPick", () => {
     assert.equal(share(pickMany(fen, { missMate: 1 }), "a1a8"), 0);
     const half = share(pickMany(fen, { missMate: 0.5 }, 200), "a1a8");
     assert.ok(half > 0.35 && half < 0.65, String(half));
+  });
+
+  test("missThreat: a mate in one against it is walked into that often, and dodged otherwise", () => {
+    // Black threatens Rb1#, seen two plies deep. Kh1 is the one move of eight
+    // that walks into it.
+    const fen = "6k1/8/8/8/8/8/1r3PPP/6K1 w - - 0 1";
+    const walksIn = (opts, n = 60) => {
+      const rng = seeded(7);
+      let hits = 0;
+      for (let i = 0; i < n; i++) {
+        const c = fromFen(fen);
+        const m = uci(LorFish.searchRoot(c, 2, { temperature: 300, exact: true, rng, ...opts }).best.move);
+        if (m === "g1h1") hits++;
+      }
+      return hits / n;
+    };
+    assert.equal(walksIn({ missThreat: 0.001 }), 0);
+    const blind = walksIn({ missThreat: 1 }, 400);
+    assert.ok(blind > 0.05, String(blind));
+    const half = walksIn({ missThreat: 0.5 }, 400);
+    assert.ok(half > blind * 0.25 && half < blind * 0.75, `${half} of ${blind}`);
+    assert.equal(walksIn({ missMate: 1 }), 0, "missMate is only about its own mates");
   });
 });

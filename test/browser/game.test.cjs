@@ -118,7 +118,7 @@ test("the lobby's level and colour set a game that cannot change them", async (t
     window.requested = [];
     const post = Worker.prototype.postMessage;
     Worker.prototype.postMessage = function (data, ...args) {
-      window.requested.push({ depth: data.depth, temperature: data.temperature, grab: data.grab, missMate: data.missMate });
+      window.requested.push({ depth: data.depth, temperature: data.temperature, grab: data.grab, missMate: data.missMate, missThreat: data.missThreat });
       return post.call(this, data, ...args);
     };
   });
@@ -127,7 +127,7 @@ test("the lobby's level and colour set a game that cannot change them", async (t
     { level: "advanced", color: "w", depth: 4, temperature: 0, label: "Advanced (~1800)", move: [12, 28] },
     { level: "beginner", color: "b", depth: 1, temperature: 120, label: "Beginner (~600)", move: [52, 36] },
     // Novice's beginner habits go to the worker too.
-    { level: "novice", color: "w", depth: 1, temperature: 375, habits: { grab: 0.8, missMate: 0.5 }, label: "Novice (~200)", move: [12, 28] },
+    { level: "novice", color: "w", depth: 1, temperature: 335, habits: { grab: 0.8, missMate: 0.5, missThreat: 0.5 }, label: "Novice (~200)", move: [12, 28] },
   ];
   let lastLevel = "intermediate";
   for (const { level, color, depth, temperature, habits, label, move } of cases) {
@@ -157,7 +157,7 @@ test("the lobby's level and colour set a game that cannot change them", async (t
     await page.locator(`#board [data-sq="${move[0]}"]`).click();
     await page.locator(`#board [data-sq="${move[1]}"]`).click();
     await page.waitForFunction(n => chess.history.length === n + 2 && !thinking, plies);
-    assert.deepEqual(await page.evaluate(() => window.requested), [{ depth, temperature, grab: undefined, missMate: undefined, ...habits }]);
+    assert.deepEqual(await page.evaluate(() => window.requested), [{ depth, temperature, grab: undefined, missMate: undefined, missThreat: undefined, ...habits }]);
   }
   await page.goto(srv.baseUrl + "/lobby.html");
   await page.waitForFunction(l => document.getElementById("aiLevelSelect").value === l, lastLevel);

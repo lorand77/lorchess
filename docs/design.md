@@ -103,7 +103,15 @@ least 75% of its value above the best move that captures nothing), and
 pieces 80% of the time (85% measured, against 31% before) and overlooks mates
 half the time. With them, at T=300 it beat the old Novice by 68 Elo, and at
 T=400 lost by 45; T=360 was +30, so it plays at T=375, between them, to stay
-the old Novice's strength (interpolated, not measured). The four-player and
+the old Novice's strength (interpolated, not measured). A third habit came
+after that match: `missThreat`, the chance it overlooks a mate in one it sees
+coming that turn. Each move that allows one is then scored by the board it
+leaves (the static evaluation), as if the mating reply weren't there. Before
+it, a mate the search saw coming was always dodged; a 200-rated player walks
+into many. Novice overlooks them half the time. That cost it about 26 Elo
+(`experiments/2026-12-novice-threats/`): at T=300 it now beat the old Novice
+by 42 and at T=360 lost by 27, so it plays at T=335, where a line between
+them crosses zero (interpolated, not measured). The four-player and
 infinite-chess searches have no `humanPick`: their Novice is only the hotter
 sample.
 

@@ -1,0 +1,4 @@
+d1t360g80m50x50 vs d1t300: 400 games on 11 workers, seed 1
+d1t360g80m50x50: +145 =79 -176, score 46.1% (95%: 41.8%–50.5%)
+d1t360g80m50x50 is -27 Elo above d1t300 (95%: -58 to 3)
+average 159 plies, 62 stopped at 300, 42.8 s per game, 31.3 min in all

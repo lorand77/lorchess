@@ -80,7 +80,7 @@ const STOCKFISH = path.join(__dirname, "../../public/js/vendor/stockfish/stockfi
 
 function parseLevel(spec) {
   const ai = AI_LEVELS_BY_KEY.get(spec);
-  if (ai) return { spec, depth: ai.depth, temperature: ai.temperature, grab: ai.grab, missMate: ai.missMate };
+  if (ai) return { spec, depth: ai.depth, temperature: ai.temperature, grab: ai.grab, missMate: ai.missMate, missThreat: ai.missThreat };
   const sf = /^sf(\d+)(?:r(\d+))?$/.exec(spec);
   if (sf) {
     const elo = Number(sf[1]);
@@ -89,11 +89,12 @@ function parseLevel(spec) {
     if (random > 1) throw new Error(`bad level "${spec}": at most 100% random moves`);
     return { spec, stockfish: elo, random };
   }
-  const m = /^d(\d+)(?:t(\d+(?:\.\d+)?)(?:g(\d+))?(?:m(\d+))?)?$/.exec(spec);
-  if (!m) throw new Error(`bad level "${spec}": expected a level key, d<depth>, d<depth>t<temperature>[g<pct>][m<pct>], sf<elo> or sf<elo>r<pct>`);
+  const m = /^d(\d+)(?:t(\d+(?:\.\d+)?)(?:g(\d+))?(?:m(\d+))?(?:x(\d+))?)?$/.exec(spec);
+  if (!m) throw new Error(`bad level "${spec}": expected a level key, d<depth>, d<depth>t<temperature>[g<pct>][m<pct>][x<pct>], sf<elo> or sf<elo>r<pct>`);
   const level = { spec, depth: Number(m[1]), temperature: m[2] ? Number(m[2]) : 0 };
   if (m[3]) level.grab = Math.min(100, Number(m[3])) / 100;
   if (m[4]) level.missMate = Math.min(100, Number(m[4])) / 100;
+  if (m[5]) level.missThreat = Math.min(100, Number(m[5])) / 100;
   return level;
 }
 
@@ -103,7 +104,7 @@ const rngFor = (seed, purpose, n) =>
 
 function choose(chess, level, rng) {
   const { best } = LorFish.searchRoot(chess, level.depth, {
-    noise: true, temperature: level.temperature, grab: level.grab, missMate: level.missMate, rng,
+    noise: true, temperature: level.temperature, grab: level.grab, missMate: level.missMate, missThreat: level.missThreat, rng,
   });
   return best ? best.move : null;
 }

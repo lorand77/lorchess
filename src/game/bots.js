@@ -56,7 +56,7 @@ function drain() {
   }
 }
 
-// The move LorFish plays: { variant, fen, depth, temperature, grab, missMate } in, a promise
+// The move LorFish plays: { variant, fen, depth, temperature, grab, missMate, missThreat } in, a promise
 // of { from, to, promo, drop } (or null with nothing to play) out.
 function think(question) {
   return new Promise((resolve, reject) => {

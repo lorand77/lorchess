@@ -31,13 +31,14 @@ describe("AI level catalogue", () => {
 
   test("a beginner's habits only on a level that samples, as chances", () => {
     for (const l of AI_LEVELS) {
-      for (const habit of ["grab", "missMate"]) {
+      for (const habit of ["grab", "missMate", "missThreat"]) {
         if (l[habit] == null) continue;
         assert.ok(l.temperature > 0, `${l.key}: humanPick only runs when sampling`);
         assert.ok(l[habit] > 0 && l[habit] <= 1, `${l.key}.${habit}`);
       }
     }
-    assert.deepEqual([AI_LEVELS_BY_KEY.get("novice").grab, AI_LEVELS_BY_KEY.get("novice").missMate], [0.8, 0.5]);
+    const novice = AI_LEVELS_BY_KEY.get("novice");
+    assert.deepEqual([novice.grab, novice.missMate, novice.missThreat], [0.8, 0.5, 0.5]);
   });
 
   test("an unknown key plays the default", () => {
