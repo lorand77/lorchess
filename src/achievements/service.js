@@ -222,6 +222,9 @@ function oddsTier(changes, color) {
   return best;
 }
 
+// Shatranj: its q and b are a ferz and an alfil, not a queen and a bishop.
+const shatranj = (c) => c.game.variant === "shatranj";
+
 // ---- game feats ----
 // Each check receives a context for one player and returns a tier (or a
 // boolean for one-shot achievements).
@@ -248,7 +251,7 @@ const GAME_CHECKS = {
   },
   back_rank: (c) => {
     if (!(c.won && c.a.checkmate && c.last.color === c.me)) return false;
-    if (c.last.piece !== "r" && c.last.piece !== "q") return false;
+    if (c.last.piece !== "r" && !(c.last.piece === "q" && !shatranj(c))) return false;
     const king = c.a.chess.findKing(c.opp);
     const home = c.opp === "w" ? 0 : 7;
     if (rankOf(king) !== home || rankOf(c.last.to) !== home) return false;
@@ -298,12 +301,13 @@ const GAME_CHECKS = {
   clairvoyant: (c) => c.won && c.plies >= 10 && c.mine.slice(1).every((p) => p.premove),
 
   // mate by piece: the piece that made the mating move (a promotion counts as
-  // the piece it became; a king move that uncovers mate counts for the king)
+  // the piece it became; a king move that uncovers mate counts for the king).
+  // A Shatranj ferz and alfil only borrow the queen's and bishop's letters.
   mate_pawn: (c) => c.mated && c.last.piece === "p",
   mate_knight: (c) => c.mated && c.last.piece === "n",
-  mate_bishop: (c) => c.mated && c.last.piece === "b",
+  mate_bishop: (c) => c.mated && c.last.piece === "b" && !shatranj(c),
   mate_rook: (c) => c.mated && c.last.piece === "r" && !c.last.castle,
-  mate_queen: (c) => c.mated && c.last.piece === "q",
+  mate_queen: (c) => c.mated && c.last.piece === "q" && !shatranj(c),
   mate_king: (c) => c.mated && c.last.piece === "k" && !c.last.castle,
   mate_en_passant: (c) => c.mated && c.last.enpassant,
   mate_castle: (c) => c.mated && !!c.last.castle,
@@ -499,6 +503,7 @@ function evaluateStats(userId, ref) {
     ["fortress_wins", tierFor("fortress_wins", byVariant.fortress || 0)],
     ["duck_wins", tierFor("duck_wins", byVariant.duck || 0)],
     ["elemental_wins", tierFor("elemental_wins", byVariant.elemental || 0)],
+    ["shatranj_wins", tierFor("shatranj_wins", byVariant.shatranj || 0)],
     ["bughouse_wins", tierFor("bughouse_wins", byVariant.bughouse || 0)],
     ["fourplayer_wins", tierFor("fourplayer_wins", byVariant.fourplayer || 0)],
     ["fourplayer_ffa_wins", tierFor("fourplayer_ffa_wins", byVariant.fourplayer_ffa || 0)],

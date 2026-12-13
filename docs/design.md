@@ -9,7 +9,7 @@ repo are in `docs/CLAUDE.md`.
 LorChess is a chess web app. Signed-in users play **LorFish** (the built-in
 engine) or **each other in real time**, with server-side clocks and Elo, in
 standard chess, Chess960, Atomic, Pawn Wars, Crazyhouse, Antichess, King of
-the Hill, Three-check, Horde, Racing Kings, Gambling Madness, Hand and Brain Duel, Fog of War, Shadow Chess, Capture the Flag, Hidden Armies, Hidden Fortress, Duck Chess or infinite chess, on a board with no edges, and in
+the Hill, Three-check, Horde, Racing Kings, Gambling Madness, Hand and Brain Duel, Fog of War, Shadow Chess, Capture the Flag, Hidden Armies, Hidden Fortress, Duck Chess, Shatranj or infinite chess, on a board with no edges, and in
 teams of two: Bughouse and four-player chess. Around the games: puzzles, an
 analysis board, achievements, friends, a leaderboard, spectating, in-game chat
 and a promo-code membership. Node.js + SQLite on the server, vanilla JS in the
@@ -31,7 +31,7 @@ browser, no build step.
 `src/shared/chess.js` is a framework-agnostic `Chess` class: move generation,
 legality, FEN, SAN, draw/mate detection, Chess960 castling from arbitrary
 squares, and the Atomic, Pawn Wars, Crazyhouse, Antichess, King of the Hill,
-Three-check, Horde, Racing Kings, Gambling Madness, Hand and Brain Duel, Fog of War, Shadow Chess, Capture the Flag, Hidden Armies, Hidden Fortress, Duck Chess and Bughouse rule sets.
+Three-check, Horde, Racing Kings, Gambling Madness, Hand and Brain Duel, Fog of War, Shadow Chess, Capture the Flag, Hidden Armies, Hidden Fortress, Duck Chess, Shatranj and Bughouse rule sets.
 Infinite chess, whose board has no edges, has an engine of its own,
 `src/shared/infiniteChess.js`; `src/shared/engines.js` gives each game the one
 its variant needs. Four-player chess has a third, `src/shared/fourPlayer.js`. `src/shared/lorfish.js` is **LorFish**, a synchronous search
@@ -252,6 +252,32 @@ never runs out, as a bare king can still race, so a flag always loses. It is
 casual while new and can't be reviewed. The game page rings the eighth rank
 as King of the Hill rings its centre (`hill`) and says "White wins the
 race!"; the replay "White wins the race".
+
+**Shatranj** is chess as it was played in Persia and the Arab world about a
+thousand years ago, by its usual modern rules. It opens from the ordinary
+setup with no castling (`SHATRANJ_START`, which the catalogue repeats as its
+`startFen`). The ferz, where the queen stands, steps one square diagonally;
+the alfil, where each bishop stands, jumps exactly two squares diagonally,
+over anything, so it can only ever reach 8 squares. Pawns step one square,
+never two (so there is no en passant), and promote only to a ferz. Both keep
+the queen's and bishop's letters (`q`, `b`), so FEN, UCI, SAN, the move
+history and the piece pictures need nothing new; only move generation
+(`pseudoMovesFrom`) and `isAttacked` read them differently, and the game
+page's premove shapes. Mate wins; so does stalemate, for the side that gives
+it; and so does baring the other king (`bareKingWinner`, recorded as
+`"bare king"`). A side whose king is bared has its one move to bare the
+other's back, which leaves two bare kings, dead material, a draw; if it can't,
+or doesn't, it has lost. `bareKingWinner` asks for that move with `ignoreBare`
+set, so `legalMoves` doesn't ask back. Once a bare king has lost the move list
+is empty, and the check that bared it is written `+`, not `#`. Any piece can
+still bare a king, so only two bare kings are dead material, and only a bare
+king can't win on a flag. LorFish values the ferz at 150 and the alfil at 110
+(`shatranjValues`, `valuesOf`), and doesn't drive at a lone-king mate, since a
+lone king has lost already. The game page and the replay count material with
+the ferz as 2 and the alfil as 1. A promotion needs no dialog, as it can only
+be to a ferz. The material badges count a queen as nine, so they're off, and a
+ferz or alfil mate isn't a queen or bishop mate for the badges. Casual while
+new; no handicap, no review.
 
 **Gambling Madness** is ours: ordinary chess, but each turn the side to move is
 dealt a piece type at random and may move only a piece of that type (castling
@@ -2259,7 +2285,7 @@ in the member's browser, so reviews cost the server nothing.
 
 Only Standard and Chess960 are reviewable (`reviewable` in `variants.js`);
 Stockfish does not know the Atomic, Pawn Wars, Crazyhouse, Antichess, King of
-the Hill, Three-check, Horde, Racing Kings or infinite-chess rules.
+the Hill, Three-check, Horde, Racing Kings, Shatranj or infinite-chess rules.
 
 ## The result card
 

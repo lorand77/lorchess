@@ -71,7 +71,8 @@ class Chess {
     // hidden flag, and two hidden mines a side; 'duck' adds a duck each
     // side must move after its move, blocking every piece; 'elemental' gives
     // each side three abilities it may use before a move, paid for in energy;
-    // 'bughouse' is one board
+    // 'shatranj' is chess as played a thousand years ago, with a weak queen
+    // and bishop, and a bare king that loses; 'bughouse' is one board
     // of a two-board team game, its captures passed to a partner. Set it with
     // setVariant(), then reset() or loadFen(): those two deliberately leave the
     // rules alone, so loading a position never silently changes them, and they
@@ -81,7 +82,7 @@ class Chess {
   }
 
   setVariant(name) {
-    this.variant = ['atomic', 'pawnwars', 'crazyhouse', 'antichess', 'kingofthehill', 'threecheck', 'horde', 'racingkings', 'gambling', 'handbrainduel', 'fog', 'shadow', 'captureflag', 'hidden', 'fortress', 'duck', 'elemental', 'bughouse'].includes(name) ? name : 'standard';
+    this.variant = ['atomic', 'pawnwars', 'crazyhouse', 'antichess', 'kingofthehill', 'threecheck', 'horde', 'racingkings', 'gambling', 'handbrainduel', 'fog', 'shadow', 'captureflag', 'hidden', 'fortress', 'duck', 'elemental', 'shatranj', 'bughouse'].includes(name) ? name : 'standard';
     // Elemental Chess's state comes with the rules, so a board asked about
     // before its position is loaded still answers (the usual drafts).
     if (this.turn) this.resetElements(Chess.standardSetup('elemental'), Chess.standardSetup('elemental'), this.turn === W ? 1 : 0, this.turn === B ? 1 : 0);
@@ -1124,6 +1125,37 @@ class Chess {
     }
   }
 
+  // Shatranj (the old Persian and Arab game): the queen is a ferz, one step
+  // diagonally; the bishop an alfil, a jump of exactly two squares
+  // diagonally over anything; a pawn steps one square, never two, so there
+  // is no en passant, and promotes only to a ferz. No castling. A stalemated
+  // side has lost, and so has a side left with a bare king, unless it can
+  // bare the other king at once, which draws. The pieces keep the letters
+  // and pictures of the queen and bishop: q and b.
+  get isShatranj() { return this.variant === 'shatranj'; }
+
+  // Shatranj: the colour that has won by baring the other king, or null.
+  // A side whose king is bared has its one move to bare the other's back (a
+  // draw: both kings bare is dead material); if it can't, or doesn't, it has
+  // lost. Asking for the side's moves sets `ignoreBare`, so legalMoves doesn't
+  // ask this back.
+  bareKingWinner() {
+    if (!this.isShatranj) return null;
+    const bare = (c) => !this.squares.some((p) => p && p.c === c && p.t !== 'k');
+    const w = bare(W), b = bare(B);
+    if (w === b) return null;
+    const loser = w ? W : B;
+    if (this.turn !== loser) return opp(loser);
+    const theirs = this.squares.findIndex((p) => p && p.c === opp(loser) && p.t !== 'k');
+    const last = this.squares.filter((p) => p && p.c === opp(loser) && p.t !== 'k').length === 1;
+    this.ignoreBare = true;
+    try {
+      return last && this.legalMoves(loser).some((m) => m.to === theirs) ? null : opp(loser);
+    } finally {
+      this.ignoreBare = false;
+    }
+  }
+
   pawnCount(c) {
     let n = 0;
     for (const p of this.squares) if (p && p.c === c && p.t === 'p') n++;
@@ -1198,7 +1230,7 @@ class Chess {
     // meaningless "KQkq" in every FEN it produces. Antichess forbids it, and
     // a Capture the Flag king never moves.
     // In Horde only Black has a king to castle with; Racing Kings has none.
-    this.castling = this.isPawnWars || this.isAntichess || this.isRacingKings || this.isCaptureFlag || this.isHidden
+    this.castling = this.isPawnWars || this.isAntichess || this.isRacingKings || this.isCaptureFlag || this.isHidden || this.isShatranj
       ? { K: false, Q: false, k: false, q: false }
       : { K: !this.isHorde, Q: !this.isHorde, k: true, q: true };
     // Standard chess fixes the king on e1/e8 and the castling rooks in the
@@ -1366,9 +1398,9 @@ class Chess {
     this.pockets = pockets;
     this.checks = checks;
     this.turn = turn;
-    // Antichess, Racing Kings and Capture the Flag have no castling, whatever
-    // the FEN claims.
-    const cr = this.isAntichess || this.isRacingKings || this.isCaptureFlag || this.isHidden ? '-' : parts[2] || '-';
+    // Antichess, Racing Kings, Capture the Flag and Shatranj have no
+    // castling, whatever the FEN claims.
+    const cr = this.isAntichess || this.isRacingKings || this.isCaptureFlag || this.isHidden || this.isShatranj ? '-' : parts[2] || '-';
     this.castling = {
       K: cr.includes('K'),
       Q: cr.includes('Q'),
@@ -1589,8 +1621,8 @@ class Chess {
     const add = (to, opts) => moves.push(Object.assign({ from: sq, to }, opts || {}));
 
     if (piece.t === 'p') {
-      // An Antichess pawn may also become a king.
-      const promos = this.isAntichess ? ['q','r','b','n','k'] : ['q','r','b','n'];
+      // An Antichess pawn may also become a king; a Shatranj pawn only a ferz.
+      const promos = this.isAntichess ? ['q','r','b','n','k'] : this.isShatranj ? ['q'] : ['q','r','b','n'];
       const dir = c === W ? 1 : -1;
       // Pawn Wars starts its pawns on the outer ranks, so that is where their
       // two-square opening move comes from.
@@ -1603,7 +1635,7 @@ class Chess {
           for (const p of promos) add(to, { promo: p });
         } else {
           add(to);
-          if (r === startRank && !this.squares[sqIdx(f, r + 2*dir)]) {
+          if (r === startRank && !this.isShatranj && !this.squares[sqIdx(f, r + 2*dir)]) {
             // Hidden Armies: no en passant, so no square for one.
             add(sqIdx(f, r + 2*dir), this.isHidden ? {} : { ep_set: sqIdx(f, r + dir) });
           } else if (this.isHorde && c === W && r === 0 && !this.squares[sqIdx(f, 2)]) {
@@ -1632,6 +1664,17 @@ class Chess {
     } else if (piece.t === 'n') {
       const offs = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
       for (const [df, dr] of offs) {
+        const nf = f + df, nr = r + dr;
+        if (!inBoard(nf, nr)) continue;
+        const to = sqIdx(nf, nr);
+        const tgt = this.squares[to];
+        if (!tgt) add(to);
+        else if (tgt.c === them) add(to, { capture: true });
+      }
+    } else if (this.isShatranj && (piece.t === 'q' || piece.t === 'b')) {
+      // The ferz steps one square diagonally, the alfil jumps two.
+      const d = piece.t === 'q' ? 1 : 2;
+      for (const [df, dr] of [[-d,-d],[-d,d],[d,-d],[d,d]]) {
         const nf = f + df, nr = r + dr;
         if (!inBoard(nf, nr)) continue;
         const to = sqIdx(nf, nr);
@@ -1710,7 +1753,20 @@ class Chess {
     // sliders
     const diag = [[-1,-1],[-1,1],[1,-1],[1,1]];
     const ortho = [[-1,0],[1,0],[0,-1],[0,1]];
-    for (const [df, dr] of diag) {
+    // Shatranj: a ferz a step away diagonally, an alfil two; no queen or
+    // bishop slides.
+    const shatranj = this.isShatranj;
+    if (shatranj) {
+      for (const [d, t] of [[1, 'q'], [2, 'b']]) {
+        for (const [df, dr] of diag) {
+          const nf = f + df * d, nr = r + dr * d;
+          if (!inBoard(nf, nr)) continue;
+          const p = this.squares[sqIdx(nf, nr)];
+          if (p && p.c === byColor && p.t === t) return true;
+        }
+      }
+    }
+    for (const [df, dr] of shatranj ? [] : diag) {
       let nf = f + df, nr = r + dr;
       while (inBoard(nf, nr)) {
         const p = this.squares[sqIdx(nf, nr)];
@@ -1726,7 +1782,7 @@ class Chess {
       while (inBoard(nf, nr)) {
         const p = this.squares[sqIdx(nf, nr)];
         if (p) {
-          if (p.c === byColor && (p.t === 'r' || p.t === 'q')) return true;
+          if (p.c === byColor && (p.t === 'r' || (p.t === 'q' && !shatranj))) return true;
           break;
         }
         nf += df; nr += dr;
@@ -1834,6 +1890,8 @@ class Chess {
     if (this.isThreeCheck && !this.ignoreCheckLimit && this.threeCheckWinner()) return [];
     // Same in Racing Kings once the race is decided.
     if (this.isRacingKings && !this.ignoreRace && this.raceOutcome()) return [];
+    // Same in Shatranj once a bare king has lost.
+    if (this.isShatranj && !this.ignoreBare && this.bareKingWinner()) return [];
     // Same in Pawn Wars once a side has been wiped out.
     if (this.isPawnWars && (this.pawnCount(W) === 0 || this.pawnCount(B) === 0)) return [];
     if (this.isAntichess) return this.antichessMoves(c);
@@ -2236,8 +2294,10 @@ class Chess {
       return !this.picks[W].includes('g') && !this.picks[B].includes('g') &&
         this.squares.every((p) => !p || p.t === 'k' || p === STONE);
     }
+    // Shatranj: any piece left can bare the other king, so only bare kings
+    // (which is also how baring the other king back draws).
     // Three-check: any piece but a king can give check, so only bare kings.
-    if (this.isThreeCheck) return this.squares.every((p) => !p || p.t === 'k');
+    if (this.isShatranj || this.isThreeCheck) return this.squares.every((p) => !p || p.t === 'k');
     if (this.pockets) return this.crazyhouseMaterialDead();
     if (this.isAntichess) return this.antichessMaterialDead();
     const ps = [];
@@ -2309,8 +2369,9 @@ class Chess {
     // Fortress flag can't: it needs a piece.
     if (this.isFortress) return this.squares.some((p) => p && p.c === c && p.t !== 'k' && p.t !== 'm');
     if (this.isHidden) return true;
-    // Three-check: a side that can still give check can still win.
-    if (this.isThreeCheck) return this.squares.some((p) => p && p.c === c && p.t !== 'k');
+    // Three-check: a side that can still give check can still win. Shatranj:
+    // a side with a piece left can still bare the other king.
+    if (this.isThreeCheck || this.isShatranj) return this.squares.some((p) => p && p.c === c && p.t !== 'k');
     // Antichess has no mate: a flag loses unless the game could no longer be
     // won by anyone. (Lichess also draws some knight endings on a flag.)
     if (this.isAntichess) return !this.antichessMaterialDead();
@@ -2391,6 +2452,8 @@ class Chess {
     }
     // Elemental Chess: nor while an ability would open a way out.
     if (this.isElemental) return this.inCheck() && !this.hasTurn();
+    // Shatranj: a bare king has lost already, mated or not.
+    if (this.bareKingWinner()) return false;
     return this.inCheck() && this.legalMoves().length === 0;
   }
   // In Antichess having no move is a win, not a stalemate: see result().
@@ -2402,6 +2465,7 @@ class Chess {
     // Horde: a White with nothing left has lost, not been stalemated.
     if (this.hordeCaptured()) return false;
     if (this.raceOutcome()) return false;
+    if (this.bareKingWinner()) return false;
     if (this.isThreeCheck && this.threeCheckWinner()) return false;
     if (this.isPawnWars) {
       if (this.pawnCount(W) === 0 || this.pawnCount(B) === 0) return false;
@@ -2456,6 +2520,7 @@ class Chess {
     if (this.isKingOfTheHill && this.kingOnHill()) return true;
     if (this.isThreeCheck && this.threeCheckWinner()) return true;
     if (this.raceOutcome()) return true;
+    if (this.bareKingWinner()) return true;
     // A Bughouse board ends only in mate; anything else is the match's.
     if (this.isBughouse) return this.isCheckmate();
     // In Antichess an empty move list includes having no pieces left.
@@ -2502,6 +2567,7 @@ class Chess {
     if (this.hordeCaptured()) return 'horde captured';
     const race = this.raceOutcome();
     if (race) return race === 'draw' ? 'race drawn' : 'race won';
+    if (this.bareKingWinner()) return 'bare king';
     if (this.isCheckmate()) return 'checkmate';
     if (this.isThreeCheck && this.threeCheckWinner()) return 'three checks';
     if (this.isStalemate()) return 'stalemate';
@@ -2567,7 +2633,11 @@ class Chess {
     if (this.hordeCaptured()) return '0-1';
     const race = this.raceOutcome();
     if (race) return race === 'draw' ? '1/2-1/2' : race === W ? '1-0' : '0-1';
+    const bared = this.bareKingWinner();
+    if (bared) return bared === W ? '1-0' : '0-1';
     if (this.isCheckmate()) return this.turn === W ? '0-1' : '1-0';
+    // Shatranj: the stalemated side has lost.
+    if (this.isShatranj && this.isStalemate()) return this.turn === W ? '0-1' : '1-0';
     if (this.isThreeCheck && this.threeCheckWinner()) return this.threeCheckWinner() === W ? '1-0' : '0-1';
     if (this.isGameOver()) return '1/2-1/2';
     return '*';
@@ -2624,7 +2694,8 @@ class Chess {
     // moves left, but is only mate if it would be anyway (isCheckmate knows).
     // So is a Bughouse check with no move but a drop that could block it.
     const over = (this.isKingOfTheHill && this.kingOnHill()) || (this.isThreeCheck && this.threeCheckWinner());
-    if (this.inCheck()) san += (over || this.isBughouse || this.isElemental ? this.isCheckmate() : this.legalMoves().length === 0) ? '#' : '+';
+    // So is a Shatranj check that bares the king: that has won, not mated.
+    if (this.inCheck()) san += (over || this.isBughouse || this.isElemental || this.isShatranj ? this.isCheckmate() : this.legalMoves().length === 0) ? '#' : '+';
     this.undoMove();
     if (blasted) san += '^';
     // Duck Chess: where the duck went, "Nf3@d5".
@@ -2643,6 +2714,8 @@ const STANDARD_START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1
 const PAWN_WARS_START = 'pppppppp/8/8/8/8/8/8/PPPPPPPP w - - 0 1';
 // Antichess opens from the ordinary setup, with no castling rights.
 const ANTICHESS_START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w - - 0 1';
+// Shatranj opens from the ordinary setup, with no castling rights.
+const SHATRANJ_START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w - - 0 1';
 // Racing Kings: both armies on the first two ranks, no pawns.
 const RACING_KINGS_START = '8/8/8/8/8/8/krbnNBRK/qrbnNBRQ w - - 0 1';
 // Hidden Armies: the sixteen pieces each side sets up.
@@ -2656,7 +2729,7 @@ const HORDE_START = 'rnbqkbnr/pppppppp/8/1PP2PP1/PPPPPPPP/PPPPPPPP/PPPPPPPP/PPPP
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    Chess, W, B, PIECE_NAMES, ELEMENTS, ENERGY_CAP, STANDARD_START, PAWN_WARS_START, ANTICHESS_START, HORDE_START, RACING_KINGS_START,
+    Chess, W, B, PIECE_NAMES, ELEMENTS, ENERGY_CAP, STANDARD_START, PAWN_WARS_START, ANTICHESS_START, HORDE_START, RACING_KINGS_START, SHATRANJ_START,
     sqIdx, fileOf, rankOf, algOf, opp, inBoard,
   };
 }

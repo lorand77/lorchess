@@ -11,6 +11,8 @@
 // of War game shows everything, or the board as White or Black saw it.
 
 const PIECE_VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+// Shatranj's ferz and alfil borrow the queen's and bishop's letters.
+const SHATRANJ_VAL = { p: 1, n: 3, b: 1, r: 5, q: 2, k: 0 };
 const CAPTURE_ORDER = ["p", "n", "b", "r", "q"];
 // Stockfish's thinking time per position when reviewing a game.
 const REVIEW_MOVETIME = 300;
@@ -429,10 +431,11 @@ function renderCaptured() {
   byBlack.sort(sortFn);
 
   let wm = 0, bm = 0;
+  const values = chess.isShatranj ? SHATRANJ_VAL : PIECE_VAL;
   for (const p of chess.squares || chess.board.values()) {
     if (!p || p.t === "s") continue;   // (an Elemental Chess stone is nobody's)
-    if (p.c === W) wm += PIECE_VAL[p.t];
-    else bm += PIECE_VAL[p.t];
+    if (p.c === W) wm += values[p.t];
+    else bm += values[p.t];
   }
   // In Antichess less material is better, so no "+N" (as on the game page).
   const adv = chess.isAntichess ? 0 : wm - bm;
@@ -546,6 +549,7 @@ const ANTICHESS_WINS = {
   "all pieces lost": "with no pieces left", "no moves": "with no moves left", "horde captured": "by capturing the horde",
   "race won": "the race",
   "flag captured": "by capturing the flag", "out of moves": "with the other side out of moves",
+  "bare king": "by baring the king",
 };
 
 function outcomeText(g) {

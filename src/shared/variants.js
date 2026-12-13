@@ -143,6 +143,16 @@ const VARIANTS = [
   // no handicap. LorFish weighs its abilities at its root. Casual while new.
   { key: 'elemental', label: 'Elemental Chess', standardSetup: false, reviewable: false, rateable: false,
     materialBadges: true, moveBadges: true, bot: true, freeSetup: true },
+  // Chess as played in Persia and the Arab world a thousand years ago: a ferz
+  // for the queen (one step diagonally), an alfil for each bishop (a jump of
+  // two diagonally), pawns that step one square and promote to a ferz, no
+  // castling, and a stalemate or a bare king loses (chess.js isShatranj).
+  // The ferz and alfil keep the queen's and bishop's letters and pictures.
+  // Its own start, SHATRANJ_START in chess.js, the ordinary setup without
+  // castling rights (a test holds them together), so no handicap. The
+  // material badges count a queen as nine, so they're off. Casual while new.
+  { key: 'shatranj', label: 'Shatranj', standardSetup: false, reviewable: false, rateable: false,
+    materialBadges: false, moveBadges: true, bot: true, startFen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w - - 0 1' },
   // Two boards, two teams of two: a capture goes to the partner on the other
   // board (src/shared/bughouse.js, src/game/matches.js). `teams` keeps it out
   // of everything that seats two players — the lobby's pickers, quick match,

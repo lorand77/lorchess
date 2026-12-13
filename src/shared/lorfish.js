@@ -6,6 +6,11 @@
 const LorFish = {
   // Same piece values and PSTs as the Python (sunfish-derived).
   pieceValues: { p: 100, n: 280, b: 320, r: 479, q: 929, k: 0 },
+  // Shatranj: the same letters for weaker pieces. A ferz (q) steps one square
+  // diagonally and an alfil (b) reaches only 8 squares all game, so each is
+  // worth little more than a pawn; the rook is king of that board.
+  shatranjValues: { p: 100, n: 280, b: 110, r: 479, q: 150, k: 0 },
+  valuesOf(chess) { return chess.isShatranj ? this.shatranjValues : this.pieceValues; },
   pst: {
     p: [
         0,   0,   0,   0,   0,   0,   0,   0,
@@ -141,8 +146,9 @@ const LorFish = {
   // and the depth bump below — by construction, never fires in the middlegame.
   isLoneKingMate(chess) {
     // Horde: White has no king to herd with, or to herd. Racing Kings and
-    // Capture the Flag have no mate to drive at.
-    if (chess.isHorde || chess.isRacingKings || chess.isCaptureFlag || chess.isHidden) return null;
+    // Capture the Flag have no mate to drive at, nor Shatranj, where a bare
+    // king has already lost.
+    if (chess.isHorde || chess.isRacingKings || chess.isCaptureFlag || chess.isHidden || chess.isShatranj) return null;
     let wPieces = 0, bPieces = 0;
     let wMajor = 0, bMajor = 0;
     let wPawns = 0, bPawns = 0;
@@ -242,8 +248,9 @@ const LorFish = {
       // Atomic: a capture costs the capturer, so it ranks by its blast.
       if (chess.isAtomic && victim) s += this.blastGain(chess, m) * 10;
       else if (victim && attacker) {
-        s += (this.pieceValues[victim.t] || 0) * 10;
-        s -= (this.pieceValues[attacker.t] || 0) / 100 | 0;
+        const values = this.valuesOf(chess);
+        s += (values[victim.t] || 0) * 10;
+        s -= (values[attacker.t] || 0) / 100 | 0;
       }
       if (m.promo) s += 8000;
       // Fog of War and Capture the Flag: taking the king wins, so it is
@@ -435,6 +442,7 @@ const LorFish = {
     const lk = this.isLoneKingMate(chess);
     const phase = this.gamePhase(chess);   // 0..24
     const eg = 24 - phase;
+    const values = this.valuesOf(chess);
     let score = 0;
     for (let sq = 0; sq < 64; sq++) {
       const p = chess.squares[sq];
@@ -452,7 +460,7 @@ const LorFish = {
       const egTable = this.pstEnd[p.t];
       const egPst = egTable ? egTable[idx] : mgPst;
       const pstVal = ((mgPst * phase + egPst * eg) / 24) | 0;
-      let v = this.pieceValues[p.t] + pstVal;
+      let v = values[p.t] + pstVal;
       if (p.t === 'p' && this.isPassedPawn(chess, sq, p.c)) {
         const adv = p.c === W ? (sq >> 3) : 7 - (sq >> 3);
         const base = this.passedPawnBonus[adv];
@@ -699,8 +707,9 @@ const LorFish = {
       const bar = quiet.length ? Math.max(...quiet.map((e) => e.raw)) : -Infinity;
       const free = pool.filter((e) => {
         const victim = e.move.capture && !e.move.enpassant ? chess.squares[e.move.to] : null;
-        const value = victim ? this.pieceValues[victim.t] : 0;
-        return value >= this.pieceValues.n && e.raw - bar >= value * this.FREE_SHARE;
+        const values = this.valuesOf(chess);
+        const value = victim ? values[victim.t] : 0;
+        return value >= values.n && e.raw - bar >= value * this.FREE_SHARE;
       });
       if (free.length && rng() < o.grab) return free.reduce((a, b) => (b.raw > a.raw ? b : a));
     }

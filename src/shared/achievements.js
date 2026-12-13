@@ -124,6 +124,8 @@ const ACHIEVEMENTS = [
     desc: "Win {n} Duck Chess games.", tiers: [1, 10, 50] },
   { key: "elemental_wins", name: "Elementalist", icon: "🌀", group: "formats",
     desc: "Win {n} Elemental Chess games.", tiers: [1, 10, 50] },
+  { key: "shatranj_wins", name: "Elephant Walk", icon: "🐘", group: "formats",
+    desc: "Win {n} Shatranj games.", tiers: [1, 10, 50] },
   { key: "bughouse_wins", name: "Tag Team", icon: "🤝", group: "formats",
     desc: "Win {n} Bughouse games.", tiers: [1, 10, 50] },
   { key: "fourplayer_wins", name: "Four Corners", icon: "🍀", group: "formats",

@@ -376,6 +376,8 @@ function pieceImgSrc(piece) {
 }
 
 const PIECE_VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0, m: 0, s: 0 };
+// Shatranj's ferz and alfil borrow the queen's and bishop's letters.
+const SHATRANJ_VAL = { p: 1, n: 3, b: 1, r: 5, q: 2, k: 0 };
 const CAPTURE_ORDER = ['p', 'n', 'b', 'r', 'q'];
 
 function renderCaptured() {
@@ -414,13 +416,14 @@ function renderCaptured() {
   byBlack.sort(sortFn);
 
   let whiteMat = 0, blackMat = 0;
+  const values = chess.isShatranj ? SHATRANJ_VAL : PIECE_VAL;
   if (taken) {
-    for (const p of byBlack) whiteMat -= PIECE_VAL[p.t];
-    for (const p of byWhite) blackMat -= PIECE_VAL[p.t];
+    for (const p of byBlack) whiteMat -= values[p.t];
+    for (const p of byWhite) blackMat -= values[p.t];
   } else for (const p of chess.squares || chess.board.values()) {
     if (!p || p.t === 's') continue;   // (an Elemental Chess stone is nobody's)
-    if (p.c === W) whiteMat += PIECE_VAL[p.t];
-    else           blackMat += PIECE_VAL[p.t];
+    if (p.c === W) whiteMat += values[p.t];
+    else           blackMat += values[p.t];
   }
   // In Antichess the side with less material is the one doing well, so a
   // "+4" would mislead: show what was taken, but no count. In Fog of War the
@@ -868,8 +871,15 @@ function render() {
       // Racing Kings: a king on the eighth rank, or both.
       const race = chess.raceOutcome();
       s += race === 'draw' ? ' — Both kings reached the eighth rank' : ` — ${race === W ? 'White' : 'Black'} wins the race!`;
+    } else if (chess.isShatranj && chess.bareKingWinner()) {
+      // Shatranj: a bare king has lost.
+      const winner = chess.bareKingWinner();
+      s += ` — ${winner === W ? 'White' : 'Black'} wins: ${winner === W ? 'Black' : 'White'}'s king is bare!`;
     } else if (chess.isCheckmate()) {
       s += ` — ${chess.turn === W ? 'Black' : 'White'} wins!`;
+    } else if (chess.isShatranj && chess.isStalemate()) {
+      // Shatranj: the stalemated side has lost.
+      s += ` — ${chess.turn === W ? 'Black' : 'White'} wins by stalemate!`;
     } else if (chess.isStalemate()) {
       s += ' — Stalemate';
     } else if (chess.isInsufficientMaterial()) {
@@ -1056,7 +1066,8 @@ function premoveTargets(sq) {
       // A double step from the starting rank — the outermost rank in Pawn Wars,
       // and in Horde White's first rank as well as its second.
       const startRank = chess.isPawnWars ? (piece.c === W ? 0 : 7) : (piece.c === W ? 1 : 6);
-      if (r === startRank || (chess.isHorde && piece.c === W && r === 0)) add(f, r + 2 * dir);
+      // (Never in Shatranj.)
+      if (!chess.isShatranj && (r === startRank || (chess.isHorde && piece.c === W && r === 0))) add(f, r + 2 * dir);
       add(f - 1, r + dir);
       add(f + 1, r + dir);
       break;
@@ -1064,9 +1075,16 @@ function premoveTargets(sq) {
     case 'n':
       for (const [df, dr] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) add(f + df, r + dr);
       break;
-    case 'b': for (const [df, dr] of diag) ray(df, dr); break;
+    // Shatranj: the alfil jumps two squares diagonally, the ferz steps one.
+    case 'b':
+      if (chess.isShatranj) for (const [df, dr] of diag) add(f + 2 * df, r + 2 * dr);
+      else for (const [df, dr] of diag) ray(df, dr);
+      break;
     case 'r': for (const [df, dr] of ortho) ray(df, dr); break;
-    case 'q': for (const [df, dr] of diag.concat(ortho)) ray(df, dr); break;
+    case 'q':
+      if (chess.isShatranj) for (const [df, dr] of diag) add(f + df, r + dr);
+      else for (const [df, dr] of diag.concat(ortho)) ray(df, dr);
+      break;
     case 'k': {
       // Capture the Flag: the flag never moves.
       if (chess.isCaptureFlag) break;
@@ -1194,7 +1212,8 @@ function attemptMove(from, to, viaDrag) {
     moves.find(m => m.castle && m.to === to);
   if (!candidate) return false;
   const piece = chess.squares[from];
-  if (piece && piece.t === 'p' && (rankOf(to) === 0 || rankOf(to) === 7)) {
+  // A Shatranj pawn can only become a ferz: nothing to ask.
+  if (piece && piece.t === 'p' && (rankOf(to) === 0 || rankOf(to) === 7) && !chess.isShatranj) {
     selected = from;
     legalFromSelected = moves;
     promotionPending = { from, to, viaDrag: !!viaDrag };

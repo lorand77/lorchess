@@ -189,6 +189,7 @@ ResultCard.HOW = {
   "race drawn": "both kings home",
   "flag captured": "flag captured",
   "out of moves": "out of moves",
+  "bare king": "the king bared",
   "on the other board": "on the other board",
   aborted: "aborted",
 };

@@ -9,7 +9,7 @@ const {
   VARIANTS, VARIANTS_BY_KEY, resolveVariant, variantLabel, usesStandardSetup, isReviewable, isRateable,
   hasMaterialBadges, hasMoveBadges, hasBot, isTeamGame, isFreeForAll, isFourPlayer, hasSeatBots, startOf,
 } = require("../../src/shared/variants");
-const { PAWN_WARS_START, ANTICHESS_START, HORDE_START, RACING_KINGS_START } = require("../../src/shared/chess");
+const { PAWN_WARS_START, ANTICHESS_START, HORDE_START, RACING_KINGS_START, SHATRANJ_START } = require("../../src/shared/chess");
 const { InfiniteChess } = require("../../src/shared/infiniteChess");
 const { createEngine } = require("../../src/shared/engines");
 const { FourPlayer } = require("../../src/shared/fourPlayer");
@@ -43,7 +43,7 @@ describe("variant catalogue", () => {
         continue;
       }
       const rules = new Chess().setVariant(v.key).variant;
-      const expected = ["atomic", "pawnwars", "crazyhouse", "antichess", "kingofthehill", "threecheck", "horde", "racingkings", "gambling", "handbrainduel", "fog", "shadow", "captureflag", "hidden", "fortress", "duck", "elemental", "bughouse"].includes(v.key) ? v.key : "standard";
+      const expected = ["atomic", "pawnwars", "crazyhouse", "antichess", "kingofthehill", "threecheck", "horde", "racingkings", "gambling", "handbrainduel", "fog", "shadow", "captureflag", "hidden", "fortress", "duck", "elemental", "shatranj", "bughouse"].includes(v.key) ? v.key : "standard";
       assert.equal(rules, expected, v.key);
     }
   });
@@ -98,6 +98,7 @@ describe("variant catalogue", () => {
     assert.equal(startOf("threecheck"), null, "the ordinary setup, no checks given");
     assert.equal(startOf("horde"), HORDE_START);
     assert.equal(startOf("racingkings"), RACING_KINGS_START);
+    assert.equal(startOf("shatranj"), SHATRANJ_START);
     assert.equal(startOf("hidden"), "setup", "the players set up their own");
     assert.equal(startOf("fortress"), "setup");
     assert.equal(startOf("infinite"), new InfiniteChess().fen(), "the Classical setup, in ICN");
@@ -123,14 +124,14 @@ describe("variant catalogue", () => {
   });
 
   test("only the variants still new are casual-only", () => {
-    const casual = ["crazyhouse", "antichess", "kingofthehill", "threecheck", "horde", "racingkings", "gambling", "handbrainduel", "fog", "shadow", "captureflag", "hidden", "fortress", "duck", "elemental", "bughouse", "fourplayer", "fourplayer_ffa", "infinite"];
+    const casual = ["crazyhouse", "antichess", "kingofthehill", "threecheck", "horde", "racingkings", "gambling", "handbrainduel", "fog", "shadow", "captureflag", "hidden", "fortress", "duck", "elemental", "shatranj", "bughouse", "fourplayer", "fourplayer_ffa", "infinite"];
     for (const v of VARIANTS) assert.equal(isRateable(v.key), !casual.includes(v.key), v.key);
     assert.equal(isRateable("nope"), true, "unknown means standard");
   });
 
   test("material badges are off where material doesn't mean what it usually does", () => {
     for (const v of VARIANTS) {
-      assert.equal(hasMaterialBadges(v.key), !["crazyhouse", "antichess", "horde", "fortress", "bughouse", "fourplayer", "fourplayer_ffa", "infinite"].includes(v.key), v.key);
+      assert.equal(hasMaterialBadges(v.key), !["crazyhouse", "antichess", "horde", "fortress", "shatranj", "bughouse", "fourplayer", "fourplayer_ffa", "infinite"].includes(v.key), v.key);
     }
     assert.equal(hasMaterialBadges("nope"), true, "unknown means standard");
   });
