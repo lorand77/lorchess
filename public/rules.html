@@ -382,6 +382,21 @@
     </ul>
   </section>
 
+  <section class="rules-section" id="rules-rifle" data-key="rifle" role="tabpanel" hidden>
+    <h2>Rifle Chess</h2>
+    <p class="rules-glance"></p>
+    <p>Standard chess, except that a capture is a shot: the piece that captures stays where it is.</p>
+    <ul>
+      <li><strong>The shot:</strong> a piece captures anything it could capture in ordinary chess, but instead of moving onto the square it shoots: the captured piece is removed and the shooter stays on its own square. A line on the board shows the shot. Moves are written as usual, so <code>Bxe5</code> is a bishop shooting what was on e5 without moving.</li>
+      <li><strong>Defending is different:</strong> since the shooter never moves, it can't be recaptured on the square it shot at. A defended piece is no safer than an undefended one, and a pinned piece can still shoot along the line of the pin.</li>
+      <li><strong>The king shoots too,</strong> and can take an adjacent piece even when that piece is defended, since the king stays where it is. It still may not move onto an attacked square, or be left in check.</li>
+      <li><strong>Pawns</strong> shoot diagonally forward as they would capture, and stay put. A pawn promotes only by stepping onto the last rank, never by shooting. En passant is a shot at the pawn that just moved two squares past.</li>
+      <li><strong>Castling</strong> works as usual. A shot is still a move: a king or rook that has shot can no longer castle.</li>
+      <li>Check, checkmate, stalemate and the draws work as in standard chess.</li>
+      <li><strong>Out of time:</strong> a loss, unless your opponent could never mate: then a draw.</li>
+    </ul>
+  </section>
+
   <section class="rules-section" id="rules-bughouse" data-key="bughouse" role="tabpanel" hidden>
     <h2>Bughouse</h2>
     <p class="rules-glance"></p>

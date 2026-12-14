@@ -72,7 +72,8 @@ class Chess {
     // side must move after its move, blocking every piece; 'elemental' gives
     // each side three abilities it may use before a move, paid for in energy;
     // 'shatranj' is chess as played a thousand years ago, with a weak queen
-    // and bishop, and a bare king that loses; 'bughouse' is one board
+    // and bishop, and a bare king that loses; 'rifle' has a capturing piece
+    // shoot its target and stay where it stands; 'bughouse' is one board
     // of a two-board team game, its captures passed to a partner. Set it with
     // setVariant(), then reset() or loadFen(): those two deliberately leave the
     // rules alone, so loading a position never silently changes them, and they
@@ -82,7 +83,7 @@ class Chess {
   }
 
   setVariant(name) {
-    this.variant = ['atomic', 'pawnwars', 'crazyhouse', 'antichess', 'kingofthehill', 'threecheck', 'horde', 'racingkings', 'gambling', 'handbrainduel', 'fog', 'shadow', 'captureflag', 'hidden', 'fortress', 'duck', 'elemental', 'shatranj', 'bughouse'].includes(name) ? name : 'standard';
+    this.variant = ['atomic', 'pawnwars', 'crazyhouse', 'antichess', 'kingofthehill', 'threecheck', 'horde', 'racingkings', 'gambling', 'handbrainduel', 'fog', 'shadow', 'captureflag', 'hidden', 'fortress', 'duck', 'elemental', 'shatranj', 'rifle', 'bughouse'].includes(name) ? name : 'standard';
     // Elemental Chess's state comes with the rules, so a board asked about
     // before its position is loaded still answers (the usual drafts).
     if (this.turn) this.resetElements(Chess.standardSetup('elemental'), Chess.standardSetup('elemental'), this.turn === W ? 1 : 0, this.turn === B ? 1 : 0);
@@ -1134,6 +1135,13 @@ class Chess {
   // and pictures of the queen and bishop: q and b.
   get isShatranj() { return this.variant === 'shatranj'; }
 
+  // Rifle Chess: a capture is a shot. The piece that captures stays where it
+  // stands and its target is removed, en passant too; a pawn that shoots onto
+  // the last rank stays a pawn where it was. Otherwise ordinary chess. A shot
+  // is still a move by that piece, so a king or rook that shoots gives up
+  // its castling as if it had moved.
+  get isRifle() { return this.variant === 'rifle'; }
+
   // Shatranj: the colour that has won by baring the other king, or null.
   // A side whose king is bared has its one move to bare the other's back (a
   // draw: both kings bare is dead material); if it can't, or doesn't, it has
@@ -1652,7 +1660,8 @@ class Chess {
         const to = sqIdx(nf, nr);
         const tgt = this.squares[to];
         if (tgt && tgt.c === them) {
-          if (rankOf(to) === promoRank) {
+          // Rifle Chess: a pawn that shoots never reaches the last rank.
+          if (rankOf(to) === promoRank && !this.isRifle) {
             for (const p of promos) add(to, { promo: p, capture: true });
           } else {
             add(to, { capture: true });
@@ -2082,6 +2091,10 @@ class Chess {
       this.squares[rookFrom] = null;
       this.squares[sqIdx(m.castle === 'K' ? 6 : 2, r)] = piece;
       this.squares[sqIdx(m.castle === 'K' ? 5 : 3, r)] = rook;
+    } else if (this.isRifle && captured) {
+      // Rifle Chess: the target goes, the shooter stays.
+      histEntry.shot = true;
+      this.squares[m.enpassant ? sqIdx(fileOf(m.to), rankOf(m.from)) : m.to] = null;
     } else {
       this.squares[m.from] = null;
       let landed = piece;
@@ -2230,6 +2243,8 @@ class Chess {
     if (m.drop) {
       this.squares[m.to] = null;
       this.pockets[h.turn][m.drop]++;
+    } else if (h.shot) {
+      this.squares[m.enpassant ? sqIdx(fileOf(m.to), rankOf(m.from)) : m.to] = h.captured;
     } else if (m.castle) {
       const r = rankOf(m.from);
       const kingTo = sqIdx(m.castle === 'K' ? 6 : 2, r);

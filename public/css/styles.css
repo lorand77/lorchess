@@ -495,6 +495,17 @@ html[data-piece-set="lorchess"] .mini-square img { width: 100%; height: 100%; }
 .square.animating { z-index: 1; }
 /* Fading copy of a captured piece, shown under the arriving capturer. */
 .square img.ghost { position: absolute; }
+/* Rifle Chess: the line of a shot, from the shooter's centre to its target's. */
+.shot-line {
+  position: absolute;
+  height: 3px;
+  margin-top: -1.5px;
+  transform-origin: 0 50%;
+  background: #e8b030;
+  box-shadow: 0 0 4px #e8b030;
+  pointer-events: none;
+  z-index: 2;
+}
 .hint {
   position: absolute;
   width: calc(var(--sq) * 0.3); height: calc(var(--sq) * 0.3);

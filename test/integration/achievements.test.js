@@ -361,6 +361,8 @@ describe("aggregate achievements", () => {
     assert.ok(has(keys, "racingkings_wins") && lacks(keys, "every_variant"), keys);
     keys = win("shatranj", SHATRANJ_START, ["e2e3", "e7e6"]);
     assert.ok(has(keys, "shatranj_wins") && lacks(keys, "every_variant"), keys);
+    keys = win("rifle");
+    assert.ok(has(keys, "rifle_wins") && lacks(keys, "every_variant"), keys);
     // A win against LorFish is a standard win too.
     const ai = recordGame({
       white: me.id, black: lorfishId(), mode: "ai", aiColor: "b", aiLevel: "beginner",

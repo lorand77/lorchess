@@ -153,6 +153,13 @@ const VARIANTS = [
   // material badges count a queen as nine, so they're off. Casual while new.
   { key: 'shatranj', label: 'Shatranj', standardSetup: false, reviewable: false, rateable: false,
     materialBadges: false, moveBadges: true, bot: true, startFen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w - - 0 1' },
+  // Ordinary chess, but a capture is a shot: the piece that captures stays
+  // where it stands and its target is removed (chess.js isRifle). A pawn
+  // that shoots onto the last rank doesn't promote. Opens from the standard
+  // setup and a handicap leaves the rule alone. No review (Stockfish plays
+  // ordinary chess). Casual while new.
+  { key: 'rifle', label: 'Rifle Chess', standardSetup: true, reviewable: false, rateable: false,
+    materialBadges: true, moveBadges: true, bot: true },
   // Two boards, two teams of two: a capture goes to the partner on the other
   // board (src/shared/bughouse.js, src/game/matches.js). `teams` keeps it out
   // of everything that seats two players — the lobby's pickers, quick match,

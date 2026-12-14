@@ -219,6 +219,30 @@ window.GridBoardView = (function () {
         }
       }
 
+      // Rifle Chess: a shot is a line from the shooter to its target, which
+      // fades as the target does; nothing slides.
+      if (anim.shot) {
+        const fromEl = sqEl(anim.shot.from);
+        const toEl = sqEl(anim.shot.to);
+        if (fromEl && toEl) {
+          const box = boardEl.getBoundingClientRect();
+          const a = fromEl.getBoundingClientRect();
+          const b = toEl.getBoundingClientRect();
+          const x1 = a.left + a.width / 2 - box.left, y1 = a.top + a.height / 2 - box.top;
+          const dx = b.left + b.width / 2 - box.left - x1, dy = b.top + b.height / 2 - box.top - y1;
+          const line = document.createElement('div');
+          line.className = 'shot-line';
+          line.style.left = x1 + 'px';
+          line.style.top = y1 + 'px';
+          line.style.width = Math.hypot(dx, dy) + 'px';
+          line.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`;
+          boardEl.appendChild(line);
+          const fade = line.animate([{ opacity: 1 }, { opacity: 0 }], { duration: MOVE_ANIM_MS, easing: 'ease-in' });
+          fade.currentTime = elapsed;
+          fade.finished.then(() => line.remove(), () => {});
+        }
+      }
+
       // The captured piece stays visible under the arriving piece and fades
       // out, rather than blinking away before the capturer has landed.
       if (anim.captured) {

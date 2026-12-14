@@ -9,7 +9,7 @@ repo are in `docs/CLAUDE.md`.
 LorChess is a chess web app. Signed-in users play **LorFish** (the built-in
 engine) or **each other in real time**, with server-side clocks and Elo, in
 standard chess, Chess960, Atomic, Pawn Wars, Crazyhouse, Antichess, King of
-the Hill, Three-check, Horde, Racing Kings, Gambling Madness, Hand and Brain Duel, Fog of War, Shadow Chess, Capture the Flag, Hidden Armies, Hidden Fortress, Duck Chess, Shatranj or infinite chess, on a board with no edges, and in
+the Hill, Three-check, Horde, Racing Kings, Gambling Madness, Hand and Brain Duel, Fog of War, Shadow Chess, Capture the Flag, Hidden Armies, Hidden Fortress, Duck Chess, Shatranj, Rifle Chess or infinite chess, on a board with no edges, and in
 teams of two: Bughouse and four-player chess. Around the games: puzzles, an
 analysis board, achievements, friends, a leaderboard, spectating, in-game chat
 and a promo-code membership. Node.js + SQLite on the server, vanilla JS in the
@@ -31,7 +31,7 @@ browser, no build step.
 `src/shared/chess.js` is a framework-agnostic `Chess` class: move generation,
 legality, FEN, SAN, draw/mate detection, Chess960 castling from arbitrary
 squares, and the Atomic, Pawn Wars, Crazyhouse, Antichess, King of the Hill,
-Three-check, Horde, Racing Kings, Gambling Madness, Hand and Brain Duel, Fog of War, Shadow Chess, Capture the Flag, Hidden Armies, Hidden Fortress, Duck Chess, Shatranj and Bughouse rule sets.
+Three-check, Horde, Racing Kings, Gambling Madness, Hand and Brain Duel, Fog of War, Shadow Chess, Capture the Flag, Hidden Armies, Hidden Fortress, Duck Chess, Shatranj, Rifle Chess and Bughouse rule sets.
 Infinite chess, whose board has no edges, has an engine of its own,
 `src/shared/infiniteChess.js`; `src/shared/engines.js` gives each game the one
 its variant needs. Four-player chess has a third, `src/shared/fourPlayer.js`. `src/shared/lorfish.js` is **LorFish**, a synchronous search
@@ -278,6 +278,25 @@ the ferz as 2 and the alfil as 1. A promotion needs no dialog, as it can only
 be to a ferz. The material badges count a queen as nine, so they're off, and a
 ferz or alfil mate isn't a queen or bishop mate for the badges. Casual while
 new; no handicap, no review.
+
+**Rifle Chess** is ordinary chess in which a capture is a shot: the piece
+that captures stays on its square and its target is removed. `makeMove`
+leaves the shooter where it is and marks the history entry `shot`, which
+`undoMove` reads to put the target back; en passant shoots the pawn that
+passed. A pawn that shoots onto the last rank stays a pawn, so a pawn's
+capture onto it has no promotion. Everything else is the usual chess: the
+squares a piece attacks are the ones it could shoot, so check, mate,
+castling through check and dead material need nothing new. A king may shoot
+a defended piece next to it, since it never stands on that square, and a
+pinned piece may shoot along its pin. A shot is still a move by its piece,
+so a king or rook that shoots gives up castling. Moves are written as
+usual: `Bxe5` is a bishop shooting e5 and staying put. LorFish needed no
+change: it has no static exchange shortcut, and its capture search makes
+each capture, so it sees that a shooter can't be taken back. The game page
+draws a shot as a line from the shooter to its target (`shot` in the move
+animation, `.shot-line`), with the target fading; nothing slides, and the
+promotion dialog opens only for a move that has one. It opens from the
+standard setup and takes a handicap; casual while new; no review.
 
 **Gambling Madness** is ours: ordinary chess, but each turn the side to move is
 dealt a piece type at random and may move only a piece of that type (castling
@@ -2285,7 +2304,8 @@ in the member's browser, so reviews cost the server nothing.
 
 Only Standard and Chess960 are reviewable (`reviewable` in `variants.js`);
 Stockfish does not know the Atomic, Pawn Wars, Crazyhouse, Antichess, King of
-the Hill, Three-check, Horde, Racing Kings, Shatranj or infinite-chess rules.
+the Hill, Three-check, Horde, Racing Kings, Shatranj, Rifle Chess or
+infinite-chess rules.
 
 ## The result card
 

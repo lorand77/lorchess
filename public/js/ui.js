@@ -608,7 +608,8 @@ function resetSoundState() {
 // says it has finished.
 const reducedMotion = window.matchMedia
   && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-// { start, pieces: [{from, to}], captured: {sq, piece} | null, dropped: sq | undefined }
+// { start, pieces: [{from, to}], captured: {sq, piece} | null, dropped: sq | undefined,
+//   shot: {from, to} | undefined }
 let moveAnim = null;
 
 // A move made by dragging needs no slide: the user carried the piece there
@@ -622,6 +623,21 @@ function planMoveAnimation(move) {
   const dragged = noAnimMove
     && sameSquare(noAnimMove.from, move.from) && sameSquare(noAnimMove.to, move.to);
   noAnimMove = null; // one move only; never let a stale flag outlive it
+  // Rifle Chess: a capture is a shot, the shooter never leaves its square,
+  // so it shows the same however the move was made: a line, and the target
+  // fading.
+  if (chess.isRifle && (move.capture || move.enpassant)) {
+    if (reducedMotion) { moveAnim = null; return; }
+    const capSq = move.enpassant ? sqIdx(fileOf(move.to), rankOf(move.from)) : move.to;
+    const capPiece = chess.squares[capSq];
+    moveAnim = {
+      start: performance.now(),
+      pieces: [],
+      captured: capPiece ? { sq: capSq, piece: capPiece } : null,
+      shot: { from: move.from, to: capSq },
+    };
+    return;
+  }
   if (dragged) {
     moveAnim = null;
     return;
@@ -678,6 +694,8 @@ function planUndoAnimation(moves) {
       if (move.castle) pieces.push({ from: key(move.castle.rookTo), to: key(move.castle.rookFrom) });
       continue;
     }
+    // Rifle Chess: a shot moved nothing.
+    if (chess.isRifle && (move.capture || move.enpassant)) continue;
     pieces.push({ from: move.to, to: move.from });
     if (move.castle) {
       const home = rankOf(move.from);
@@ -1212,8 +1230,9 @@ function attemptMove(from, to, viaDrag) {
     moves.find(m => m.castle && m.to === to);
   if (!candidate) return false;
   const piece = chess.squares[from];
-  // A Shatranj pawn can only become a ferz: nothing to ask.
-  if (piece && piece.t === 'p' && (rankOf(to) === 0 || rankOf(to) === 7) && !chess.isShatranj) {
+  // A Shatranj pawn can only become a ferz: nothing to ask. A Rifle Chess
+  // pawn that shoots onto the last rank stays where it is, a pawn.
+  if (piece && piece.t === 'p' && candidate.promo && !chess.isShatranj) {
     selected = from;
     legalFromSelected = moves;
     promotionPending = { from, to, viaDrag: !!viaDrag };
