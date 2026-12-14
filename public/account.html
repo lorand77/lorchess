@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LorChess — Your account</title>
+<link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
+<link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+<div class="auth-card">
+  <img class="auth-logo" src="/assets/logo.svg" alt="">
+  <h1>LorChess</h1>
+
+  <form id="forgotForm" hidden>
+    <p class="tagline">Forgot your password? Enter your username. If the account has a confirmed email, a link to choose a new password goes there.</p>
+    <label for="forgotUser">Username</label>
+    <input id="forgotUser" type="text" autocomplete="username" minlength="3" maxlength="20" required>
+    <div class="auth-actions">
+      <button type="submit" class="primary">Send the link</button>
+    </div>
+  </form>
+
+  <form id="resetForm" hidden>
+    <p class="tagline">Choose a new password.</p>
+    <label for="newPassword">New password</label>
+    <input id="newPassword" type="password" autocomplete="new-password" minlength="6" maxlength="128" required>
+    <label for="newPassword2">Again</label>
+    <input id="newPassword2" type="password" autocomplete="new-password" minlength="6" maxlength="128" required>
+    <div class="auth-actions">
+      <button type="submit" class="primary">Set the password</button>
+    </div>
+  </form>
+
+  <p class="tagline" id="confirmNote" hidden>Confirming your email…</p>
+
+  <div class="auth-error" id="error"></div>
+  <div class="auth-msg" id="message"></div>
+  <p class="auth-forgot" id="noMail" hidden>Reset by email isn't set up yet. Email
+    <a href="mailto:lorchess@lorand77.dev">lorchess@lorand77.dev</a> with your username instead.</p>
+  <p class="auth-forgot"><a href="/login.html">Back to sign in</a></p>
+</div>
+
+<script src="/js/account.js"></script>
+</body>
+</html>

@@ -1,7 +1,9 @@
 "use strict";
 
 // Drives login.html: posts to /api/login or /api/register, then redirects into
-// the app on success. On 4xx it shows the server's error message.
+// the app on success. On 4xx it shows the server's error message. The email
+// field, optional and only sent when registering, shows where the server can
+// send email (a confirmation link goes to it).
 
 const form = document.getElementById("authForm");
 const usernameEl = document.getElementById("username");
@@ -10,6 +12,12 @@ const loginBtn = document.getElementById("loginBtn");
 const registerBtn = document.getElementById("registerBtn");
 const errorEl = document.getElementById("error");
 const messageEl = document.getElementById("message");
+const emailEl = document.getElementById("email");
+
+fetch("/api/account/options", { credentials: "same-origin" })
+  .then((r) => (r.ok ? r.json() : null))
+  .then((o) => { if (o && o.mail) document.getElementById("emailField").hidden = false; })
+  .catch(() => { /* the form works without it */ });
 
 // Where to go once authenticated — the lobby (the realtime hub).
 const AFTER_AUTH = "/lobby.html";
@@ -39,7 +47,8 @@ async function submit(endpoint) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "same-origin",
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify(endpoint === "/api/register" && emailEl.value.trim()
+        ? { username, password, email: emailEl.value.trim() } : { username, password }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {

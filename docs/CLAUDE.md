@@ -34,6 +34,8 @@ under `src/game/`, `src/shared/` or `public/js/ui.js`.
   an ordinary room with four colours. `src/game/again.js` plays a team game
   again with everyone who was at it. `src/game/ratings.js` holds a player's rating in each
   rated variant (Standard's is `users.rating`).
+  `src/account/` holds the optional email and the password reset by email
+  (`mailer.js` sends through Resend or Brevo's HTTP API).
   `src/log.js` is the logger; `src/health.js` answers
   `GET /health` for the uptime check, ahead of the session middleware.
 - `src/shared/` — engine and catalogues loaded by browser, Web Worker and Node

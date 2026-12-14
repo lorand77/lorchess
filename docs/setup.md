@@ -129,7 +129,9 @@ chmod 600 .env
 - `NODE_ENV=production` — the session cookie then only works over HTTPS, so
   the site must be reached through Caddy, not port 3000.
 
-Everything else has a default; see `src/config.js`.
+Everything else has a default; see `src/config.js`. Email for password
+resets (`MAIL_PROVIDER`, `MAIL_API_KEY`, `MAIL_FROM`, `APP_URL`) is optional
+and set up later: "email" in `operations.md`.
 
 ## run the app (pm2)
 

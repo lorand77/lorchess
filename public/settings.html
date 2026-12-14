@@ -110,6 +110,18 @@
         <button type="button" id="resetAllBtn" class="danger">Reset everything</button>
       </div>
       <p id="settingsMsg" class="settings-msg"></p>
+
+      <section class="panel" id="account" hidden>
+        <h2>Email</h2>
+        <p class="muted small">Optional, and only for resetting your password if you forget it. Nobody else sees it, and LorChess sends nothing else to it.</p>
+        <p class="small" id="emailStatus"></p>
+        <form id="emailForm" class="email-form">
+          <input type="email" id="emailInput" autocomplete="email" maxlength="254" placeholder="you@example.com" aria-label="Email">
+          <button type="submit" id="emailSave">Send a confirmation link</button>
+          <button type="button" id="emailRemove" class="danger" hidden>Remove</button>
+        </form>
+        <p class="settings-msg" id="emailMsg"></p>
+      </section>
     </div>
   </div>
 </div>
@@ -120,5 +132,6 @@
 <script src="/js/theme.js"></script>
 <script src="/js/dealWheel.js"></script>
 <script src="/js/settings.js"></script>
+<script src="/js/emailSettings.js"></script>
 </body>
 </html>

@@ -20,6 +20,7 @@ const puzzleRoutes = require("./puzzles/routes");
 const membershipRoutes = require("./membership/routes");
 const statsRoutes = require("./stats/routes");
 const achievementRoutes = require("./achievements/routes");
+const accountRoutes = require("./account/routes");
 const { attachSockets } = require("./game/socket");
 const { health } = require("./health");
 
@@ -128,6 +129,7 @@ function createServer() {
   api("/api/membership", membershipRoutes);
   api("/api/stats", statsRoutes);
   api("/api/achievements", achievementRoutes);
+  api("/api/account", accountRoutes);
 
   // --- Static assets ---
   // Single source of truth for the engine: chess.js / lorfish.js live only in

@@ -1,8 +1,8 @@
 "use strict";
 
 // `npm run user:password -- <username>` — set a user's password from the
-// command line (ops use: a player forgot theirs, there is no self-service
-// reset flow). Safe to run while the server is up: better-sqlite3 in WAL mode
+// command line (ops use: a player forgot theirs and has no confirmed email
+// for the reset by email in src/account/). Safe to run while the server is up: better-sqlite3 in WAL mode
 // handles the concurrent write.
 //
 // The new password is never taken as an argument, so it does not end up in
@@ -19,8 +19,7 @@ const readline = require("readline");
 const argon2 = require("argon2");
 const config = require("../config");
 
-const MIN_PASSWORD = 6; // keep both in sync with src/auth/routes.js
-const MAX_PASSWORD = 128;
+const { MIN_PASSWORD, MAX_PASSWORD } = require("../auth/passwordPolicy");
 
 function usage(msg) {
   if (msg) console.error("error:", msg);

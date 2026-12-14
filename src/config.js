@@ -70,6 +70,23 @@ module.exports = {
   REGISTER_MAX: intEnv("REGISTER_MAX", 5),
   HASH_MAX_CONCURRENT: intEnv("HASH_MAX_CONCURRENT", 2),
 
+  // Email, for confirming an address and resetting a password (src/account/).
+  // Sent through an email service's HTTP API: MAIL_PROVIDER is "resend" or
+  // "brevo", MAIL_API_KEY its key. Without both, nothing is sent and the
+  // pages say a reset by email isn't available. APP_URL is where the links
+  // in the emails point.
+  MAIL_PROVIDER: process.env.MAIL_PROVIDER || "",
+  MAIL_API_KEY: process.env.MAIL_API_KEY || "",
+  MAIL_FROM: process.env.MAIL_FROM || "LorChess <no-reply@lorand77.dev>",
+  APP_URL: (process.env.APP_URL || `http://localhost:${intEnv("PORT", 3000)}`).replace(/\/+$/, ""),
+  // Limits on what can be sent (src/account/service.js): emails in a day
+  // altogether, kept under the service's free quota so a flood of requests
+  // can't use it up; and reset or email-change requests per client IP within
+  // AUTH_WINDOW_MS. Per account: a reset link every 15 minutes, three a day,
+  // and three confirmation links a day.
+  MAIL_DAILY_MAX: intEnv("MAIL_DAILY_MAX", 90),
+  MAIL_IP_MAX: intEnv("MAIL_IP_MAX", 10),
+
   // Starting puzzle rating for a new account.
   PUZZLE_START_RATING: 1200,
 

@@ -136,6 +136,7 @@ module.exports = {
     "DELETE FROM game_stars WHERE user_id = @id",
     "DELETE FROM user_achievements WHERE user_id = @id",
     "DELETE FROM rating_history WHERE user_id = @id",
+    "DELETE FROM email_tokens WHERE user_id = @id",
     ...[
       "DELETE FROM chat_messages WHERE game_id IN",
       "DELETE FROM moves WHERE game_id IN",
@@ -151,7 +152,7 @@ module.exports = {
   // so nobody can ever register a `deleted-<id>` name.
   scrubDeletedUser: db.prepare(`
     UPDATE users
-       SET username = 'deleted-' || id, password_hash = NULL, prefs = NULL,
+       SET username = 'deleted-' || id, password_hash = NULL, prefs = NULL, email = NULL,
            member_since = NULL, flair = NULL, chat_count = 0, puzzle_current = NULL,
            daily_streak = 0, daily_last_date = NULL, daily_streak_since = NULL, streak_freezes = 0,
            deactivated_at = COALESCE(deactivated_at, datetime('now'))
@@ -643,6 +644,38 @@ module.exports = {
     SELECT COUNT(*) AS n FROM puzzle_attempts
     WHERE user_id = @me AND solved = 1 AND created_at BETWEEN @from AND @to
   `),
+  // --- email and password resets (src/account/) ---
+  getUserEmail: db.prepare("SELECT email FROM users WHERE id = ?"),
+  setUserEmail: db.prepare("UPDATE users SET email = ? WHERE id = ?"),
+  setPasswordHash: db.prepare("UPDATE users SET password_hash = ? WHERE id = ?"),
+  insertEmailToken: db.prepare(`
+    INSERT INTO email_tokens (token_hash, user_id, kind, email, expires_at)
+    VALUES (@hash, @user, @kind, @email, datetime('now', @ttl))
+  `),
+  // A link that still works: unspent and unexpired.
+  liveEmailToken: db.prepare(`
+    SELECT user_id, email FROM email_tokens
+    WHERE token_hash = @hash AND kind = @kind AND spent_at IS NULL AND expires_at > datetime('now')
+  `),
+  // The address a confirmation link is out for, if one still works.
+  pendingEmail: db.prepare(`
+    SELECT email FROM email_tokens
+    WHERE user_id = ? AND kind = 'confirm' AND spent_at IS NULL AND expires_at > datetime('now')
+    ORDER BY created_at DESC, rowid DESC LIMIT 1
+  `),
+  spendEmailTokens: db.prepare(
+    "UPDATE email_tokens SET spent_at = datetime('now') WHERE user_id = @user AND kind = @kind AND spent_at IS NULL"
+  ),
+  // Links sent within @since (an SQLite modifier, '-15 minutes'): for one
+  // account and kind, and for everyone.
+  countEmailTokens: db.prepare(
+    "SELECT COUNT(*) AS n FROM email_tokens WHERE user_id = @user AND kind = @kind AND created_at > datetime('now', @since)"
+  ),
+  countAllEmailTokens: db.prepare(
+    "SELECT COUNT(*) AS n FROM email_tokens WHERE created_at > datetime('now', @since)"
+  ),
+  purgeEmailTokens: db.prepare("DELETE FROM email_tokens WHERE created_at < datetime('now', '-2 days')"),
+
   // --- flair (src/achievements/flair.js): the key and the tier earned ---
   setFlair: db.prepare("UPDATE users SET flair = ? WHERE id = ?"),
   getFlair: db.prepare(`

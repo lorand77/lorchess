@@ -18,7 +18,7 @@ const LEVELS = { silent: 0, error: 1, warn: 2, info: 3, debug: 4 };
 // A field whose name contains one of these words is written as [redacted],
 // whatever the caller passed. A safety net: the rule is not to pass them.
 const SECRET_WORDS = new Set([
-  "password", "hash", "secret", "token", "session", "sid", "cookie", "authorization",
+  "password", "hash", "secret", "token", "session", "sid", "cookie", "authorization", "email",
 ]);
 
 // "password_hash", "sessionID" and "authToken" all name a secret; "side" does not.

@@ -79,12 +79,16 @@ pm2 list                        # lorchess "online"
 All safe while the app runs.
 
 ### changing a password
+
+A player with a confirmed email resets it themselves ("Forgot your password?"
+on the sign-in page; see "email" below). For anyone else:
 ```
 npm run user:password -- <username>
 echo "<new password>" | npm run user:password -- <username>   # non-interactive
 ```
 
 Existing sessions stay logged in; to kick them out, restart with a new `SESSION_SECRET`.
+(A reset by email logs out every session of that account by itself.)
 
 ### deactivating
 ```
@@ -94,14 +98,45 @@ npm run user:reactivate -- <username>
 
 ### deleting
 
-No undo. First make sure the request comes from the account's owner (there is
-no email on file: ask them to prove it from inside the account, e.g. by setting
-their board colours to a value you name).
+No undo. First make sure the request comes from the account's owner: from
+the account's confirmed email if it has one (it is in `users.email`), or
+else ask them to prove it from inside the account, e.g. by setting their
+board colours to a value you name.
 ```
 npm run user:delete -- <username>
 ```
 
 Refuses during a live game: deactivate first, delete after the forfeit.
+
+## email
+
+Confirmation and password-reset emails go through an email service's HTTP
+API (`src/account/mailer.js`): Resend (free: 100 a day) or Brevo (free: 300
+a day). Without one, the pages say a reset by email isn't available and
+players ask you instead (see "changing a password").
+
+Setting it up, once:
+1. Make an account with the service and add the domain `lorand77.dev`.
+2. Add the DNS records it gives you (SPF, DKIM, and a DMARC record if it asks)
+   where the domain's DNS is managed, and wait until the service shows the
+   domain verified. Without them the emails land in spam or are refused.
+3. Make an API key that can only send email.
+4. Add to `~/lorchess/.env`, then `pm2 restart lorchess`:
+   ```
+   MAIL_PROVIDER=resend            # or brevo
+   MAIL_API_KEY=<the key>
+   MAIL_FROM=LorChess <no-reply@lorand77.dev>
+   APP_URL=https://<the site's address>
+   ```
+   `APP_URL` is where the links in the emails point; it must be the public
+   HTTPS address.
+5. Try it: add your own email under Customize, open the link, then use
+   "Forgot your password?" on the sign-in page.
+
+At most `MAIL_DAILY_MAX` emails go out a day (default 90, under Resend's free
+100); past it, requests are answered as usual but nothing is sent. A failed
+send logs `mail.failed` with the service's HTTP status (401: the key; 403 or
+422: usually the domain isn't verified or `MAIL_FROM` isn't on it).
 
 ## backups
 

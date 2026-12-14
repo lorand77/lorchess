@@ -1728,7 +1728,7 @@ page paints in the right colours before the fetch returns.
 - **Deletion** (`npm run user:delete`, `src/db/deleteUser.js`) is built on
   deactivation. The `users` row cannot go, because PvP games, moves and the
   opponents' rating history point at it. So it stays, renamed `deleted-<id>`
-  (a name registration can never produce), stripped of password, preferences
+  (a name registration can never produce), stripped of password, email, preferences
   and membership, and deactivated. Everything that is only the user's is
   deleted in one transaction, games against LorFish included; used promo codes
   keep `redeemed_by`, or they would become valid again. The old name is free
@@ -1745,7 +1745,46 @@ page paints in the right colours before the fetch returns.
   only trustworthy because port 3000 is not reachable except through Caddy.
   State is in memory and a restart clears it. No per-account limit: it would
   let anyone lock a player out by typing their name. Passwords are 6–128
-  characters; a longer one fails login without being verified.
+  characters (`src/auth/passwordPolicy.js`, for every place that sets one); a
+  longer one fails login without being verified.
+- **Email and the reset by email** (`src/account/`). An address is optional
+  (sign-up, or the Email panel in Settings), used for nothing but resets, and
+  counts only once confirmed: a link goes to it, and opening it sets
+  `users.email`; until then a previous address keeps working. "Forgot your
+  password?" asks for the username, never the address (people forget which
+  one they used, and it can't be used to find out whether an address has an
+  account), and always answers the same, whether the account exists, has an
+  address or is over a limit. The email goes out after the answer, so its
+  timing doesn't tell either. Asking changes nothing: the password changes
+  only when the link is opened and a new one chosen, so asking for someone
+  else's reset only sends them an email ("your password hasn't changed").
+  Setting the new password ends every session of the account and closes its
+  sockets (`endSessions`), as a reset is often for an account someone else
+  got into.
+  - *Links* carry a random 256-bit token; `email_tokens` keeps only its
+    SHA-256, the kind, the address and the times. A link works once, a reset
+    link 30 minutes and a confirmation 24 hours, and a newer one of its kind
+    replaces it. A reset link also dies when the owner logs in with the
+    password (they remembered it), when the address changes, or when the
+    account is deactivated. The token goes after `#` in the link
+    (`/account.html#reset=…`), so it never reaches a server or proxy log or
+    another site as a Referer; the page posts it and clears it from the
+    address bar.
+  - *Limits* keep a flood of requests from turning into a flood of email or
+    using up the service's free quota: per client IP (`MAIL_IP_MAX` in the
+    auth window, in memory), per account (a reset email every 15 minutes, 3
+    a day; 3 confirmations a day) and in all (`MAIL_DAILY_MAX` a day), the
+    last two counted from `email_tokens`, whose rows stay two days for that.
+  - *Sending* is an HTTP POST to Resend or Brevo with Node's `fetch`
+    (`mailer.js`, `MAIL_PROVIDER`/`MAIL_API_KEY`): no SMTP client, no
+    dependency, and a provider with the domain's DNS records delivers where
+    a VPS's own mail would land in spam. Without a provider the pages hide
+    the email field and say a reset by email isn't available; `npm run
+    user:password` stays for those players. The tests send to an outbox
+    (`setTransport`).
+  - The lobby shows a player without an address a one-time notice linking to
+    the Email panel (closing it is remembered by the browser). Deleting an
+    account clears the address and its links.
 
 ## Security headers
 
@@ -1897,13 +1936,22 @@ Events:
   is an exception no handler caught, with its stack; the client gets a bare
   500 `{ error: "Server error." }`, never the stack.
 - **Auth** (the only lines with `ip`): `auth.register`, `auth.login`,
-  `auth.login_failed`, `auth.throttled` (`warn`, with `kind=login|register`);
+  `auth.login_failed`, `auth.throttled` (`warn`, with
+  `kind=login|register|reset|email`), `auth.reset_requested` (`outcome`:
+  `sent`, `no_email`, `unknown`, `deactivated`, `account_cap` or `daily_cap`,
+  with `user`/`name` when the account exists) and `auth.password_reset`
+  (`user`, `name`, `ended`: the sessions logged out);
   without `ip`: `auth.busy` (`warn`, the argon2 cap), `auth.logout`, and
   `auth.register_error`, `auth.login_error`, `auth.logout_error` (`error`,
   an exception). `auth.login_failed` has `reason=wrong_password`,
   `unknown_user` or `deactivated`, and `user`/`name` from the account's own
   record when there is one: what was typed as the username is never logged,
   because people sometimes type their password there.
+- **Email** (`src/account/`): `account.confirm_requested` (`outcome`: `sent`,
+  `account_cap`, `daily_cap` or `failed`), `account.email_confirmed`
+  (`user`), `account.email_removed`; `mail.sent` (`kind=confirm|reset`) and
+  `mail.failed` (`error`: `kind`, and the service's HTTP `status`, or `err`
+  when it couldn't be reached). Never the address, the message or the link.
 - **Sockets:** `socket.connect`, `socket.disconnect` (`reason`), both with
   `user`/`name` from `socket.log`; `socket.handler_failed` (`error`, the
   per-event wrapper: `event`, `err`) and `socket.task_failed` (`error`,
@@ -1948,9 +1996,10 @@ What is never logged, and where personal data may appear:
 - **IPs** appear only on the `auth.*` lines above, for dealing with password
   guessing and mass sign-ups. Never on requests, sockets or games.
 - **Never:** passwords or hashes, session ids, cookies, request bodies, query
-  strings, chat text, uploaded content. As a safety net the logger writes
+  strings, chat text, uploaded content, email addresses, emailed links. As a
+  safety net the logger writes
   `[redacted]` for any field whose name has one of the words `password`,
-  `hash`, `secret`, `token`, `session`, `sid`, `cookie` or `authorization`
+  `hash`, `secret`, `token`, `session`, `sid`, `cookie`, `authorization` or `email`
   (`password_hash`, `sessionID`); the rule is not to pass them.
 - **Lifetime:** pm2 writes the files and `pm2-logrotate` keeps 90 rotated
   files (`setup.md`). Each covers at most a day (daily, or sooner at 50 MB),

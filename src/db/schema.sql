@@ -315,3 +315,21 @@ CREATE TABLE IF NOT EXISTS promo_codes (
   redeemed_at TEXT,
   created_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Links sent by email (src/account/): 'confirm' an address (`email`, which
+-- becomes users.email when the link is opened) or 'reset' the password (sent
+-- to `email`, which must still be the account's then). Only a SHA-256 of the
+-- link's token is kept, so a copy of the database opens nothing. A link works
+-- once, before expires_at, and while spent_at is NULL; spent rows stay a day
+-- or two, as the count the sending limits read.
+CREATE TABLE IF NOT EXISTS email_tokens (
+  token_hash TEXT    PRIMARY KEY,
+  user_id    INTEGER NOT NULL REFERENCES users(id),
+  kind       TEXT    NOT NULL CHECK (kind IN ('confirm', 'reset')),
+  email      TEXT    NOT NULL,
+  created_at TEXT    NOT NULL DEFAULT (datetime('now')),
+  expires_at TEXT    NOT NULL,
+  spent_at   TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_email_tokens_user ON email_tokens (user_id, kind);
+CREATE INDEX IF NOT EXISTS idx_email_tokens_created ON email_tokens (created_at);

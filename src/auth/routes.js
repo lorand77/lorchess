@@ -11,13 +11,13 @@ const config = require("../config");
 const achievements = require("../achievements/service");
 const { loginFailures, registrations, acquireHashSlot } = require("./throttle");
 const { usernameProblem } = require("./usernamePolicy");
+const { MAX_PASSWORD, passwordProblem } = require("./passwordPolicy");
+const account = require("../account/service");
+const mailer = require("../account/mailer");
 
 const router = express.Router();
 
 const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
-const MIN_PASSWORD = 6;
-// No real password is longer; the cap keeps argon2 from being fed megabytes.
-const MAX_PASSWORD = 128;
 
 const TOO_MANY = { error: "Too many attempts. Try again later." };
 const BUSY = { error: "The server is busy. Try again in a moment." };
@@ -47,20 +47,19 @@ router.post("/register", async (req, res) => {
       req.log.warn("auth.throttled", { kind: "register", ip: req.ip });
       return res.status(429).json(TOO_MANY);
     }
-    const { username, password } = req.body || {};
+    const { username, password, email: givenEmail } = req.body || {};
     if (typeof username !== "string" || !USERNAME_RE.test(username)) {
       return res.status(400).json({
         error: "Username must be 3–20 characters: letters, digits, or underscore.",
       });
     }
-    if (
-      typeof password !== "string" ||
-      password.length < MIN_PASSWORD ||
-      password.length > MAX_PASSWORD
-    ) {
-      return res
-        .status(400)
-        .json({ error: `Password must be ${MIN_PASSWORD}–${MAX_PASSWORD} characters.` });
+    const badPassword = passwordProblem(password);
+    if (badPassword) return res.status(400).json({ error: badPassword });
+    // An email is optional, only for resetting the password, and counts once
+    // the link sent to it is opened (src/account/).
+    const email = givenEmail == null || givenEmail === "" ? null : account.cleanEmail(givenEmail);
+    if (givenEmail != null && givenEmail !== "" && !email) {
+      return res.status(400).json({ error: "That doesn't look like an email address." });
     }
     // One message for every rule, so the lists can't be probed rule by rule.
     if (usernameProblem(username)) {
@@ -88,6 +87,13 @@ router.post("/register", async (req, res) => {
     const user = { id: Number(info.lastInsertRowid), username };
     await startSession(req, user);
     req.log.info("auth.register", { user: user.id, name: username, ip: req.ip });
+    if (email && mailer.enabled()) {
+      // Not waited for: the account exists either way, and Settings can send
+      // the link again.
+      account.sendConfirmation(user, email).then((why) => {
+        req.log.info("account.confirm_requested", { user: user.id, name: username, outcome: why || "sent" });
+      });
+    }
     return res.status(201).json(user);
   } catch (err) {
     // Two registrations for the same name can both pass the check above while
@@ -149,6 +155,8 @@ router.post("/login", async (req, res) => {
 
     await startSession(req, user);
     req.log.info("auth.login", { user: user.id, name: user.username, ip: req.ip });
+    // They know their password: any reset link out stops working.
+    account.loggedIn(user.id);
     try {
       achievements.onVisit(user.id);
     } catch (err) {

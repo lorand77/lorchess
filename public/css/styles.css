@@ -651,6 +651,8 @@ select {
 .auth-msg { color: var(--good); font-size: 13px; min-height: 18px; margin-top: 12px; }
 .auth-legal { margin: 8px 0 0; color: var(--text-muted); font-size: 12px; line-height: 1.5; }
 .auth-legal a { color: var(--link); }
+.auth-forgot { margin: 4px 0 0; font-size: 13px; }
+.auth-forgot a { color: var(--link); }
 
 /* --- terms.html, privacy.html: plain readable text, no shell --- */
 /* A card, like the app's panels, so the text stays readable over any custom
@@ -1074,6 +1076,8 @@ a.player-link:hover { text-decoration: underline; }
 .settings-msg { font-size: 13px; min-height: 18px; margin: 6px 0 0; }
 .settings-msg.ok { color: var(--good); }
 .settings-msg.bad { color: var(--bad); }
+.email-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.email-form input { flex: 1 1 200px; min-width: 0; }
 .danger { background: #6a2a2a; }
 .danger:hover { background: #8a3a3a; }
 /* Filled buttons keep white text in either scheme. */
@@ -1699,6 +1703,10 @@ body.has-shell .lobby-shell { grid-template-columns: minmax(0, 1fr) 300px; }
   background: var(--sunken); color: var(--text); text-decoration: none; font-weight: bold; }
 .season-banner[hidden] { display: none; }
 .season-banner:hover { outline: 1px solid var(--gold); }
+.email-nudge { display: flex; align-items: center; gap: 8px; }
+.email-nudge[hidden] { display: none; }
+.email-nudge a { color: inherit; text-decoration: none; flex: 1; }
+.email-nudge button { margin: 0; padding: 0 6px; background: none; color: var(--text-muted); }
 .ach-season { color: var(--gold); margin-top: 2px; }
 .ach-card.worn { outline: 2px solid var(--gold); }
 

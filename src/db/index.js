@@ -104,6 +104,9 @@ addColumnIfMissing("moves", "think_ms", "INTEGER");
 addColumnIfMissing("moves", "premove", "INTEGER NOT NULL DEFAULT 0");
 // When the account was deactivated (src/db/deactivate.js); NULL = active.
 addColumnIfMissing("users", "deactivated_at", "TEXT");
+// The player's confirmed email, only for resetting the password; NULL = none
+// (src/account/). Never shown to anyone else, never logged.
+addColumnIfMissing("users", "email", "TEXT");
 // Bughouse: a board belongs to a match (see `matches` in schema.sql). The index
 // is made here, not in schema.sql, because there it would run before an older
 // database had the column.

@@ -639,7 +639,28 @@ async function refreshFriends() {
 // instead of a different random one.
 
 async function loadPuzzleCards() {
-  await Promise.all([loadDailyCard(), loadTrainCard(), loadSeasonBanner()]);
+  await Promise.all([loadDailyCard(), loadTrainCard(), loadSeasonBanner(), loadEmailNudge()]);
+}
+
+// Once, until closed (remembered by this browser): a nudge to add an email,
+// for a player with none where the server can send email (src/account/).
+const EMAIL_NUDGE_KEY = "lorchess.emailNudgeClosed";
+async function loadEmailNudge() {
+  const nudge = document.getElementById("emailNudge");
+  try {
+    if (localStorage.getItem(EMAIL_NUDGE_KEY)) return;
+    const res = await fetch("/api/account/email", { credentials: "same-origin" });
+    if (!res.ok) return;
+    const v = await res.json();
+    if (!v.mail || v.email || v.pending) return;
+  } catch (e) {
+    return;
+  }
+  nudge.hidden = false;
+  document.getElementById("emailNudgeClose").addEventListener("click", () => {
+    nudge.hidden = true;
+    try { localStorage.setItem(EMAIL_NUDGE_KEY, "1"); } catch (e) { /* shown again next time */ }
+  });
 }
 
 // The seasonal challenges on now (the catalogue's, by UTC date): how many of
