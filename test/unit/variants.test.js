@@ -13,6 +13,7 @@ const { PAWN_WARS_START, ANTICHESS_START, HORDE_START, RACING_KINGS_START, SHATR
 const { InfiniteChess } = require("../../src/shared/infiniteChess");
 const { createEngine } = require("../../src/shared/engines");
 const { FourPlayer } = require("../../src/shared/fourPlayer");
+const { Rifle10 } = require("../../src/shared/rifle10");
 
 describe("variant catalogue", () => {
   test("keys are unique and the lookup map mirrors the list", () => {
@@ -35,6 +36,10 @@ describe("variant catalogue", () => {
     for (const v of VARIANTS) {
       if (v.key === "infinite") {
         assert.ok(createEngine(v.key) instanceof InfiniteChess);
+        continue;
+      }
+      if (v.key === "rifle10") {
+        assert.ok(createEngine(v.key) instanceof Rifle10);
         continue;
       }
       if (isFourPlayer(v.key)) {
@@ -101,6 +106,7 @@ describe("variant catalogue", () => {
     assert.equal(startOf("shatranj"), SHATRANJ_START);
     assert.equal(startOf("hidden"), "setup", "the players set up their own");
     assert.equal(startOf("fortress"), "setup");
+    assert.equal(startOf("rifle10"), "setup");
     assert.equal(startOf("infinite"), new InfiniteChess().fen(), "the Classical setup, in ICN");
     assert.equal(startOf("fourplayer"), new FourPlayer().fen(), "the engine's, in FEN4");
     assert.equal(startOf("nope"), null, "unknown means standard");
@@ -124,14 +130,14 @@ describe("variant catalogue", () => {
   });
 
   test("only the variants still new are casual-only", () => {
-    const casual = ["crazyhouse", "antichess", "kingofthehill", "threecheck", "horde", "racingkings", "gambling", "handbrainduel", "fog", "shadow", "captureflag", "hidden", "fortress", "duck", "elemental", "shatranj", "rifle", "bughouse", "fourplayer", "fourplayer_ffa", "infinite"];
+    const casual = ["crazyhouse", "antichess", "kingofthehill", "threecheck", "horde", "racingkings", "gambling", "handbrainduel", "fog", "shadow", "captureflag", "hidden", "fortress", "duck", "elemental", "shatranj", "rifle", "rifle10", "bughouse", "fourplayer", "fourplayer_ffa", "infinite"];
     for (const v of VARIANTS) assert.equal(isRateable(v.key), !casual.includes(v.key), v.key);
     assert.equal(isRateable("nope"), true, "unknown means standard");
   });
 
   test("material badges are off where material doesn't mean what it usually does", () => {
     for (const v of VARIANTS) {
-      assert.equal(hasMaterialBadges(v.key), !["crazyhouse", "antichess", "horde", "fortress", "shatranj", "bughouse", "fourplayer", "fourplayer_ffa", "infinite"].includes(v.key), v.key);
+      assert.equal(hasMaterialBadges(v.key), !["crazyhouse", "antichess", "horde", "fortress", "shatranj", "rifle10", "bughouse", "fourplayer", "fourplayer_ffa", "infinite"].includes(v.key), v.key);
     }
     assert.equal(hasMaterialBadges("nope"), true, "unknown means standard");
   });
@@ -147,8 +153,8 @@ describe("variant catalogue", () => {
     assert.deepEqual(VARIANTS.filter((v) => v.lobby === false).map((v) => v.key), []);
   });
 
-  test("move badges replay a game on one 8x8 board: not Infinite Chess, a Bughouse board alone or four-player chess", () => {
-    for (const v of VARIANTS) assert.equal(hasMoveBadges(v.key), !["infinite", "bughouse", "fourplayer", "fourplayer_ffa"].includes(v.key), v.key);
+  test("move badges replay a game on one 8x8 board: not Infinite Chess, Rifle Chess 10x10, a Bughouse board alone or four-player chess", () => {
+    for (const v of VARIANTS) assert.equal(hasMoveBadges(v.key), !["infinite", "rifle10", "bughouse", "fourplayer", "fourplayer_ffa"].includes(v.key), v.key);
     assert.equal(hasMoveBadges("nope"), true, "unknown means standard");
   });
 

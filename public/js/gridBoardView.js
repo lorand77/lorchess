@@ -1,6 +1,7 @@
 "use strict";
 
-// The game page's board as the familiar 8x8 grid. ui.js decides what the board
+// The game page's board as the familiar 8x8 grid, or a 10x10 one (Rifle Chess
+// 10x10: handlers.size 10). ui.js decides what the board
 // should show — the pieces, which squares to highlight, where the selected
 // piece may go, which move to animate — and what a click or a drag means; this
 // decides how that looks and which square the pointer is on. Nothing in ui.js
@@ -13,9 +14,13 @@
 //     handlers.onContextMenu(event)  a right-click on the board
 //     handlers.canDrag / onPick / onDrop, handlers.dragSources
 //                                    passed to BoardDrag (see boardDrag.js)
+//     handlers.size                  squares across: 8, or 10 (the board
+//                                    gets the class "ten"; squares are then
+//                                    numbered rank * 10 + file)
 //
 //   view.render(state) redraws the board from scratch:
-//     pieces       the 64 squares, index 0 = a1, each { t, c } or null
+//     pieces       the 64 squares (100 on a 10x10 board), index 0 = a1,
+//                  each { t, c } or null
 //     flip         Black at the bottom
 //     lastMove     { from, to } or null; premove the same
 //     selected     the selected square, or null
@@ -52,6 +57,8 @@ window.GridBoardView = (function () {
   const MOVE_ANIM_MS = 200;
 
   function create(boardEl, handlers) {
+    const N = handlers.size || 8;
+    boardEl.classList.toggle('ten', N === 10);
     // Drag-and-drop (mouse, touch and stylus alike). Taps fall through to the
     // squares' own click handlers untouched; only a real drag is handled there.
     const detachDrag = BoardDrag.attach(boardEl, {
@@ -81,12 +88,12 @@ window.GridBoardView = (function () {
           if (elements.shield[c] != null) shieldOn.add(elements.shield[c]);
         }
       }
-      for (let row = 0; row < 8; row++) {
-        for (let col = 0; col < 8; col++) {
+      for (let row = 0; row < N; row++) {
+        for (let col = 0; col < N; col++) {
           // row/col are visual indices (0=top/left). Translate to board r/f.
-          const r = flip ? row : 7 - row;
-          const f = flip ? 7 - col : col;
-          const sq = r * 8 + f;
+          const r = flip ? row : N - 1 - row;
+          const f = flip ? N - 1 - col : col;
+          const sq = r * N + f;
           const div = document.createElement('div');
           div.className = 'square ' + ((r + f) % 2 === 0 ? 'dark' : 'light');
           div.dataset.sq = sq;
@@ -109,7 +116,7 @@ window.GridBoardView = (function () {
             c.textContent = r + 1;
             div.appendChild(c);
           }
-          if (row === 7) {
+          if (row === N - 1) {
             const c = document.createElement('div');
             c.className = 'coord file';
             c.textContent = String.fromCharCode(97 + f);
@@ -270,6 +277,7 @@ window.GridBoardView = (function () {
       detachDrag();
       detachArrows();
       boardEl.removeEventListener('contextmenu', onContextMenu);
+      boardEl.classList.remove('ten');
       boardEl.innerHTML = '';
     }
 

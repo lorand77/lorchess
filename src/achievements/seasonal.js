@@ -37,7 +37,8 @@ const CHECKS = {
   under_the_tree: (c) => c.won,
   countdown: (c) => queries.seasonGames.get({ me: c.userId, ...range(c.window) }).n >= 12,
   blossom: (c) => c.moves().filter((m) => {
-    const p = m.by_user === c.userId ? parseUci(m.uci) : null;
+    // (Rifle Chess 10x10 writes its moves on a board 10 files wide.)
+    const p = m.by_user === c.userId ? parseUci(m.uci, c.game.variant === "rifle10" ? 10 : 8) : null;
     return !!(p && p.promo);
   }).length >= 3,
   spring_cleaning: (c) => {

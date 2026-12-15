@@ -23,6 +23,7 @@ const log = require("../log");
 const { Chess, fileOf, rankOf, sqIdx, STANDARD_START } = require("../shared/chess");
 const handicap = require("../shared/handicap");
 const { parseUci, moveFromUci } = require("../shared/uci");
+const { setupRules } = require("../shared/engines");
 const { SPEEDS, speedOf } = require("../shared/timeControls");
 const { VARIANTS, hasMaterialBadges, hasMoveBadges, isFourPlayer, startOf } = require("../shared/variants");
 const chess960 = require("../shared/chess960");
@@ -102,7 +103,7 @@ function analyze(game, moves) {
   // it is one). Anything else is a pasted FEN, whatever the client says.
   const opening = startOf(game.variant || "standard");
   const ownStart = opening === "shuffled" ? chess960.isStartFen(startFen)
-    : opening === "setup" ? Chess.isSetupFen(game.variant, startFen)
+    : opening === "setup" ? setupRules(game.variant).isSetupFen(startFen)
       : !!opening && startFen === opening;
   const trustedStart =
     standardStart || ownStart ||
@@ -505,6 +506,7 @@ function evaluateStats(userId, ref) {
     ["elemental_wins", tierFor("elemental_wins", byVariant.elemental || 0)],
     ["shatranj_wins", tierFor("shatranj_wins", byVariant.shatranj || 0)],
     ["rifle_wins", tierFor("rifle_wins", byVariant.rifle || 0)],
+    ["rifle10_wins", tierFor("rifle10_wins", byVariant.rifle10 || 0)],
     ["bughouse_wins", tierFor("bughouse_wins", byVariant.bughouse || 0)],
     ["fourplayer_wins", tierFor("fourplayer_wins", byVariant.fourplayer || 0)],
     ["fourplayer_ffa_wins", tierFor("fourplayer_ffa_wins", byVariant.fourplayer_ffa || 0)],

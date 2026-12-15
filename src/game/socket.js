@@ -27,7 +27,8 @@ const achievements = require("../achievements/service");
 const handicap = require("../shared/handicap");
 const { formatUci } = require("../shared/uci");
 const { InfiniteChess } = require("../shared/infiniteChess");
-const { PIECE_NAMES, Chess } = require("../shared/chess");
+const { PIECE_NAMES } = require("../shared/chess");
+const { setupRules } = require("../shared/engines");
 const { usesStandardSetup, resolveVariant, isFourPlayer, isTeamGame } = require("../shared/variants");
 const { Bughouse } = require("../shared/bughouse");
 const matches = require("./matches");
@@ -701,12 +702,13 @@ function hiddenMoveFor(room, side, mover, move, san, sent) {
 }
 
 // ---- Hidden Armies: setting up ----
-// Each player sends their setup once (Chess.setupError says whether it
-// may stand); everyone hears who is ready, never what they set up. When both
+// Each player sends their setup once (the variant's setupRules say whether
+// it may stand); everyone hears who is ready, never what they set up. When both
 // have, or setup time runs out (anything not sent then is the usual setup),
 // the start is made from the two, written to the games row, and each side
 // is sent its view; then the clocks start as for any game. Elemental Chess
-// drafts its abilities the same way, and then everyone is sent the start.
+// drafts its abilities the same way, and Rifle Chess 10x10 sets up its
+// armies the same way, and then everyone is sent the start.
 function armSetup(io, room) {
   if (!room || !room.setup || room.setupTimer) return;
   room.setupTimer = setTimeout(() => safely("setup timer", () => finishSetup(io, room)),
@@ -720,7 +722,7 @@ function handleSetup(io, socket, payload, ack) {
   if (!color) return reply(ack, { ok: false, error: "You are not a player in this game." });
   if (room.setup[color]) return reply(ack, { ok: false, error: "Your army is set up already." });
   const setup = payload && payload.setup;
-  const error = Chess.setupError(room.variant, setup);
+  const error = setupRules(room.variant).setupError(setup);
   if (error) return reply(ack, { ok: false, error });
   room.setup[color] = setup;
   io.to(`game:${room.gameId}`).emit("setup:ready", { gameId: room.gameId, color });
@@ -730,8 +732,9 @@ function handleSetup(io, socket, payload, ack) {
 
 function finishSetup(io, room) {
   if (!room.setup || room.status !== "active" || rooms.getRoom(room.gameId) !== room) return;
-  const usual = Chess.standardSetup(room.variant);
-  const fen = Chess.setupFen(room.variant, room.setup.w || usual, room.setup.b || usual);
+  const rules = setupRules(room.variant);
+  const usual = rules.standardSetup();
+  const fen = rules.setupFen(room.setup.w || usual, room.setup.b || usual);
   room.chess.loadFen(fen);
   room.startFen = fen;
   queries.updateGameStart.run(fen, fen, room.gameId);

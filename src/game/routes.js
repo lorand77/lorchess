@@ -13,10 +13,10 @@ const express = require("express");
 const queries = require("../db/queries");
 const { flairMap } = require("../achievements/flair");
 const { requireAuth } = require("../auth/middleware");
-const { STANDARD_START, Chess } = require("../shared/chess");
+const { STANDARD_START } = require("../shared/chess");
 const { aiLevelOf, aiLevelForDepth } = require("../shared/aiLevels");
 const { resolveVariant, variantLabel, hasBot, startOf, isFourPlayer, isFreeForAll, hidesArmies } = require("../shared/variants");
-const { createEngine } = require("../shared/engines");
+const { createEngine, setupRules } = require("../shared/engines");
 const { moveFromUci } = require("../shared/uci");
 const chess960 = require("../shared/chess960");
 const config = require("../config");
@@ -98,7 +98,7 @@ router.post("/", (req, res) => {
   else if (opening === "setup") {
     // Hidden Armies: both armies as the page set them up (the player's, and
     // LorFish's drawn at random). Elemental Chess: both drafts likewise.
-    if (!Chess.isSetupFen(variant, given)) {
+    if (!setupRules(variant).isSetupFen(given)) {
       return res.status(400).json({ error: `${aGame(variant)} starts from both armies' setups.` });
     }
     fen = given;

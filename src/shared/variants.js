@@ -160,6 +160,15 @@ const VARIANTS = [
   // ordinary chess). Casual while new.
   { key: 'rifle', label: 'Rifle Chess', standardSetup: true, reviewable: false, rateable: false,
     materialBadges: true, moveBadges: true, bot: true },
+  // Ours: Rifle Chess on a 10x10 board, in its own engine (rifle10.js), with
+  // Hidden Fortress's army bought on points (47 here, the usual army's price)
+  // and Hidden Armies' rules: shooting the king wins, no check, no castling,
+  // no en passant, no move loses. Each side sets up in secret (`freeSetup`),
+  // then both armies are on show. The armies differ by design (no material
+  // badges), and the move badges replay an 8x8 board. LorFish plays it
+  // (lorfish10.js). No handicap, no review; casual while new.
+  { key: 'rifle10', label: 'Rifle Chess 10x10', standardSetup: false, reviewable: false, rateable: false,
+    materialBadges: false, moveBadges: false, bot: true, freeSetup: true },
   // Two boards, two teams of two: a capture goes to the partner on the other
   // board (src/shared/bughouse.js, src/game/matches.js). `teams` keeps it out
   // of everything that seats two players — the lobby's pickers, quick match,

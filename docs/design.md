@@ -9,7 +9,7 @@ repo are in `docs/CLAUDE.md`.
 LorChess is a chess web app. Signed-in users play **LorFish** (the built-in
 engine) or **each other in real time**, with server-side clocks and Elo, in
 standard chess, Chess960, Atomic, Pawn Wars, Crazyhouse, Antichess, King of
-the Hill, Three-check, Horde, Racing Kings, Gambling Madness, Hand and Brain Duel, Fog of War, Shadow Chess, Capture the Flag, Hidden Armies, Hidden Fortress, Duck Chess, Shatranj, Rifle Chess or infinite chess, on a board with no edges, and in
+the Hill, Three-check, Horde, Racing Kings, Gambling Madness, Hand and Brain Duel, Fog of War, Shadow Chess, Capture the Flag, Hidden Armies, Hidden Fortress, Duck Chess, Shatranj, Rifle Chess, Rifle Chess 10x10 or infinite chess, on a board with no edges, and in
 teams of two: Bughouse and four-player chess. Around the games: puzzles, an
 analysis board, achievements, friends, a leaderboard, spectating, in-game chat
 and a promo-code membership. Node.js + SQLite on the server, vanilla JS in the
@@ -34,7 +34,7 @@ squares, and the Atomic, Pawn Wars, Crazyhouse, Antichess, King of the Hill,
 Three-check, Horde, Racing Kings, Gambling Madness, Hand and Brain Duel, Fog of War, Shadow Chess, Capture the Flag, Hidden Armies, Hidden Fortress, Duck Chess, Shatranj, Rifle Chess and Bughouse rule sets.
 Infinite chess, whose board has no edges, has an engine of its own,
 `src/shared/infiniteChess.js`; `src/shared/engines.js` gives each game the one
-its variant needs. Four-player chess has a third, `src/shared/fourPlayer.js`. `src/shared/lorfish.js` is **LorFish**, a synchronous search
+its variant needs. Four-player chess has a third, `src/shared/fourPlayer.js`, and Rifle Chess 10x10, on a board ten squares across, a fourth, `src/shared/rifle10.js`. `src/shared/lorfish.js` is **LorFish**, a synchronous search
 engine ported from a sunfish-derived Python original; its five levels are
 labelled from about 200 to 1800 (see below). It depends tightly on `chess.js`.
 
@@ -297,6 +297,66 @@ draws a shot as a line from the shooter to its target (`shot` in the move
 animation, `.shot-line`), with the target fading; nothing slides, and the
 promotion dialog opens only for a move that has one. It opens from the
 standard setup and takes a handicap; casual while new; no review.
+
+**Rifle Chess 10x10** is ours: Rifle Chess on a board of ten files (a–j)
+and ten ranks, with the army bought and set up as in Hidden Fortress and
+played by Hidden Armies' rules, but in the open. It has an engine of its own,
+`src/shared/rifle10.js` (`Rifle10`), as chess.js reads an 8x8 board
+throughout; `engines.js` gives it to the variant key `rifle10`.
+
+- **Rules.** A capture is a shot, as in Rifle Chess: the target goes, the
+  shooter stays (`makeMove` leaves it; the history entry keeps the target for
+  `undoMove`). Shooting the king wins (`"king captured"`); there is no check,
+  so every move is legal and `inCheck` is always false; no castling and no
+  en passant; a pawn steps two from its own second rank only, promotes by
+  stepping onto the last rank, and one that shoots onto it stays a pawn. A
+  side with no legal move has lost (`"out of moves"`); threefold, fifty moves
+  and two bare kings draw. A flag loses unless the other side has only its
+  king (`hasMatingMaterial`: any piece besides the king).
+- **The board.** Squares are numbered `rank * 10 + file` (a1 = 0, j10 = 99).
+  A FEN has ten ranks of ten, a run of ten empty squares written `10`, and
+  always `-` for castling and en passant. Moves are stored as names, like
+  everyone else's, `e2e4` or `j9j10q`, which can't be told from an 8x8 move
+  by the text: `formatUci` writes a move that says it is on a board 10 files
+  wide (`files: 10`, set by the engine on each move), `moveFromUci` hands the
+  text to the engine's own reader (`moveFromText`, as four-player chess has),
+  and `parseUci(text, 10)` reads one without an engine (the seasonal
+  "blossom" count).
+- **The army.** Bought on 47 points (pawn 1, knight and bishop 3, rook 5,
+  queen 9; the king free): the usual army here, ten pawns, three knights,
+  three bishops, two rooks and a queen (`rnbnqkbnbr` behind the pawns),
+  costs exactly that. A setup is the three nearest ranks, 30 characters, the
+  back rank first, files a to j (`Rifle10.setupError`: one king, the cost
+  within the budget, a piece besides the king, no pawn on the back rank). A
+  random one is one of a few armies, the king on the back rank behind pawns.
+- **Setting up** is the setup phase of Hidden Armies (the catalogue's
+  `freeSetup`, two minutes, `setup:submit`, `setup:done`), without
+  `hidesArmies`: once both are in, everyone is sent the start, as for
+  Elemental Chess's drafts. The server and the pages ask
+  `setupRules(variant)` in `engines.js` for a variant's setup rules, so they
+  need not know which engine holds them. The page's setup board is Hidden
+  Fortress's palette with a king for the flag and no mines ("Army: 45 of 47
+  points · king ✓").
+- **The page.** `useVariant` swaps in the engine and a grid board view ten
+  squares across (`GridBoardView` with `size: 10`; `.board.ten`); the
+  replay draws the same, and the lobby's thumbnails read a 10-rank FEN
+  (`.mini-board.ten`). Premoves go where the piece could reach on an empty
+  board (`Rifle10.premoveTargets`).
+- **LorFish** (`src/shared/lorfish10.js`, `LorFish10`) is LorFish's search
+  over this engine, as `LorFishInfinite` is over infinite chess's: negamax
+  with alpha-beta, a capture search of shots, killer moves, the pruned root,
+  the jitter and the temperature (no `humanPick`). A king gone or no move
+  left scores as mate. Its evaluation: material, pawns by their advance
+  (more when passed), knights and bishops nearer the middle, and the king's
+  lines left open to enemy sliders (a slider shoots from any distance), its
+  shelter, and how far up the board it has come. Its Advanced (depth 4)
+  takes about 0.35 s a move (Node, at most about 1 s in ten moves). In
+  self-play, from random setups, Beginner beat Novice 16.5/20, Casual
+  Beginner 16.5/20, Intermediate Casual 13.5/20 and Advanced Intermediate
+  9/10.
+- Casual, no handicap, no review. No material badges (the armies differ by
+  design) and no move badges (they replay an 8x8 board): its games earn the
+  record's feats and the stats. Win badge: `rifle10_wins`, "Long Range".
 
 **Gambling Madness** is ours: ordinary chess, but each turn the side to move is
 dealt a piece type at random and may move only a piece of that type (castling
@@ -1579,8 +1639,8 @@ Corners".
 
 The engine and the catalogues next to it (`achievements.js`, `aiLevels.js`,
 `timeControls.js`, `variants.js`, `chess960.js`, `handicap.js`, `uci.js`,
-which reads and writes stored moves, and `infiniteChess.js`, `fourPlayer.js`
-and `engines.js`)
+which reads and writes stored moves, and `infiniteChess.js`, `fourPlayer.js`,
+`rifle10.js` and `engines.js`)
 live **only** in `src/shared/` and load three ways: as a browser `<script>`
 global, via `importScripts` in the engine Web Worker, and as a Node `require`.
 The UMD tail
@@ -2165,17 +2225,19 @@ LorFish's search is synchronous and blocks whatever thread runs it. It runs in
 `public/js/engineWorker.js`, so the page never freezes. (The original UI hid
 the freeze behind a `setTimeout` paint hack and a "scanner" sound; neither is
 needed. The one place LorFish runs elsewhere is a Bughouse seat, which the
-server plays: see "LorFish in Bughouse seats".) The worker `importScripts` both engines and both LorFishes,
+server plays: see "LorFish in Bughouse seats".) The worker `importScripts` the engines and their LorFishes,
 receives `{ id, startFen, variant, moves, depth, temperature }` — the moves as
 they are stored (`e2e4`, `N@e4`, `5,2>5,4`), read through `uci.js` — takes
 the variant's engine from `createEngine` and **replays the moves** instead of
 loading the current FEN, because `loadFen` and `reset` wipe `positionCounts`
 and threefold repetition would be wrong. Infinite chess is searched by
-`LorFishInfinite`, everything else by `LorFish`; the reply's squares are the
-engine's own (0–63, or `{ x, y }`). On the page, `useVariant` sets up a
+`LorFishInfinite`, Rifle Chess 10x10 by `LorFish10`, everything else by
+`LorFish`; the reply's squares are the engine's own (0–63, 0–99, or
+`{ x, y }`). On the page, `useVariant` sets up a
 variant's engine and board before any position loads, for AI and PvP games
-alike: infinite chess swaps in its engine and the infinite board view, every
-other variant sets chess.js's rules.
+alike: infinite chess swaps in its engine and the infinite board view, Rifle
+Chess 10x10 its engine and a grid view ten squares across, every other
+variant sets chess.js's rules.
 
 The browser is authoritative for its own AI game. `public/js/gameStore.js`
 mirrors it to the server (`POST /api/games`, `/:id/moves`, `/:id/end`,
@@ -2353,8 +2415,8 @@ in the member's browser, so reviews cost the server nothing.
 
 Only Standard and Chess960 are reviewable (`reviewable` in `variants.js`);
 Stockfish does not know the Atomic, Pawn Wars, Crazyhouse, Antichess, King of
-the Hill, Three-check, Horde, Racing Kings, Shatranj, Rifle Chess or
-infinite-chess rules.
+the Hill, Three-check, Horde, Racing Kings, Shatranj, Rifle Chess, Rifle Chess
+10x10 or infinite-chess rules.
 
 ## The result card
 

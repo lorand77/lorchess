@@ -223,6 +223,13 @@ html[data-board-style="slate"] :is(.square, .mini-square).dark   { background: v
   border: none;
 }
 .board.four .void { pointer-events: none; }
+/* Rifle Chess 10x10 (gridBoardView.js, size 10): the same board, ten squares
+   across, in the same space. */
+.board.ten {
+  grid-template-columns: repeat(10, 1fr);
+  grid-template-rows: repeat(10, 1fr);
+  --sq: calc(var(--board) / 10);
+}
 /* The four-player game page (four.html): each player's plate in one of the
    board's empty 3x3 corners, edged in their colour (--seat, set per plate). */
 .four-wrap .four-plate {
@@ -1506,6 +1513,11 @@ img.drag-piece {
   /* Purely decorative: never intercepts a tap, never offers a cursor. */
   pointer-events: none;
   user-select: none;
+}
+/* A 10x10 position (Rifle Chess 10x10; miniBoard.js adds the class). */
+.mini-board.ten {
+  grid-template-columns: repeat(10, 1fr);
+  grid-template-rows: repeat(10, 1fr);
 }
 .mini-square {
   position: relative;

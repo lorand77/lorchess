@@ -27,25 +27,28 @@ window.MiniBoard = (function () {
   // FEN board field -> array of 64, index 0 = a1. Returns null if malformed.
   // A Crazyhouse FEN's pockets ("[Qp]" after the board) and promoted-piece
   // marks ("Q~") are dropped: a thumbnail shows only what is on the board.
+  // A Rifle Chess 10x10 FEN has ten ranks of ten ("10" for an empty one),
+  // and gives an array of 100, index 0 = a1, rank * 10 + file.
   function parse(fen) {
     if (typeof fen !== "string") return null;
     const board = fen.trim().split(/\s+/)[0].replace(/\[[A-Za-z]*\]$/, "").replace(/~/g, "");
     const ranks = board.split("/");
-    if (ranks.length !== 8) return null;
-    const squares = new Array(64).fill(null);
-    for (let i = 0; i < 8; i++) {
-      const rank = 7 - i; // FEN starts at rank 8
+    const n = ranks.length;
+    if (n !== 8 && n !== 10) return null;
+    const squares = new Array(n * n).fill(null);
+    for (let i = 0; i < n; i++) {
+      const rank = n - 1 - i; // FEN starts at the top rank
       let file = 0;
-      for (const ch of ranks[i]) {
-        if (ch >= "1" && ch <= "8") {
-          file += Number(ch);
+      for (const tok of ranks[i].match(/\d+|\D/g) || []) {
+        if (/^\d+$/.test(tok)) {
+          file += Number(tok);
           continue;
         }
-        if (file > 7 || (ch !== "*" && !PIECE_FILES[ch.toLowerCase()])) return null;
-        squares[rank * 8 + file] = ch;
+        if (file > n - 1 || (tok !== "*" && !PIECE_FILES[tok.toLowerCase()])) return null;
+        squares[rank * n + file] = tok;
         file++;
       }
-      if (file !== 8) return null;
+      if (file !== n) return null;
     }
     return squares;
   }
@@ -100,13 +103,16 @@ window.MiniBoard = (function () {
       highlight = { from: idx(highlight.from), to: idx(highlight.to) };
     }
 
+    // Squares across: 8, or 10 for a Rifle Chess 10x10 position.
+    const n = squares.length === 100 ? 10 : 8;
     container.innerHTML = "";
     container.classList.add("mini-board");
-    for (let row = 0; row < 8; row++) {
-      for (let col = 0; col < 8; col++) {
-        const rank = flip ? row : 7 - row;
-        const file = flip ? 7 - col : col;
-        const sq = rank * 8 + file;
+    container.classList.toggle("ten", n === 10);
+    for (let row = 0; row < n; row++) {
+      for (let col = 0; col < n; col++) {
+        const rank = flip ? row : n - 1 - row;
+        const file = flip ? n - 1 - col : col;
+        const sq = rank * n + file;
         const cell = document.createElement("div");
         // Dark when the absolute x + y is even, which is rank + file on an
         // ordinary board (a1 dark) and holds for an infinite window too.

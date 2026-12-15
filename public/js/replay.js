@@ -34,7 +34,8 @@ const gameId = parseInt(params.get("id"), 10);
 const asId = parseInt(params.get("as"), 10) || null;
 
 // chess.js, or infinite chess's engine with its own board view (init swaps
-// both in for an infinite-chess game).
+// both in for an infinite-chess game), or Rifle Chess 10x10's engine on a
+// grid ten squares across.
 let chess = new Chess();
 let infiniteView = null;
 let uciList = [];
@@ -91,6 +92,9 @@ async function init() {
     chess = createEngine("infinite");
     detachArrows();
     infiniteView = InfiniteBoardView.create(boardEl, { pieceSrc: pieceImgSrc });
+  } else if (variant === "rifle10") {
+    chess = createEngine("rifle10");
+    boardEl.classList.add("ten");
   } else {
     chess.setVariant(variant);
   }
@@ -279,7 +283,7 @@ function matchText(m) {
 // engine's choice from one that wasn't. A move that fails to replay is kept as
 // it was, along with everything after it.
 function normaliseUci(list) {
-  if (variant === "infinite") return list; // ICN moves have one spelling
+  if (variant === "infinite" || variant === "rifle10") return list; // one spelling each
   const scratch = new Chess();
   scratch.setVariant(variant);
   scratch.loadFen(startFen);
@@ -329,11 +333,13 @@ function renderBoard() {
   const frozen = new Set(effects ? [effects.frozen.w, effects.frozen.b].filter((x) => x != null) : []);
   const shielded = new Set(effects ? [effects.shield.w, effects.shield.b].filter((x) => x != null) : []);
   const stoneLeft = new Map(effects ? effects.stones.map((x) => [x.sq, x.left]) : []);
-  for (let row = 0; row < 8; row++) {
-    for (let col = 0; col < 8; col++) {
-      const r = flip ? row : 7 - row;
-      const f = flip ? 7 - col : col;
-      const sq = sqIdx(f, r);
+  // Squares across: 8, or 10 for Rifle Chess 10x10 (numbered rank * 10 + file).
+  const n = chess.isRifle10 ? 10 : 8;
+  for (let row = 0; row < n; row++) {
+    for (let col = 0; col < n; col++) {
+      const r = flip ? row : n - 1 - row;
+      const f = flip ? n - 1 - col : col;
+      const sq = r * n + f;
       const div = document.createElement("div");
       div.className = "square " + ((r + f) % 2 === 0 ? "dark" : "light");
       div.dataset.sq = sq; // boardArrows.js finds squares by this
@@ -348,7 +354,7 @@ function renderBoard() {
         c.textContent = r + 1;
         div.appendChild(c);
       }
-      if (row === 7) {
+      if (row === n - 1) {
         const c = document.createElement("div");
         c.className = "coord file";
         c.textContent = String.fromCharCode(97 + f);

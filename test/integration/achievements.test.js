@@ -12,6 +12,7 @@ const queries = require("../../src/db/queries");
 const achievements = require("../../src/achievements/service");
 const handicap = require("../../src/shared/handicap");
 const { ANTICHESS_START, HORDE_START, RACING_KINGS_START, SHATRANJ_START } = require("../../src/shared/chess");
+const { Rifle10 } = require("../../src/shared/rifle10");
 const { InfiniteChess } = require("../../src/shared/infiniteChess");
 const ELEMENTAL_START = require("../../src/shared/chess").Chess.elementalSetupFen("hwi", "hwi");
 const { aiLevelOf } = require("../../src/shared/aiLevels");
@@ -363,6 +364,8 @@ describe("aggregate achievements", () => {
     assert.ok(has(keys, "shatranj_wins") && lacks(keys, "every_variant"), keys);
     keys = win("rifle");
     assert.ok(has(keys, "rifle_wins") && lacks(keys, "every_variant"), keys);
+    keys = win("rifle10", new Rifle10().fen(), ["e2e4", "e9e7"]);
+    assert.ok(has(keys, "rifle10_wins") && lacks(keys, "every_variant"), keys);
     // A win against LorFish is a standard win too.
     const ai = recordGame({
       white: me.id, black: lorfishId(), mode: "ai", aiColor: "b", aiLevel: "beginner",

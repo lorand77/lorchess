@@ -8,7 +8,8 @@
 //   startFen : starting position FEN (ICN for infinite chess), or null for
 //              the variant's own start
 //   variant  : the catalogue key; infinite chess has an engine and a LorFish
-//              of its own (infiniteChess.js, lorfishInfinite.js)
+//              of its own (infiniteChess.js, lorfishInfinite.js), and so
+//              has Rifle Chess 10x10 (rifle10.js, lorfish10.js)
 //   moves    : the moves since startFen as stored ("e2e4", "N@e4",
 //              "5,2>5,4"), replayed here so positionCounts / threefold
 //              repetition is rebuilt correctly (loadFen and reset both wipe it).
@@ -20,12 +21,13 @@
 //              the page knows; its search then moves only that type at the
 //              root, and expects the other side may move anything after.
 // Reply: { id, move|null, error? }  move = {from,to,promo,drop}, squares as
-// the variant's engine numbers them: 0-63, or { x, y } in infinite chess.
+// the variant's engine numbers them: 0-63, 0-99 on the 10x10 board, or
+// { x, y } in infinite chess.
 //
 // Game review used to run here too; it is Stockfish's job now (gameReview.js).
 
-importScripts("/js/chess.js", "/js/infiniteChess.js", "/js/engines.js", "/js/uci.js",
-  "/js/lorfish.js", "/js/lorfishInfinite.js");
+importScripts("/js/chess.js", "/js/infiniteChess.js", "/js/rifle10.js", "/js/engines.js", "/js/uci.js",
+  "/js/lorfish.js", "/js/lorfishInfinite.js", "/js/lorfish10.js");
 
 self.onmessage = (e) => {
   const { id, startFen, variant, moves, depth, temperature, grab, missMate, missThreat, dealt } = e.data || {};
@@ -34,7 +36,7 @@ self.onmessage = (e) => {
     // one: loading never changes the rules.
     const chess = createEngine(variant || "standard");
     if (startFen) chess.loadFen(startFen);
-    const bot = variant === "infinite" ? LorFishInfinite : LorFish;
+    const bot = variant === "infinite" ? LorFishInfinite : variant === "rifle10" ? LorFish10 : LorFish;
 
     for (const text of moves || []) {
       const match = moveFromUci(chess, text);

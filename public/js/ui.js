@@ -1,7 +1,7 @@
 "use strict";
 
-// The rules engine: chess.js, or infinite chess's own once a game says so
-// (applyPvpState swaps it, with the board view).
+// The rules engine: chess.js, or infinite chess's or Rifle Chess 10x10's own
+// once a game says so (useVariant swaps it, with the board view).
 let chess = new Chess();
 let humanColor = W;
 // AI games: chosen in the lobby (or restored from the saved game) and fixed for
@@ -719,7 +719,7 @@ function castlingRookFrom(move) {
 function selectionHints() {
   const hints = new Map();
   if (selected === null && !dropSelected) return hints;
-  for (let sq = 0; sq < 64; sq++) {
+  for (let sq = 0; sq < chess.squares.length; sq++) {
     const m = legalFromSelected.find(x => x.to === sq)
       || legalFromSelected.find(x => x.castle && x.rookFrom === sq);
     if (!m) continue;
@@ -811,6 +811,7 @@ function render() {
       : setupMode.sent ? (draft ? 'Your abilities are picked' : 'Your army is ready') + ' — waiting for your opponent…'
         : draft ? 'Pick your three abilities'
           : gameVariant === 'fortress' ? 'Set up your fortress: pick from the palette and click a square, or click two squares to swap them'
+            : gameVariant === 'rifle10' ? 'Set up your army: pick from the palette and click a square, or click two squares to swap them'
             : 'Set up your army: click two squares in your three ranks to swap them';
     turnEl.className = '';
   } else if (thinking) {
@@ -856,7 +857,13 @@ function render() {
   // Status line
   if (chess.isGameOver()) {
     let s = `Game Over: ${chess.result()}`;
-    if (chess.isPawnWars && (chess.pawnCount(W) === 0 || chess.pawnCount(B) === 0)) {
+    if (chess.isRifle10) {
+      // Rifle Chess 10x10: a king shot, a side out of moves, or a draw.
+      const end = chess.termination();
+      if (end === 'king captured') s += ` — ${chess.kingMissing(B) ? 'White' : 'Black'} wins: king shot!`;
+      else if (end === 'out of moves') s += ` — ${chess.turn === W ? 'Black' : 'White'} wins: ${chess.turn === W ? 'White' : 'Black'} is out of moves!`;
+      else s += { insufficient: ' — Two bare kings', threefold: ' — Threefold repetition', 'fifty-move': ' — 50-move rule' }[end] || '';
+    } else if (chess.isPawnWars && (chess.pawnCount(W) === 0 || chess.pawnCount(B) === 0)) {
       // Pawn Wars is won by taking every pawn the other side has.
       const winner = chess.pawnCount(W) ? 'White' : 'Black';
       s += chess.pawnCount(W) || chess.pawnCount(B) ? ` — ${winner} wins: no ${winner === 'White' ? 'black' : 'white'} pawns left!` : ' — no pawns left on either side';
@@ -1010,12 +1017,15 @@ const sameSquare = (a, b) =>
   a === b || (!!a && !!b && typeof a === 'object' && a.x === b.x && a.y === b.y);
 // The piece on a square, whichever engine holds it.
 const pieceOn = (sq) => (isInfinite() ? chess.pieceAt(sq.x, sq.y) : chess.squares[sq]);
+// A square's name on the board in play: "e4", or "j10" on the 10x10 board.
+const squareName = (sq) => (chess.isRifle10 ? Rifle10.nameOf(sq) : algOf(sq));
 
 // Set the board up for `variant`'s rules, before any position is loaded:
 // loading never changes them. Infinite chess is another engine and another
-// board, a window onto a board with no edges; every other variant is chess.js
-// with its rule set chosen (Atomic, say, changes what a capture does). A
-// page holds one game, so the swap only ever goes the one way.
+// board, a window onto a board with no edges; Rifle Chess 10x10 another
+// engine on a grid ten squares across; every other variant is chess.js with
+// its rule set chosen (Atomic, say, changes what a capture does). A page
+// holds one game, so the swap only ever goes the one way.
 function useVariant(variant) {
   const historyTitle = document.getElementById('historyTitle');
   if (historyTitle) historyTitle.textContent = variant === 'infinite' ? 'ICN' : 'PGN';
@@ -1024,6 +1034,12 @@ function useVariant(variant) {
       chess = createEngine('infinite');
       boardView.destroy();
       boardView = InfiniteBoardView.create(boardEl, boardHandlers);
+    }
+  } else if (variant === 'rifle10') {
+    if (!chess.isRifle10) {
+      chess = createEngine('rifle10');
+      boardView.destroy();
+      boardView = GridBoardView.create(boardEl, { ...boardHandlers, size: 10 });
     }
   } else {
     chess.setVariant(variant || 'standard');
@@ -1068,6 +1084,8 @@ function canPremove() {
 function premoveTargets(sq) {
   const piece = chess.squares[sq];
   if (!piece || piece.c !== humanColor) return [];
+  // Rifle Chess 10x10: its engine knows its own board.
+  if (chess.isRifle10) return chess.premoveTargets(sq);
   const f = fileOf(sq), r = rankOf(sq);
   const out = [];
   const add = (nf, nr) => { if (inBoard(nf, nr)) out.push(sqIdx(nf, nr)); };
@@ -1145,7 +1163,7 @@ function preDropTargets(t) {
 function premoveText(pm) {
   if (pm.drop) return pm.drop.toUpperCase() + '@' + algOf(pm.to);
   if (typeof pm.from === 'object') return `${pm.from.x},${pm.from.y}>${pm.to.x},${pm.to.y}`;
-  return algOf(pm.from) + algOf(pm.to);
+  return squareName(pm.from) + squareName(pm.to);
 }
 
 function selectSquare(sq) {
@@ -1408,26 +1426,34 @@ function doHumanMove(move, opts) {
 // Before move 1 each player arranges their sixteen pieces on their own three
 // nearest ranks: click one square and another to swap them, or start from the
 // usual setup or a random one. The draft is 24 characters, the back rank
-// first (Chess.setupError). Against LorFish, Ready starts the game with
+// first (the variant's setupRules). Against LorFish, Ready starts the game with
 // a random army for LorFish; between people it is sent to the server, which
 // starts the game once both are in (setup:done) or the setup time is up, and
 // the page sends whatever it has as its own clock runs out.
 // Hidden Fortress sets up the same way, plus a palette to buy pieces with
 // (a type, the flag "k", a mine "*", or "." to clear) on its 39 points.
+// Rifle Chess 10x10 the same again, on its board ten files wide: the draft
+// is its three nearest ranks, 30 squares, bought on 47 points with a king
+// (setupRules has its rules).
 let setupMode = null;   // { draft, picked: index or null, tool, ai, sent, ready: { w, b }, endsAt }
 let setupSend = null;   // (draft) => void: sends it to the server (initPvp sets it)
 let setupTimer = null;
 
-// The board squares of `c`'s setup, in the draft's order.
+// The board squares of `c`'s setup, in the draft's order: its three nearest
+// ranks, each from the a-file, on a board 8 or 10 squares across.
 function setupSquares(c) {
+  const n = chess.isRifle10 ? 10 : 8;
   const out = [];
-  for (let i = 0; i < 24; i++) out.push(sqIdx(i % 8, c === W ? Math.floor(i / 8) : 7 - Math.floor(i / 8)));
+  for (let i = 0; i < 3 * n; i++) {
+    const f = i % n, off = Math.floor(i / n);
+    out.push((c === W ? off : n - 1 - off) * n + f);
+  }
   return out;
 }
 
 // The board while setting up: your draft, and nothing of the other side's.
 function setupPieces() {
-  const pieces = new Array(64).fill(null);
+  const pieces = new Array(chess.squares.length).fill(null);
   if (spectating) return pieces;
   setupSquares(humanColor).forEach((sq, i) => {
     const t = setupMode.draft[i];
@@ -1463,20 +1489,23 @@ function renderSetupPanel() {
   if (!el) return;
   el.hidden = !setupMode;
   if (!setupMode) return;
-  const error = Chess.setupError(gameVariant, setupMode.draft);
+  const error = setupRules(gameVariant).setupError(setupMode.draft);
   const theirs = humanColor === W ? B : W;
   const fortress = gameVariant === 'fortress';
+  const ten = gameVariant === 'rifle10';
   const draft = draftOnly();
   const task = draft
     ? 'Pick three of the nine abilities. Each turn you gain 1 energy, and may spend it on one ability before your move.'
     : fortress
       ? 'Buy your army on 39 points and place it, your flag and two mines on your three nearest ranks — no pawn on the back rank.'
-      : 'Arrange your sixteen pieces on your three nearest ranks — no pawn on the back rank.';
+      : ten
+        ? 'Buy your army on 47 points and place it with your king on your three nearest ranks — no pawn on the back rank. Both armies are shown once you are both ready.'
+        : 'Arrange your sixteen pieces on your three nearest ranks — no pawn on the back rank.';
   document.getElementById('setupText').textContent = spectating
     ? (draft ? 'Each player picks their abilities in secret.' : 'Each player arranges their army in secret.')
     : setupMode.ai ? `${task} LorFish ${draft ? 'picks' : 'sets up'} at random.`
       : `${task} Your opponent ${setupMode.ready[theirs] ? 'is ready' : draft ? 'is still picking' : 'is still setting up'}.`;
-  renderSetupPalette(fortress && !spectating && !setupMode.sent);
+  renderSetupPalette((fortress || ten) && !spectating && !setupMode.sent);
   if (draft) renderAbilityDraft(!spectating && !setupMode.sent);
   document.getElementById('setupError').textContent = setupMode.sent ? '' : error || '';
   for (const id of ['setupStandardBtn', 'setupRandomBtn', 'setupReadyBtn']) {
@@ -1491,8 +1520,10 @@ function renderSetupPanel() {
 // Hidden Fortress: the palette (each piece with its price, the flag, a mine,
 // and Remove) and what the army costs so far. A tool picked is placed with a
 // click on a square; picked again, it is put down, and clicks swap again.
+// Rifle Chess 10x10 buys the same pieces, with a king and no mines, on 47.
 const PALETTE = [['p', 1], ['n', 3], ['b', 3], ['r', 5], ['q', 9], ['k', 0], ['*', 0], ['.', 0]];
 function renderSetupPalette(on) {
+  const ten = gameVariant === 'rifle10';
   const box = document.getElementById('setupPalette');
   const budget = document.getElementById('setupBudget');
   box.hidden = !on;
@@ -1500,6 +1531,7 @@ function renderSetupPalette(on) {
   if (!on) return;
   box.innerHTML = '';
   for (const [t, price] of PALETTE) {
+    if (ten && t === '*') continue;
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.tool = t;
@@ -1509,9 +1541,9 @@ function renderSetupPalette(on) {
     else {
       const img = document.createElement('img');
       img.src = pieceImgSrc({ c: humanColor, t });
-      img.alt = t === 'k' ? 'flag' : PIECE_NAMES[t];
+      img.alt = t === 'k' ? (ten ? 'king' : 'flag') : PIECE_NAMES[t];
       b.appendChild(img);
-      b.appendChild(document.createTextNode(t === 'k' ? 'Flag' : String(price)));
+      b.appendChild(document.createTextNode(t === 'k' ? (ten ? 'King' : 'Flag') : String(price)));
     }
     b.addEventListener('click', () => {
       setupMode.tool = setupMode.tool === t ? null : t;
@@ -1522,7 +1554,9 @@ function renderSetupPalette(on) {
   }
   const d = setupMode.draft;
   const count = (ch) => [...d].filter((x) => x === ch).length;
-  budget.textContent = `Army: ${Chess.fortressCost(d)} of 39 points · flag ${count('k') === 1 ? '✓' : count('k')} · mines ${count('*')} of 2`;
+  budget.textContent = ten
+    ? `Army: ${Rifle10.setupCost(d)} of ${Rifle10.BUDGET} points · king ${count('k') === 1 ? '✓' : count('k')}`
+    : `Army: ${Chess.fortressCost(d)} of 39 points · flag ${count('k') === 1 ? '✓' : count('k')} · mines ${count('*')} of 2`;
 }
 
 function renderSetupClock() {
@@ -1534,12 +1568,13 @@ function renderSetupClock() {
   // Out of time: send what is on the board, or the usual setup if that
   // can't stand.
   if (left === 0 && !setupMode.sent && !spectating && setupSend) {
-    setupReady(Chess.setupError(gameVariant, setupMode.draft) ? Chess.standardSetup(gameVariant) : setupMode.draft);
+    const rules = setupRules(gameVariant);
+    setupReady(rules.setupError(setupMode.draft) ? rules.standardSetup() : setupMode.draft);
   }
 }
 
 function setupReady(draft) {
-  if (!setupMode || setupMode.sent || Chess.setupError(gameVariant, draft)) return;
+  if (!setupMode || setupMode.sent || setupRules(gameVariant).setupError(draft)) return;
   setupMode.draft = draft;
   setupMode.picked = null;
   if (setupMode.ai) return beginHiddenAiGame(draft);
@@ -1551,8 +1586,9 @@ function setupReady(draft) {
 // Against LorFish: the game starts from your setup and a random one for
 // LorFish, and is stored like any AI game from its start position.
 function beginHiddenAiGame(draft) {
-  const lorfish = Chess.randomSetup(gameVariant);
-  const fen = humanColor === W ? Chess.setupFen(gameVariant, draft, lorfish) : Chess.setupFen(gameVariant, lorfish, draft);
+  const rules = setupRules(gameVariant);
+  const lorfish = rules.randomSetup();
+  const fen = humanColor === W ? rules.setupFen(draft, lorfish) : rules.setupFen(lorfish, draft);
   setupMode = null;
   chess.loadFen(fen);
   startFullmove = chess.fullmove;
@@ -1566,20 +1602,20 @@ function beginHiddenAiGame(draft) {
 function applySetupState(setup) {
   if (!setup) { setupMode = null; return; }
   setupMode = {
-    draft: setup.mine || Chess.standardSetup(gameVariant), picked: null, tool: null, ai: false, sent: !!setup.mine,
+    draft: setup.mine || setupRules(gameVariant).standardSetup(), picked: null, tool: null, ai: false, sent: !!setup.mine,
     ready: { ...setup.ready }, endsAt: Date.now() + setup.msLeft,
   };
 }
 
 document.getElementById('setupStandardBtn').addEventListener('click', () => {
   if (!setupMode || setupMode.sent) return;
-  setupMode.draft = Chess.standardSetup(gameVariant);
+  setupMode.draft = setupRules(gameVariant).standardSetup();
   setupMode.picked = null;
   render();
 });
 document.getElementById('setupRandomBtn').addEventListener('click', () => {
   if (!setupMode || setupMode.sent) return;
-  setupMode.draft = Chess.randomSetup(gameVariant);
+  setupMode.draft = setupRules(gameVariant).randomSetup();
   setupMode.picked = null;
   render();
 });
@@ -1921,7 +1957,7 @@ async function startNewGame() {
   if (opening === 'setup') {
     chess.reset();
     startFen = null;
-    setupMode = { draft: Chess.standardSetup(gameVariant), picked: null, tool: null, ai: true, sent: false, ready: { w: false, b: false }, endsAt: null };
+    setupMode = { draft: setupRules(gameVariant).standardSetup(), picked: null, tool: null, ai: true, sent: false, ready: { w: false, b: false }, endsAt: null };
     refreshGameState();
     return Promise.resolve();
   }

@@ -43,7 +43,8 @@ under `src/game/`, `src/shared/` or `public/js/ui.js`.
 - `public/js/vendor/stockfish/` — vendored Stockfish 19 (WebAssembly), used by
   game review and the analysis board. Third-party files: replace them, never edit them.
 - `public/*.html` pages with their scripts in `public/js/`; `ui.js` is the game page.
-  It draws the board only through a board view: `gridBoardView.js` (8x8) or
+  It draws the board only through a board view: `gridBoardView.js` (8x8, or
+  10x10 for Rifle Chess 10x10, whose engine is `src/shared/rifle10.js`) or
   `infiniteBoardView.js` (infinite chess, a window onto a board with no edges).
   Four-player chess has its own pages on `fourBoardView.js`: `four.html` /
   `fourGame.js` (`game.html` sends four-player games there) and
