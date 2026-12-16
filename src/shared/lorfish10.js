@@ -43,8 +43,8 @@ const LorFish10 = {
   // edge (0 on the edge, 4 in the middle four files or ranks).
   CENTRE: 5,
   // The king: each rank and file out of it with nothing within two squares
-  // is a road for an enemy tank, which shoots from any distance, counted
-  // when the enemy has one; its own pieces beside it shelter it. Enemy
+  // is a road for an enemy tank, which shoots four squares, counted when
+  // the enemy has one; its own pieces beside it shelter it. Enemy
   // artillery within four squares is a step from shooting it over that
   // shelter, and an enemy heavy tank there a step from reaching it. A king
   // up the board is easier to reach.

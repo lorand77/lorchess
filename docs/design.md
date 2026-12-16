@@ -298,7 +298,7 @@ animation, `.shot-line`), with the target fading; nothing slides, and the
 promotion dialog opens only for a move that has one. It opens from the
 standard setup and takes a handicap; casual while new; no review.
 
-**WWII Chess** (the key `rifle10`: it was WWII Chess at first, and kept its key) is ours: Rifle Chess on a board of ten files (a–j)
+**WWII Chess** (the key `rifle10`: it was Rifle Chess 10x10 at first, and kept its key) is ours: Rifle Chess on a board of ten files (a–j)
 and ten ranks, with the army bought and set up as in Hidden Fortress and
 played by Hidden Armies' rules, but in the open. It has an engine of its own,
 `src/shared/rifle10.js` (`Rifle10`), as chess.js reads an 8x8 board
@@ -353,7 +353,9 @@ throughout; `engines.js` gives it to the variant key `rifle10`.
     a slow, armoured queen fits it.
   - *Tanks and the heavy tank* are armoured: only a tank, heavy tank or
     artillery can shoot one (`Rifle10.canShoot`), never infantry, a jeep or
-    the HQ. A tank still moves and shoots as a rook.
+    the HQ. A tank moves and shoots as a rook, but at most four squares
+    (`TANK_RANGE`): unlimited, armoured and cheap, it outreached the heavy
+    tank and won games alone.
 
   The prices stay chess's (artillery 3, tank 5, heavy tank 9), so the usual
   army still costs 47; whether they suit the new moves is untested. These rules came
@@ -375,7 +377,7 @@ throughout; `engines.js` gives it to the variant key `rifle10`.
   left scores as mate. Its evaluation: material, pawns by their advance
   (more when passed), jeeps and artillery nearer the middle (the heavy tank
   counts 800, not a queen's 950), and the king's ranks and files left open
-  to enemy tanks (they shoot from any distance), its shelter, enemy
+  to enemy tanks (they shoot four squares), its shelter, enemy
   artillery and heavy tanks within four squares (a step from shooting it,
   over the shelter for artillery), and how far up the board it has come. Its Advanced
   (depth 4) takes about 0.35 s a move (Node, at most about 1 s in ten
@@ -385,7 +387,8 @@ throughout; `engines.js` gives it to the variant key `rifle10`.
   self-play, from random setups, Beginner beat Novice 16.5/20, Casual
   Beginner 16.5/20, Intermediate Casual 13.5/20 and Advanced Intermediate
   9/10. After, a short check (depths without jitter) kept the order: depth 2
-  beat depth 1 10/10, 3 beat 2 5/6, 4 beat 3 2.5/4.
+  beat depth 1 10/10, 3 beat 2 19.5/24, 4 beat 3 3/4 (with the tank's four
+  squares).
 - Casual, no handicap, no review. No material badges (the armies differ by
   design) and no move badges (they replay an 8x8 board): its games earn the
   record's feats and the stats. Win badge: `rifle10_wins`, "Long Range".

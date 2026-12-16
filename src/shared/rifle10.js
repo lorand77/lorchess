@@ -28,8 +28,9 @@
 //   - Artillery (the bishop) steps one square any way, onto an empty one,
 //     and shoots only from afar: a piece exactly two or three squares away
 //     along a rank, file or diagonal, over anything in between.
-//   - The heavy tank (the queen) moves and shoots as a queen, but at most
-//     three squares (HEAVY_RANGE).
+//   - A tank (the rook) moves and shoots as a rook, but at most four squares
+//     (TANK_RANGE); the heavy tank (the queen) as a queen, at most three
+//     (HEAVY_RANGE).
 //   - Tanks and the heavy tank are armoured: only a tank, heavy tank or
 //     artillery can shoot one, never infantry, a jeep or the HQ (canShoot).
 //
@@ -76,7 +77,8 @@ const Rifle10 = (function () {
   const ALL = ORTHO.concat(DIAG);
   // How far artillery shoots: this many squares away, over what is between.
   const ARTILLERY_RANGE = [2, 3];
-  // How far the heavy tank goes, and shoots, in one move.
+  // How far a tank and the heavy tank go, and shoot, in one move.
+  const TANK_RANGE = 4;
   const HEAVY_RANGE = 3;
   // The armoured, and what can shoot through their armour.
   const ARMOURED = new Set(['r', 'q']);
@@ -251,10 +253,9 @@ const Rifle10 = (function () {
           }
           break;
         default: {
-          // The tank any distance, the heavy tank three squares; both
-          // pierce armour.
+          // The tank four squares, the heavy tank three; both pierce armour.
           const dirs = p.t === 'r' ? ORTHO : ALL;
-          const reach = p.t === 'q' ? HEAVY_RANGE : N;
+          const reach = p.t === 'q' ? HEAVY_RANGE : TANK_RANGE;
           for (const [df, dr] of dirs) {
             let nf = f + df, nr = r + dr;
             for (let d = 1; d <= reach && inBoard(nf, nr); d++) {
@@ -395,7 +396,7 @@ const Rifle10 = (function () {
           break;
         default: {
           const dirs = p.t === 'r' ? ORTHO : ALL;
-          const reach = p.t === 'q' ? HEAVY_RANGE : N;
+          const reach = p.t === 'q' ? HEAVY_RANGE : TANK_RANGE;
           for (const [df, dr] of dirs) {
             for (let d = 1, nf = f + df, nr = r + dr; d <= reach && inBoard(nf, nr); d++, nf += df, nr += dr) out.push(sqIdx(nf, nr));
           }
@@ -566,6 +567,7 @@ const Rifle10 = (function () {
 
   Rifle10.UNIT_NAMES = UNIT_NAMES;
   Rifle10.ARTILLERY_RANGE = ARTILLERY_RANGE;
+  Rifle10.TANK_RANGE = TANK_RANGE;
   Rifle10.HEAVY_RANGE = HEAVY_RANGE;
   Rifle10.canShoot = canShoot;
   Rifle10.W = W;

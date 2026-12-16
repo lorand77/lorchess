@@ -79,14 +79,14 @@ describe("the 10x10 board", () => {
 
 describe("moves", () => {
   test("a shot leaves the shooter where it stands and takes the target off", () => {
-    const c = at("4k5/10/3q6/10/10/10/10/10/10/3RK5 w - - 5 20");
-    const m = c.findMove(sq("d1"), sq("d8"));
+    const c = at("4k5/10/3q6/10/10/10/3R6/10/10/4K5 w - - 5 20");
+    const m = c.findMove(sq("d4"), sq("d8"));
     assert.equal(m.capture, true);
     assert.equal(c.moveToSan(m), "Rxd8");
     c.makeMove(m);
-    assert.equal(c.fen(), "4k5/10/10/10/10/10/10/10/10/3RK5 b - - 0 20", "the clock starts again");
+    assert.equal(c.fen(), "4k5/10/10/10/10/10/3R6/10/10/4K5 b - - 0 20", "the clock starts again");
     c.undoMove();
-    assert.equal(c.fen(), "4k5/10/3q6/10/10/10/10/10/10/3RK5 w - - 5 20");
+    assert.equal(c.fen(), "4k5/10/3q6/10/10/10/3R6/10/10/4K5 w - - 5 20");
   });
 
   test("a pawn shoots diagonally forward and stays; it can't shoot straight ahead", () => {
@@ -129,10 +129,13 @@ describe("moves", () => {
     assert.equal(c.inCheck(), false);
   });
 
-  test("knights and rooks move as usual, out to the j-file and the tenth rank", () => {
+  test("knights move as usual, and tanks as rooks four squares at most, out to the j-file and the tenth rank", () => {
     const c = at("k9/10/10/10/10/10/10/10/10/K8R w - - 0 1");
     const rook = c.legalMoves().filter((m) => m.from === sq("j1")).map((m) => Rifle10.nameOf(m.to)).sort();
-    assert.deepEqual(rook, ["b1", "c1", "d1", "e1", "f1", "g1", "h1", "i1", "j10", "j2", "j3", "j4", "j5", "j6", "j7", "j8", "j9"]);
+    assert.deepEqual(rook, ["f1", "g1", "h1", "i1", "j2", "j3", "j4", "j5"]);
+    const shot = at("k9/9n/10/10/10/9R/10/10/10/K9 w - - 0 1");
+    assert.ok(shot.findMove("j5", "j9").capture, "a shot four squares away");
+    assert.equal(at("k8n/10/10/10/10/9R/10/10/10/K9 w - - 0 1").findMove("j5", "j10"), null, "none five away");
     const n = at("k9/10/10/10/10/4N5/10/10/10/K9 w - - 0 1");
     assert.equal(n.legalMoves().filter((m) => m.piece === "n").length, 8);
   });
@@ -166,7 +169,7 @@ describe("moves", () => {
     const c = at("4k5/10/10/10/4rK4/3P6/3N6/10/10/10 w - - 0 1");
     assert.deepEqual(c.legalMoves().filter((m) => m.capture), [], "none of them can shoot it");
     for (const [fen, from] of [
-      ["4k5/10/10/10/4r4K/10/10/10/10/4R5 w - - 0 1", "e1"],
+      ["4k5/10/10/10/4r4K/10/10/10/4R5/10 w - - 0 1", "e2"],
       ["4k5/10/10/10/4r4K/10/4B5/10/10/10 w - - 0 1", "e4"],
       ["4k5/10/10/10/4r4K/10/2Q7/10/10/10 w - - 0 1", "c4"],
     ]) {
@@ -180,7 +183,7 @@ describe("moves", () => {
   });
 
   test("SAN tells two pieces that could go to the same square apart", () => {
-    const c = at("k9/10/10/10/10/10/10/10/4K5/R8R w - - 0 1");
+    const c = at("k9/10/10/10/10/10/10/10/4K5/R7R1 w - - 0 1");
     assert.equal(c.moveToSan(c.findMove("a1", "e1")), "Rae1");
     const d = at("k9/R9/10/10/10/10/10/10/10/R8K w - - 0 1");
     assert.equal(d.moveToSan(d.findMove("a1", "a5")), "R1a5");
@@ -204,8 +207,8 @@ describe("how a game ends", () => {
     assert.equal(c.isGameOver(), false);
     play(c, "f10g10");
     assert.equal(c.isGameOver(), false, "the king shot the knight");
-    const d = at("5k4/10/10/10/10/10/10/10/10/5RK3 w - - 0 1");
-    play(d, "f1f10");
+    const d = at("5k4/10/10/10/5R4/10/10/10/10/6K3 w - - 0 1");
+    play(d, "f6f10");
     assert.equal(d.isGameOver(), true);
     assert.equal(d.termination(), "king captured");
     assert.equal(d.result(), "1-0");
@@ -320,7 +323,7 @@ describe("notation", () => {
   test("a premove may aim anywhere its piece could reach on an empty board", () => {
     const c = new Rifle10();
     assert.deepEqual(c.premoveTargets(sq("e2")).map(Rifle10.nameOf).sort(), ["d3", "e3", "e4", "f3"]);
-    assert.equal(c.premoveTargets(sq("a1")).length, 18, "a rook in the corner: 9 + 9");
+    assert.equal(c.premoveTargets(sq("a1")).length, 8, "a tank in the corner: 4 + 4");
     assert.deepEqual(c.premoveTargets(sq("c1")).map(Rifle10.nameOf).sort(),
       ["a1", "a3", "b1", "b2", "c2", "c3", "c4", "d1", "d2", "e1", "e3", "f1", "f4"], "artillery: a step, or a shot two or three away");
     assert.deepEqual(c.premoveTargets(sq("e5")), [], "no piece there");
@@ -329,9 +332,9 @@ describe("notation", () => {
 
 describe("LorFish on the 10x10 board", () => {
   test("shoots a king it can shoot", () => {
-    const c = at("5k4/ppppp1pppp/10/10/10/10/10/10/PPPPP1PPPP/RNBNQRBNBK w - - 0 1");
+    const c = at("5k4/ppppp1pppp/10/10/5R4/10/10/10/PPPPP1PPPP/RNBNQ1BNBK w - - 0 1");
     const m = LorFish10.getBestMove(c, 1, {});
-    assert.equal(Rifle10.moveText(m), "f1f10");
+    assert.equal(Rifle10.moveText(m), "f6f10");
   });
 
   test("shoots a king over the pieces walling it in, with artillery", () => {
@@ -340,8 +343,8 @@ describe("LorFish on the 10x10 board", () => {
   });
 
   test("gets its king out of a line it would be shot along", () => {
-    // White's king on f1 faces Black's rook on f10 down an open file.
-    const c = at("k4r4/10/10/10/10/10/10/10/PPPP3PPP/4RK4 w - - 0 1");
+    // White's king on f1 faces Black's rook on f5, four squares up an open file.
+    const c = at("k9/10/10/10/10/5r4/10/10/PPPP3PPP/4RK4 w - - 0 1");
     for (const d of [1, 2]) {
       const m = LorFish10.getBestMove(c, d, {});
       c.makeMove(m);
@@ -360,8 +363,8 @@ describe("LorFish on the 10x10 board", () => {
     const a = LorFish10.analyse(c, 2);
     assert.equal(typeof a.score, "number");
     assert.equal(a.depth, 2);
-    const over = at("5k4/10/10/10/10/10/10/10/10/5RK3 w - - 0 1");
-    play(over, "f1f10");
+    const over = at("5k4/10/10/10/5R4/10/10/10/10/6K3 w - - 0 1");
+    play(over, "f6f10");
     assert.equal(LorFish10.getBestMove(over, 2, {}), null);
   });
 
