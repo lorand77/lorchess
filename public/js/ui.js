@@ -371,6 +371,9 @@ function pieceImgSrc(piece) {
   if (piece.t === 'm') return '/assets/mine.svg';
   // Elemental Chess's stone, nobody's.
   if (piece.t === 's') return '/assets/stone.svg';
+  // A variant with pieces of its own (looks.js): Rifle Chess 10x10's WWII army.
+  const own = variantPieceUrl(gameVariant, piece.c, piece.t);
+  if (own) return own;
   if (window.Theme) return Theme.pieceSrc(piece.c, piece.t);
   return `assets/${piece.c}_${PIECE_NAMES[piece.t]}_1x_ns.png`;
 }
@@ -860,9 +863,10 @@ function render() {
     if (chess.isRifle10) {
       // Rifle Chess 10x10: a king shot, a side out of moves, or a draw.
       const end = chess.termination();
-      if (end === 'king captured') s += ` — ${chess.kingMissing(B) ? 'White' : 'Black'} wins: king shot!`;
+      // The king is the HQ of its WWII army.
+      if (end === 'king captured') s += ` — ${chess.kingMissing(B) ? 'White' : 'Black'} wins: HQ destroyed!`;
       else if (end === 'out of moves') s += ` — ${chess.turn === W ? 'Black' : 'White'} wins: ${chess.turn === W ? 'White' : 'Black'} is out of moves!`;
-      else s += { insufficient: ' — Two bare kings', threefold: ' — Threefold repetition', 'fifty-move': ' — 50-move rule' }[end] || '';
+      else s += { insufficient: ' — Only the two HQs are left', threefold: ' — Threefold repetition', 'fifty-move': ' — 50-move rule' }[end] || '';
     } else if (chess.isPawnWars && (chess.pawnCount(W) === 0 || chess.pawnCount(B) === 0)) {
       // Pawn Wars is won by taking every pawn the other side has.
       const winner = chess.pawnCount(W) ? 'White' : 'Black';
@@ -1040,6 +1044,8 @@ function useVariant(variant) {
       chess = createEngine('rifle10');
       boardView.destroy();
       boardView = GridBoardView.create(boardEl, { ...boardHandlers, size: 10 });
+      // Its WWII army on a battlefield (looks.js, styles.css).
+      boardEl.classList.add(variantLook(variant).board);
     }
   } else {
     chess.setVariant(variant || 'standard');
@@ -1520,7 +1526,8 @@ function renderSetupPanel() {
 // Hidden Fortress: the palette (each piece with its price, the flag, a mine,
 // and Remove) and what the army costs so far. A tool picked is placed with a
 // click on a square; picked again, it is put down, and clicks swap again.
-// Rifle Chess 10x10 buys the same pieces, with a king and no mines, on 47.
+// Rifle Chess 10x10 buys the same pieces, with a king and no mines, on 47,
+// each named for the WWII unit it is (Rifle10.UNIT_NAMES): "Tank 5".
 const PALETTE = [['p', 1], ['n', 3], ['b', 3], ['r', 5], ['q', 9], ['k', 0], ['*', 0], ['.', 0]];
 function renderSetupPalette(on) {
   const ten = gameVariant === 'rifle10';
@@ -1541,9 +1548,10 @@ function renderSetupPalette(on) {
     else {
       const img = document.createElement('img');
       img.src = pieceImgSrc({ c: humanColor, t });
-      img.alt = t === 'k' ? (ten ? 'king' : 'flag') : PIECE_NAMES[t];
+      img.alt = ten ? Rifle10.UNIT_NAMES[t] : t === 'k' ? 'flag' : PIECE_NAMES[t];
       b.appendChild(img);
-      b.appendChild(document.createTextNode(t === 'k' ? (ten ? 'King' : 'Flag') : String(price)));
+      b.appendChild(document.createTextNode(ten ? (t === 'k' ? 'HQ' : `${Rifle10.UNIT_NAMES[t]} ${price}`)
+        : t === 'k' ? 'Flag' : String(price)));
     }
     b.addEventListener('click', () => {
       setupMode.tool = setupMode.tool === t ? null : t;
@@ -1555,7 +1563,7 @@ function renderSetupPalette(on) {
   const d = setupMode.draft;
   const count = (ch) => [...d].filter((x) => x === ch).length;
   budget.textContent = ten
-    ? `Army: ${Rifle10.setupCost(d)} of ${Rifle10.BUDGET} points · king ${count('k') === 1 ? '✓' : count('k')}`
+    ? `Army: ${Rifle10.setupCost(d)} of ${Rifle10.BUDGET} points · HQ ${count('k') === 1 ? '✓' : count('k')}`
     : `Army: ${Chess.fortressCost(d)} of 39 points · flag ${count('k') === 1 ? '✓' : count('k')} · mines ${count('*')} of 2`;
 }
 
@@ -3121,7 +3129,7 @@ function showResultCard(info) {
   ResultCard.show({
     outcome,
     headline,
-    how: ResultCard.howText(match ? match.termination : info.termination),
+    how: ResultCard.howText(match ? match.termination : info.termination, gameVariant),
     players,
     buttons: resultButtons(gameId, !!match),
   });

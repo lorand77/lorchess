@@ -193,4 +193,13 @@ ResultCard.HOW = {
   "on the other board": "on the other board",
   aborted: "aborted",
 };
-ResultCard.howText = (termination) => (termination ? ResultCard.HOW[termination] || termination : "");
+// A variant that names an ending its own way: Rifle Chess 10x10's king is
+// its WWII army's HQ.
+ResultCard.HOW_BY_VARIANT = {
+  rifle10: { "king captured": "HQ destroyed", insufficient: "only the HQs left" },
+};
+ResultCard.howText = (termination, variant) => {
+  if (!termination) return "";
+  const own = Object.hasOwn(ResultCard.HOW_BY_VARIANT, variant || "") ? ResultCard.HOW_BY_VARIANT[variant] : null;
+  return (own && own[termination]) || ResultCard.HOW[termination] || termination;
+};

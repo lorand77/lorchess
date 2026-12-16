@@ -32,7 +32,7 @@ test("buy and place an army on the 10x10 board, then play LorFish in the open", 
   await page.locator("#setupPalette").waitFor();
   assert.equal(await page.locator("#board .square").count(), 100);
   assert.equal(await page.locator("#board.ten").count(), 1);
-  assert.match(await budget(page), /47 of 47 points · king ✓/);
+  assert.match(await budget(page), /47 of 47 points · HQ ✓/);
   assert.equal(await page.locator('#setupPalette button[data-tool="*"]').count(), 0, "no mines here");
   assert.equal(await square(page, "f1").locator("img.piece").getAttribute("alt"), "wk");
 

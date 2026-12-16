@@ -11,7 +11,9 @@ const path = require("path");
 const {
   PIECE_SETS, BOARD_STYLES, FOG_STYLES, DEFAULT_PIECE_SET, DEFAULT_BOARD_STYLE, DEFAULT_FOG_STYLE,
   resolvePieceSet, resolveBoardStyle, resolveFogStyle, pieceUrl,
+  VARIANT_LOOKS, variantLook, variantPieceUrl,
 } = require("../../src/shared/looks");
+const { VARIANTS_BY_KEY } = require("../../src/shared/variants");
 
 const PUBLIC = path.join(__dirname, "../../public");
 
@@ -41,6 +43,28 @@ test("every textured board style has its light and dark textures, and its colour
   }
 });
 
+test("a variant's own look: Rifle Chess 10x10's WWII army on a battlefield", () => {
+  for (const look of VARIANT_LOOKS) {
+    assert.ok(VARIANTS_BY_KEY.has(look.key), look.key);
+    for (const c of ["w", "b"]) {
+      for (const t of ["k", "q", "r", "b", "n", "p"]) {
+        assert.ok(fs.existsSync(path.join(PUBLIC, variantPieceUrl(look.key, c, t))), `${look.key} ${c}${t}`);
+      }
+    }
+    for (const shade of ["light", "dark"]) {
+      assert.ok(fs.existsSync(path.join(PUBLIC, "assets/boards", `battlefield-${shade}.svg`)), shade);
+    }
+    const css = fs.readFileSync(path.join(PUBLIC, "css/styles.css"), "utf8");
+    assert.ok(css.includes(`.${look.board} `), look.board);
+  }
+  assert.equal(variantPieceUrl("rifle10", "w", "r"), "/assets/pieces/wwii/wR.svg");
+  assert.equal(variantLook("rifle10").board, "wwii");
+  for (const other of ["standard", "rifle", undefined, "__proto__"]) {
+    assert.equal(variantLook(other), null, String(other));
+    assert.equal(variantPieceUrl(other, "w", "k"), null, String(other));
+  }
+});
+
 test("the fog styles: Simple, and Clouds with its texture", () => {
   assert.deepEqual(FOG_STYLES.map((s) => s.key), ["simple", "clouds"]);
   assert.equal(DEFAULT_FOG_STYLE, "simple");
@@ -62,7 +86,9 @@ test("anything unknown is the default", () => {
 
 test("the drawn files are what their generators write", () => {
   // The SVGs come from tools/; one edited by hand would be overwritten.
-  for (const f of fs.readdirSync(path.join(PUBLIC, "assets/pieces/lorchess"))) {
-    assert.match(fs.readFileSync(path.join(PUBLIC, "assets/pieces/lorchess", f), "utf8"), /^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" viewBox="0 0 100 100">/);
+  for (const dir of ["lorchess", "wwii"]) {
+    for (const f of fs.readdirSync(path.join(PUBLIC, "assets/pieces", dir))) {
+      assert.match(fs.readFileSync(path.join(PUBLIC, "assets/pieces", dir, f), "utf8"), /^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" viewBox="0 0 100 100">/);
+    }
   }
 });

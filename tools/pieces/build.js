@@ -1,7 +1,8 @@
 "use strict";
 
 // Draws LorChess's own piece set, "LorChess Staunton", into
-// public/assets/pieces/lorchess/ as twelve SVGs (wK.svg ... bP.svg); Duck
+// public/assets/pieces/lorchess/ as twelve SVGs (wK.svg ... bP.svg); Rifle
+// Chess 10x10's WWII army into public/assets/pieces/wwii/, the same way; Duck
 // Chess's duck (public/assets/duck.svg); and for Capture the Flag and Hidden
 // Fortress the flag in both colours (flag-w.svg, flag-b.svg) and Hidden
 // Fortress's mine (mine.svg); and Elemental Chess's stone (stone.svg). Run by
@@ -18,6 +19,7 @@ const fs = require("fs");
 const path = require("path");
 
 const OUT = path.join(__dirname, "../../public/assets/pieces/lorchess");
+const OUT_WWII = path.join(__dirname, "../../public/assets/pieces/wwii");
 
 // Ivory and near-black, each outlined dark so it reads on light and dark
 // squares alike; `line` draws the details inside a piece.
@@ -96,6 +98,88 @@ const PIECES = {
   ],
 };
 
+// Rifle Chess 10x10's WWII army, in the same palette and outline: infantry
+// (pawn), jeep (knight), artillery gun (bishop), tank (rook), bomber (queen)
+// and the HQ tent (king). Vehicles face left, as the knight does; the
+// bomber is seen from above, nose up. Silhouettes, to read on small squares.
+const WWII = {
+  p: [
+    // Rifle at the soldier's side, then the boots, the greatcoat, the face
+    // and the helmet with its brim.
+    { d: box(23, 22, 28.5, 70, 1.5) },
+    { d: "M22 68 H30 L32.5 86 H21.5 Z" },
+    { d: box(36.5, 80, 48, 91, 2) },
+    { d: box(52, 80, 63.5, 91, 2) },
+    { d: "M32 83 L34.5 53 C35 46 41 43 50 43 C59 43 65 46 65.5 53 L68 83 Z" },
+    { d: "M41.5 30 V37 C41.5 44 58.5 44 58.5 37 V30 Z" },
+    { d: "M34 30 C34 13 66 13 66 30 Z" },
+    { d: box(30.5, 28.5, 69.5, 32.5, 2) },
+    { line: "M33.5 64 H66.5" },
+    { line: "M50 46 V82" },
+    { line: "M25.75 22 V13" },
+  ],
+  n: [
+    // The folded-up windshield, the body, the spare wheel at the back, the
+    // two wheels, then the grille, the hubs and the steering wheel.
+    { d: "M40 60 L45.5 37 H50 L45 60 Z" },
+    { d: "M8 76 V63.5 C8 61 9.5 59.5 12 59.5 H86 C88.5 59.5 90 61 90 63.5 V76 Z" },
+    circle(88, 66, 8),
+    circle(26, 79, 11),
+    circle(71, 79, 11),
+    { line: "M12.5 64 V72 M16 64 V72 M19.5 64 V72" },
+    { line: circle(26, 79, 4).d },
+    { line: circle(71, 79, 4).d },
+    { line: circle(88, 66, 3).d },
+    { line: "M54 59.5 L58 51 M54 50 H63" },
+    { line: "M8.5 69 H22" },
+  ],
+  b: [
+    // The trail to the ground at the back, the barrel raised to the front
+    // left, the cradle it recoils in, the shield, the wheel and its spokes.
+    { d: "M54 66 L93 86 L90 91 L50 72 Z" },
+    { d: "M55.9 49.7 L15.9 16.7 L12.1 21.3 L52.1 54.3 Z" },
+    { d: "M11 13.5 L18.5 22.5 L13 27 L5.5 18 Z" },
+    { d: "M66.5 54.8 L45.5 37.3 L38.5 45.7 L59.5 63.2 Z" },
+    { d: "M36 40 L44 36.5 L45 70 L37 72.5 Z" },
+    circle(57, 74, 15.5),
+    { line: "M57 59 V89 M42 74 H72 M46.4 63.4 L67.6 84.6 M46.4 84.6 L67.6 63.4" },
+    { dot: circle(57, 74, 4).d },
+  ],
+  r: [
+    // The tracks, the hull, the turret with its gun and muzzle brake and the
+    // commander's hatch, then the road wheels and a line along the hull.
+    { d: box(12, 69, 88, 89, 10) },
+    { d: "M8 71 L17 57 H85 L91 71 Z" },
+    { d: box(4, 46.5, 36, 52.5, 1.5) },
+    { d: box(2, 44.5, 9, 54.5, 1.5) },
+    { d: "M31 57.5 C31.5 45 38 41 50 41 H66 C73 41 75 47 75 57.5 Z" },
+    { d: box(54, 35, 66, 41.5, 2) },
+    { line: [22, 35, 50, 65, 78].map((x) => circle(x, 79, 5.5).d).join(" ") },
+    { line: "M18 64 H84" },
+  ],
+  q: [
+    // Seen from above, nose up: the wings, the tailplane, the four engines
+    // with their propellers, the fuselage, then the cockpit.
+    { d: "M45 31 L7 45 C4.5 46 4 48 4.5 50.5 L6 54 L45 48 Z M55 31 L93 45 C95.5 46 96 48 95.5 50.5 L94 54 L55 48 Z" },
+    { d: "M46 78 L31 83 L31 88.5 L46 86.5 Z M54 78 L69 83 L69 88.5 L54 86.5 Z" },
+    { d: box(17.5, 35, 24.5, 50, 2.5) },
+    { d: box(31, 30, 38, 46, 2.5) },
+    { d: box(62, 30, 69, 46, 2.5) },
+    { d: box(75.5, 35, 82.5, 50, 2.5) },
+    { line: "M14.5 34 H27.5 M28 29 H41 M59 29 H72 M72.5 34 H85.5" },
+    { d: "M50 5 C55 7 56.5 15 56.5 25 L55 82 C55 88 52.5 92 50 92 C47.5 92 45 88 45 82 L43.5 25 C43.5 15 45 7 50 5 Z" },
+    { line: "M46.5 15 C48.5 12 51.5 12 53.5 15" },
+  ],
+  k: [
+    // The tent, its flagpole and pennant, then the door flaps and a star.
+    { d: box(47.5, 7, 51.5, 44, 1) },
+    { d: "M51.5 8 L76 14.5 L51.5 21 Z" },
+    { d: "M6 90 L49.5 38 L94 90 Z" },
+    { line: "M49.5 46 L40 89.5 M49.5 46 L59 89.5" },
+    { dot: "M27 62 L28.8 67.4 L34.4 67.4 L29.9 70.7 L31.6 76 L27 72.8 L22.4 76 L24.1 70.7 L19.6 67.4 L25.2 67.4 Z" },
+  ],
+};
+
 // A piece drawn larger than its shapes, from the middle of its foot, with its
 // lines kept the same weight as every other piece's. The pawn is drawn a bit
 // bigger than its shapes, to stand up among the others.
@@ -119,18 +203,20 @@ function draw(shapes, colour, id, k = 1) {
   };
 }
 
-function svg(colour, type) {
-  const { defs, body } = draw(PIECES[type], colour, `g${colour}${type}`, SCALE[type] || 1);
+function svg(set, colour, type, k = 1) {
+  const { defs, body } = draw(set[type], colour, `g${colour}${type}`, k);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs>${defs}</defs>${body}</svg>\n`;
 }
 
-fs.mkdirSync(OUT, { recursive: true });
-for (const c of ["w", "b"]) {
-  for (const t of Object.keys(PIECES)) {
-    fs.writeFileSync(path.join(OUT, `${c}${t.toUpperCase()}.svg`), svg(c, t));
+for (const [set, dir, scale] of [[PIECES, OUT, SCALE], [WWII, OUT_WWII, {}]]) {
+  fs.mkdirSync(dir, { recursive: true });
+  for (const c of ["w", "b"]) {
+    for (const t of Object.keys(set)) {
+      fs.writeFileSync(path.join(dir, `${c}${t.toUpperCase()}.svg`), svg(set, c, t, scale[t] || 1));
+    }
   }
+  console.log("wrote 12 pieces to", path.relative(process.cwd(), dir));
 }
-console.log("wrote 12 pieces to", path.relative(process.cwd(), OUT));
 
 // Duck Chess's duck, the same in every set: a yellow duck facing left, outlined
 // like the pieces so it reads on light and dark squares.

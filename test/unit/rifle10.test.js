@@ -213,11 +213,11 @@ describe("setups", () => {
     assert.match(err("rnbqkbnrpppppppp........"), /30 squares/);
     assert.match(err(null), /30 squares/);
     assert.match(err("x".repeat(30)), /30 squares/);
-    assert.match(err(".".repeat(30)), /king/);
-    assert.match(err("kk" + ".".repeat(28)), /king/);
-    assert.match(err("k" + ".".repeat(29)), /besides the king/);
+    assert.match(err(".".repeat(30)), /Place your HQ/);
+    assert.match(err("kk" + ".".repeat(28)), /Place your HQ/);
+    assert.match(err("k" + ".".repeat(29)), /besides the HQ/);
     assert.match(err("qqqqqkq..." + ".".repeat(20)), /more than 47/);
-    assert.match(err("p....k...." + ".".repeat(20)), /back rank/);
+    assert.match(err("p....k...." + ".".repeat(20)), /No infantry .* back rank/);
     assert.equal(err("....k....." + "q".repeat(5) + ".".repeat(15)), null, "five queens: 45 points");
   });
 

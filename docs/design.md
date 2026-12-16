@@ -336,11 +336,20 @@ throughout; `engines.js` gives it to the variant key `rifle10`.
   `setupRules(variant)` in `engines.js` for a variant's setup rules, so they
   need not know which engine holds them. The page's setup board is Hidden
   Fortress's palette with a king for the flag and no mines ("Army: 45 of 47
-  points · king ✓").
+  points · HQ ✓").
+- **The WWII army.** The pieces are WWII units (`Rifle10.UNIT_NAMES`): the
+  king the HQ, the queen a bomber, a rook a tank, a bishop an artillery gun,
+  a knight a jeep, a pawn infantry. Only the names and the pictures: moves
+  are chess's and written with chess's letters, and the engine's keys
+  (`"king captured"`) stay. The words a player reads say the units: the
+  setup palette ("Tank 5"), the setup errors, the status line and the result
+  card ("HQ destroyed": `ResultCard.HOW_BY_VARIANT`), the replay, the rules.
+  The pictures and the board are the variant's own look (`VARIANT_LOOKS` in
+  `looks.js`, under "Look and feel"), whatever the player has chosen.
 - **The page.** `useVariant` swaps in the engine and a grid board view ten
   squares across (`GridBoardView` with `size: 10`; `.board.ten`); the
   replay draws the same, and the lobby's thumbnails read a 10-rank FEN
-  (`.mini-board.ten`). Premoves go where the piece could reach on an empty
+  (`.mini-board.ten`), all with the class `wwii` for its look. Premoves go where the piece could reach on an empty
   board (`Rifle10.premoveTargets`).
 - **LorFish** (`src/shared/lorfish10.js`, `LorFish10`) is LorFish's search
   over this engine, as `LorFishInfinite` is over infinite chess's: negamax
@@ -1713,6 +1722,17 @@ page paints in the right colours before the fetch returns.
   on any board drawn as a row of squares, the mini boards included, and an
   uploaded square image still lies on top. The textures are sized by width
   alone (`500% auto`): a square stretched by a layout can't letterbox them.
+- *A variant's own look* (`VARIANT_LOOKS` in `looks.js`) is worn in place of
+  the player's piece set, uploaded pieces, board style and square images,
+  because it is what that game looks like rather than a taste: Rifle Chess
+  10x10's WWII army (`public/assets/pieces/wwii/`, drawn by
+  `tools/pieces/build.js` like LorChess Staunton, in its palette, margin and
+  94% size) on a battlefield of sand and olive drab (`battlefield-*.svg`, a
+  camouflage mottle drawn with the board textures). The pages ask
+  `variantPieceUrl(variant, c, t)` before `Theme.pieceSrc`, and put the
+  look's class (`wwii`) on the board or mini board, which styles.css draws
+  like a textured style, with its own colours for the coordinates. It is not
+  offered under Customize.
 - *Fog styles* (`<html data-fog-style>`) draw Fog of War's fogged squares:
   Simple, the flat grey (the default), or Clouds, one bank of cloud
   (`fog-clouds.svg`, drawn with the board textures) laid across the whole

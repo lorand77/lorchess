@@ -464,7 +464,7 @@ function renderGames() {
       wrap.appendChild(board);
       // Always from White's side: a preview has no "your" colour. Decorative
       // only — .mini-board sets pointer-events: none.
-      if (MiniBoard.render(board, g.fen, { lastMove: g.last })) card.appendChild(wrap);
+      if (MiniBoard.render(board, g.fen, { lastMove: g.last, variant: g.variant })) card.appendChild(wrap);
     }
 
     const meta = el("div", "live-game-meta");

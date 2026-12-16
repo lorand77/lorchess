@@ -93,8 +93,9 @@ async function init() {
     detachArrows();
     infiniteView = InfiniteBoardView.create(boardEl, { pieceSrc: pieceImgSrc });
   } else if (variant === "rifle10") {
+    // Ten squares across, and its WWII army on a battlefield (looks.js).
     chess = createEngine("rifle10");
-    boardEl.classList.add("ten");
+    boardEl.classList.add("ten", variantLook(variant).board);
   } else {
     chess.setVariant(variant);
   }
@@ -303,6 +304,9 @@ function pieceImgSrc(p) {
   // Hidden Fortress's mine, a piece too; Elemental Chess's stone, nobody's.
   if (p.t === "m") return "/assets/mine.svg";
   if (p.t === "s") return "/assets/stone.svg";
+  // A variant with pieces of its own (Rifle Chess 10x10's WWII army).
+  const own = variantPieceUrl(variant, p.c, p.t);
+  if (own) return own;
   if (window.Theme) return Theme.pieceSrc(p.c, p.t);
   return `assets/${p.c}_${PIECE_NAMES[p.t]}_1x_ns.png`;
 }
@@ -557,14 +561,17 @@ const ANTICHESS_WINS = {
   "flag captured": "by capturing the flag", "out of moves": "with the other side out of moves",
   "bare king": "by baring the king",
 };
+// Rifle Chess 10x10's king is its WWII army's HQ.
+const RIFLE10_ENDINGS = { "king captured": "by destroying the HQ", insufficient: "only the HQs left" };
 
 function outcomeText(g) {
   if (g.status === "active") return "In progress";
   if (g.status === "aborted") return "Aborted" + (g.termination ? ` (${g.termination})` : "");
-  if (g.result === "1/2-1/2") return "Draw" + (g.termination ? ` (${g.termination})` : "");
+  const own = variant === "rifle10" ? RIFLE10_ENDINGS[g.termination] : null;
+  if (g.result === "1/2-1/2") return "Draw" + (g.termination ? ` (${own || g.termination})` : "");
   const whiteWon = g.result === "1-0";
   // A Bughouse board decided on the other board was won there, not "by" it.
-  const how = ANTICHESS_WINS[g.termination]
+  const how = own || ANTICHESS_WINS[g.termination]
     || (g.termination === "on the other board" ? g.termination : g.termination ? `by ${g.termination}` : "");
   return `${whiteWon ? "White" : "Black"} wins` + (how ? " " + how : "");
 }

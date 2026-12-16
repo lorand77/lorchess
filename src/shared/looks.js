@@ -39,10 +39,20 @@ const FOG_STYLES = [
 ];
 const DEFAULT_FOG_STYLE = 'simple';
 
+// A variant with a look of its own, worn in place of the player's piece set
+// and board style wherever its board is drawn: Rifle Chess 10x10's WWII army
+// (tools/pieces/build.js) on a battlefield (tools/boards/build.js), which
+// styles.css draws on a board with the class `board`. Not a choice under
+// Customize: it is what the game looks like.
+const VARIANT_LOOKS = [
+  { key: 'rifle10', label: 'WWII', dir: '/assets/pieces/wwii/', board: 'wwii' },
+];
+
 // Maps, not plain objects: these keys come off the wire (see variants.js).
 const PIECE_SETS_BY_KEY = new Map(PIECE_SETS.map((s) => [s.key, s]));
 const BOARD_STYLES_BY_KEY = new Map(BOARD_STYLES.map((s) => [s.key, s]));
 const FOG_STYLES_BY_KEY = new Map(FOG_STYLES.map((s) => [s.key, s]));
+const VARIANT_LOOKS_BY_KEY = new Map(VARIANT_LOOKS.map((l) => [l.key, l]));
 
 function resolvePieceSet(key) {
   return PIECE_SETS_BY_KEY.has(key) ? key : DEFAULT_PIECE_SET;
@@ -60,10 +70,22 @@ function pieceUrl(setKey, c, t) {
   return set.dir + set.files(c, t);
 }
 
+// A variant's own look, or null for one drawn in the player's.
+function variantLook(variant) {
+  return VARIANT_LOOKS_BY_KEY.get(variant) || null;
+}
+
+// The image for a piece in a variant with a look of its own, or null.
+function variantPieceUrl(variant, c, t) {
+  const look = variantLook(variant);
+  return look ? `${look.dir}${c}${t.toUpperCase()}.svg` : null;
+}
+
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     PIECE_SETS, BOARD_STYLES, FOG_STYLES, DEFAULT_PIECE_SET, DEFAULT_BOARD_STYLE, DEFAULT_FOG_STYLE,
     PIECE_SETS_BY_KEY, BOARD_STYLES_BY_KEY, FOG_STYLES_BY_KEY,
     resolvePieceSet, resolveBoardStyle, resolveFogStyle, pieceUrl,
+    VARIANT_LOOKS, variantLook, variantPieceUrl,
   };
 }

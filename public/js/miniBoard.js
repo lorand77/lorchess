@@ -5,7 +5,10 @@
 // none of which accept input, so this shares nothing with the playable boards
 // in ui.js / puzzles.js.
 //
-//   MiniBoard.render(container, fen, { flip, lastMove })
+//   MiniBoard.render(container, fen, { flip, lastMove, variant })
+//
+// `variant`, when given, draws a variant with a look of its own in it
+// (looks.js: Rifle Chess 10x10's WWII army on its battlefield).
 //
 // `container` is styled by .mini-board in the stylesheet; the caller decides how
 // big it is. Returns false when the FEN can't be parsed, so a caller can hide
@@ -14,12 +17,14 @@
 window.MiniBoard = (function () {
   const PIECE_FILES = { k: "king", q: "queen", r: "rook", b: "bishop", n: "knight", p: "pawn" };
 
-  function pieceSrc(ch) {
+  function pieceSrc(ch, variant) {
     const color = ch === ch.toUpperCase() ? "w" : "b";
     const type = ch.toLowerCase();
     // Duck Chess's duck, written "*" in its FEN.
     if (ch === "*") return "/assets/duck.svg";
     if (!PIECE_FILES[type]) return null;
+    const own = window.variantPieceUrl && variantPieceUrl(variant, color, type);
+    if (own) return own;
     if (window.Theme && Theme.pieceSrc) return Theme.pieceSrc(color, type);
     return "/assets/" + color + "_" + PIECE_FILES[type] + "_1x_ns.png";
   }
@@ -108,6 +113,8 @@ window.MiniBoard = (function () {
     container.innerHTML = "";
     container.classList.add("mini-board");
     container.classList.toggle("ten", n === 10);
+    const look = window.variantLook ? variantLook(o.variant) : null;
+    container.classList.toggle("wwii", !!look && look.board === "wwii");
     for (let row = 0; row < n; row++) {
       for (let col = 0; col < n; col++) {
         const rank = flip ? row : n - 1 - row;
@@ -123,7 +130,7 @@ window.MiniBoard = (function () {
         }
         const piece = squares[sq];
         if (piece) {
-          const src = pieceSrc(piece);
+          const src = pieceSrc(piece, o.variant);
           if (src) {
             const img = document.createElement("img");
             img.src = src;

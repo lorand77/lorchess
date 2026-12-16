@@ -20,6 +20,10 @@
 //     back rank. A setup is those 30 squares, the back rank first, files a
 //     to j: a type, or "." for empty. The players set up in secret (the
 //     catalogue's `freeSetup`); then both armies are on show.
+//   - The armies are WWII's (UNIT_NAMES): the king is the HQ, the queen a
+//     bomber, a rook a tank, a bishop an artillery gun, a knight a jeep and
+//     a pawn infantry. Only the names and pictures change (the pictures are
+//     looks.js's); the moves are chess's, written with chess's letters.
 //
 // A chess.js lookalike where the game page, the server and the stored record
 // need one (squares, turn, history, legalMoves, findMove, makeMove, undoMove,
@@ -439,10 +443,10 @@ const Rifle10 = (function () {
         return `A setup is ${SETUP_LEN} squares: your three nearest ranks.`;
       }
       const kings = [...setup].filter((ch) => ch === 'k').length;
-      if (kings !== 1) return 'Place your king: exactly one.';
+      if (kings !== 1) return 'Place your HQ: exactly one.';
       if (Rifle10.setupCost(setup) > BUDGET) return `Your army costs more than ${BUDGET} points.`;
-      if (!/[pnbrq]/.test(setup)) return 'Buy at least one piece besides the king.';
-      if (setup.slice(0, N).includes('p')) return 'No pawn may stand on your back rank.';
+      if (!/[pnbrq]/.test(setup)) return 'Buy at least one unit besides the HQ.';
+      if (setup.slice(0, N).includes('p')) return 'No infantry may stand on your back rank.';
       return null;
     }
 
@@ -521,6 +525,10 @@ const Rifle10 = (function () {
     'ppppppppppnnnnbbbrq',   // 45: minor pieces
   ];
 
+  // What each piece is called in this game, by its letter.
+  const UNIT_NAMES = { k: 'HQ', q: 'Bomber', r: 'Tank', b: 'Artillery', n: 'Jeep', p: 'Infantry' };
+
+  Rifle10.UNIT_NAMES = UNIT_NAMES;
   Rifle10.W = W;
   Rifle10.B = B;
   Rifle10.N = N;

@@ -176,6 +176,18 @@ html[data-board-style="marble"] :is(.square, .mini-square).light { background: v
 html[data-board-style="marble"] :is(.square, .mini-square).dark  { background: var(--tone), var(--sq-dark-image, none) center / cover, url("/assets/boards/marble-dark.svg") var(--tile), var(--sq-dark); }
 html[data-board-style="slate"] :is(.square, .mini-square).light  { background: var(--tone), var(--sq-light-image, none) center / cover, url("/assets/boards/slate-light.svg") var(--tile), var(--sq-light); }
 html[data-board-style="slate"] :is(.square, .mini-square).dark   { background: var(--tone), var(--sq-dark-image, none) center / cover, url("/assets/boards/slate-dark.svg") var(--tile), var(--sq-dark); }
+/* Rifle Chess 10x10's battlefield (looks.js, VARIANT_LOOKS): sand and olive
+   drab, on its board and its previews whatever the player's style, so a
+   player's square colours and uploaded square images make way for it. */
+:is(.board, .mini-board).wwii { --sq-light: #cbb98b; --sq-dark: #6a7444; --sq-light-image: none; --sq-dark-image: none; }
+:is(.board, .mini-board).wwii :is(.square, .mini-square) {
+  --tone: linear-gradient(rgb(255 255 255 / var(--lift)), rgb(255 255 255 / var(--lift))),
+          linear-gradient(rgb(0 0 0 / var(--shade)), rgb(0 0 0 / var(--shade)));
+  --tile: calc(var(--tx) * 25%) calc(var(--ty) * 25%) / 500% auto;
+}
+:is(.board, .mini-board).wwii :is(.square, .mini-square).light { background: var(--tone), url("/assets/boards/battlefield-light.svg") var(--tile), var(--sq-light); }
+:is(.board, .mini-board).wwii :is(.square, .mini-square).dark  { background: var(--tone), url("/assets/boards/battlefield-dark.svg") var(--tile), var(--sq-dark); }
+.mini-board.wwii .mini-square.last-move { background: #bacaa4; }
 .square.light .coord { color: var(--sq-dark, #b58863); }
 .square.dark  .coord { color: var(--sq-light, #f0d9b5); }
 .square.last-move { background: #bacaa4 !important; }
@@ -494,6 +506,9 @@ html[data-fog-style="clouds"] .square.fog::before {
 html[data-piece-set="lorchess"] .square img,
 html[data-piece-set="lorchess"] .square img.pawn { width: calc(var(--sq) * 0.94); height: calc(var(--sq) * 0.94); }
 html[data-piece-set="lorchess"] .mini-square img { width: 100%; height: 100%; }
+/* Rifle Chess 10x10's WWII army is drawn the same way, whatever the set. */
+.board.wwii .square img, .board.wwii .square img.pawn { width: calc(var(--sq) * 0.94); height: calc(var(--sq) * 0.94); }
+.mini-board.wwii .mini-square img { width: 100%; height: 100%; }
 /* The flag (Capture the Flag, Hidden Fortress) and Hidden Fortress's mine
    are drawn like LorChess Staunton, with its margin, so they take its size
    in every set. */
@@ -1875,6 +1890,9 @@ body.has-shell .lobby-shell { grid-template-columns: minmax(0, 1fr) 300px; }
 .rules-section ul { margin: 4px 0; padding-left: 22px; }
 .rules-section li { margin: 4px 0; }
 .rules-glance { margin: 0 0 8px; color: var(--text-2); font-size: 13px; }
+/* Rifle Chess 10x10's units, each with its picture (looks.js). */
+.rules-section ul.units { list-style: none; padding-left: 0; }
+.rules-section .unit { width: 30px; height: 30px; vertical-align: middle; }
 
 /* KPI row: headline numbers, not a chart. */
 .stat-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }

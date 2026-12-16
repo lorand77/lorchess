@@ -56,7 +56,7 @@ describe("a Rifle Chess 10x10 game", () => {
     assert.match((await submit(g.white, "qqqqqkqqqq" + ".".repeat(20))).error, /more than 47 points/);
     assert.match((await submit(g.white, "p....k...." + ".".repeat(20))).error, /back rank/);
     assert.match((await submit(g.white, "rnbqkbnrpppppppp........")).error, /30 squares/);
-    assert.match((await submit(g.white, ".".repeat(30))).error, /king/);
+    assert.match((await submit(g.white, ".".repeat(30))).error, /Place your HQ/);
     assert.equal((await move(g, g.white, "e2", "e4")).error, "Set up your army first.");
     const heard = waitFor(g.black, "setup:ready");
     assert.deepEqual(await submit(g.white, WHITE), { ok: true });
