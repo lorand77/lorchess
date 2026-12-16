@@ -99,9 +99,9 @@ const PIECES = {
 };
 
 // Rifle Chess 10x10's WWII army, in the same palette and outline: infantry
-// (pawn), jeep (knight), artillery gun (bishop), tank (rook), bomber (queen)
-// and the HQ tent (king). Vehicles face left, as the knight does; the
-// bomber is seen from above, nose up. Silhouettes, to read on small squares.
+// (pawn), jeep (knight), artillery gun (bishop), tank (rook), heavy tank (queen)
+// and the HQ tent (king). Vehicles face left, as the knight does.
+// Silhouettes, to read on small squares.
 const WWII = {
   p: [
     // Rifle at the soldier's side, then the boots, the greatcoat, the face
@@ -158,17 +158,17 @@ const WWII = {
     { line: "M18 64 H84" },
   ],
   q: [
-    // Seen from above, nose up: the wings, the tailplane, the four engines
-    // with their propellers, the fuselage, then the cockpit.
-    { d: "M45 31 L7 45 C4.5 46 4 48 4.5 50.5 L6 54 L45 48 Z M55 31 L93 45 C95.5 46 96 48 95.5 50.5 L94 54 L55 48 Z" },
-    { d: "M46 78 L31 83 L31 88.5 L46 86.5 Z M54 78 L69 83 L69 88.5 L54 86.5 Z" },
-    { d: box(17.5, 35, 24.5, 50, 2.5) },
-    { d: box(31, 30, 38, 46, 2.5) },
-    { d: box(62, 30, 69, 46, 2.5) },
-    { d: box(75.5, 35, 82.5, 50, 2.5) },
-    { line: "M14.5 34 H27.5 M28 29 H41 M59 29 H72 M72.5 34 H85.5" },
-    { d: "M50 5 C55 7 56.5 15 56.5 25 L55 82 C55 88 52.5 92 50 92 C47.5 92 45 88 45 82 L43.5 25 C43.5 15 45 7 50 5 Z" },
-    { line: "M46.5 15 C48.5 12 51.5 12 53.5 15" },
+    // A heavy tank, told from the tank by its tall box of a turret and short,
+    // thick gun: the wider tracks, the hull, the gun and its muzzle, the
+    // turret and its cupola, then the six road wheels and the hull's line.
+    { d: box(6, 68, 94, 90, 11) },
+    { d: "M3 70 L12 56 H88 L97 70 Z" },
+    { d: box(11, 33, 34, 42, 1.5) },
+    { d: box(5, 30.5, 13, 44.5, 1.5) },
+    { d: "M30 57 L33 22 H71 L74 57 Z" },
+    { d: box(53, 14.5, 66, 22.5, 2) },
+    { line: [16, 29.5, 43, 57, 70.5, 84].map((x) => circle(x, 79, 5).d).join(" ") },
+    { line: "M12 63 H88 M34 34 H70" },
   ],
   k: [
     // The tent, its flagpole and pennant, then the door flaps and a star.

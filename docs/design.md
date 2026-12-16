@@ -338,10 +338,27 @@ throughout; `engines.js` gives it to the variant key `rifle10`.
   Fortress's palette with a king for the flag and no mines ("Army: 45 of 47
   points · HQ ✓").
 - **The WWII army.** The pieces are WWII units (`Rifle10.UNIT_NAMES`): the
-  king the HQ, the queen a bomber, a rook a tank, a bishop an artillery gun,
-  a knight a jeep, a pawn infantry. Only the names and the pictures: moves
-  are chess's and written with chess's letters, and the engine's keys
-  (`"king captured"`) stay. The words a player reads say the units: the
+  king the HQ, the queen a heavy tank, a rook a tank, a bishop an artillery
+  gun, a knight a jeep, a pawn infantry: all ground forces. Moves are
+  written with chess's letters and the engine's keys (`"king captured"`)
+  stay. Three units move unlike their piece, so that each fights as it
+  would on a battlefield:
+  - *Artillery* steps one square any way onto an empty square, and shoots
+    only from afar: an enemy exactly two or three squares away
+    (`ARTILLERY_RANGE`) along a rank, file or diagonal, over anything in
+    between, never one beside it. Indirect fire: a wall of pieces doesn't
+    stop it, and it is helpless up close.
+  - The *heavy tank* moves and shoots as a queen, but at most three squares
+    (`HEAVY_RANGE`). It was a bomber first, which flew over a ground war;
+    a slow, armoured queen fits it.
+  - *Tanks and the heavy tank* are armoured: only a tank, heavy tank or
+    artillery can shoot one (`Rifle10.canShoot`), never infantry, a jeep or
+    the HQ. A tank still moves and shoots as a rook.
+
+  The prices stay chess's (artillery 3, tank 5, heavy tank 9), so the usual
+  army still costs 47; whether they suit the new moves is untested. These rules came
+  in place, a day after the variant was added, so a game played under the
+  first rules may not replay. The words a player reads say the units: the
   setup palette ("Tank 5"), the setup errors, the status line and the result
   card ("HQ destroyed": `ResultCard.HOW_BY_VARIANT`), the replay, the rules.
   The pictures and the board are the variant's own look (`VARIANT_LOOKS` in
@@ -356,13 +373,19 @@ throughout; `engines.js` gives it to the variant key `rifle10`.
   with alpha-beta, a capture search of shots, killer moves, the pruned root,
   the jitter and the temperature (no `humanPick`). A king gone or no move
   left scores as mate. Its evaluation: material, pawns by their advance
-  (more when passed), knights and bishops nearer the middle, and the king's
-  lines left open to enemy sliders (a slider shoots from any distance), its
-  shelter, and how far up the board it has come. Its Advanced (depth 4)
-  takes about 0.35 s a move (Node, at most about 1 s in ten moves). In
+  (more when passed), jeeps and artillery nearer the middle (the heavy tank
+  counts 800, not a queen's 950), and the king's ranks and files left open
+  to enemy tanks (they shoot from any distance), its shelter, enemy
+  artillery and heavy tanks within four squares (a step from shooting it,
+  over the shelter for artillery), and how far up the board it has come. Its Advanced
+  (depth 4) takes about 0.35 s a move (Node, at most about 1 s in ten
+  moves; about 0.17 s now, as artillery and the heavy tank have fewer moves
+  than a bishop and a queen).
+  Before artillery and armour, in
   self-play, from random setups, Beginner beat Novice 16.5/20, Casual
   Beginner 16.5/20, Intermediate Casual 13.5/20 and Advanced Intermediate
-  9/10.
+  9/10. After, a short check (depths without jitter) kept the order: depth 2
+  beat depth 1 10/10, 3 beat 2 5/6, 4 beat 3 2.5/4.
 - Casual, no handicap, no review. No material badges (the armies differ by
   design) and no move badges (they replay an 8x8 board): its games earn the
   record's feats and the stats. Win badge: `rifle10_wins`, "Long Range".

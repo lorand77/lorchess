@@ -18,6 +18,11 @@
 //   - A shot leaves the shooter where it stands, so a capture is not answered
 //     by taking back on its square but by shooting the shooter where it is.
 //     The capture search makes every shot, so it sees that.
+//   - Artillery shoots over pieces from two or three squares away, so a king
+//     walled in by its own pieces is not safe from it; the heavy tank (the
+//     queen) reaches three squares; and tanks can't be shot by infantry, a
+//     jeep or a king. The search gets all that from the engine's moves; the
+//     evaluation counts artillery and heavy tanks near a king.
 //
 // Loaded as a browser <script> or a worker's importScripts after rifle10.js
 // and lorfish.js (it borrows LorFish's sampling, so a temperature means the
@@ -28,7 +33,8 @@ const LorFish10 = {
   //
   // From the side to move's point of view, in centipawns, like LorFish's.
 
-  pieceValues: { p: 100, n: 300, b: 330, r: 500, q: 950, k: 0 },
+  // The heavy tank (q) is a queen that goes three squares, armoured.
+  pieceValues: { p: 100, n: 300, b: 330, r: 500, q: 800, k: 0 },
   // A pawn is worth more the further it has come (per rank past its second),
   // more again with no enemy pawn ahead on its file or either beside it.
   PAWN_STEP: 6,
@@ -36,27 +42,29 @@ const LorFish10 = {
   // A knight or bishop is worth more nearer the middle, per step in from the
   // edge (0 on the edge, 4 in the middle four files or ranks).
   CENTRE: 5,
-  // The king: each line out of it (rank, file and diagonal, both ways) with
-  // nothing within two squares is a road for an enemy slider that shoots from
-  // any distance, counted when the enemy has one; its own pieces beside it
-  // shelter it. A king up the board is easier to reach.
+  // The king: each rank and file out of it with nothing within two squares
+  // is a road for an enemy tank, which shoots from any distance, counted
+  // when the enemy has one; its own pieces beside it shelter it. Enemy
+  // artillery within four squares is a step from shooting it over that
+  // shelter, and an enemy heavy tank there a step from reaching it. A king
+  // up the board is easier to reach.
   OPEN_LINE: 25,
-  OPEN_DIAG: 18,
   SHELTER: 10,
+  NEAR: 30,
   KING_ADVANCE: 12,
 
   evaluate(chess) {
     const N = 10;
     const sq = chess.squares;
-    const sliders = { w: { line: 0, diag: 0 }, b: { line: 0, diag: 0 } };
+    const enemies = { w: { tanks: 0, near: [] }, b: { tanks: 0, near: [] } };
     const kings = { w: -1, b: -1 };
     const pawnFiles = { w: [], b: [] };
     for (let i = 0; i < 100; i++) {
       const p = sq[i];
       if (!p) continue;
       if (p.t === 'k') kings[p.c] = i;
-      else if (p.t === 'r' || p.t === 'q') sliders[p.c].line++;
-      if (p.t === 'b' || p.t === 'q') sliders[p.c].diag++;
+      else if (p.t === 'r') enemies[p.c].tanks++;
+      else if (p.t === 'b' || p.t === 'q') enemies[p.c].near.push(i);
       if (p.t === 'p') pawnFiles[p.c].push(i);
     }
     let score = 0;
@@ -79,8 +87,8 @@ const LorFish10 = {
       }
       score += p.c === 'w' ? v : -v;
     }
-    score -= this.kingDanger(chess, kings.w, 'w', sliders.b);
-    score += this.kingDanger(chess, kings.b, 'b', sliders.w);
+    score -= this.kingDanger(chess, kings.w, 'w', enemies.b);
+    score += this.kingDanger(chess, kings.b, 'b', enemies.w);
     return chess.turn === 'w' ? score : -score;
   },
 
@@ -91,14 +99,17 @@ const LorFish10 = {
     let danger = 0;
     for (const [df, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
       const diag = df && dr;
-      const count = diag ? enemy.diag : enemy.line;
       let f = kf + df, r = kr + dr, d = 1, near = false, edge = false;
       for (; d <= 2; d++, f += df, r += dr) {
         if (f < 0 || f >= N || r < 0 || r >= N) { edge = true; break; }
         if (chess.squares[r * N + f]) { near = true; break; }
       }
-      if (!near && !edge && count) danger += (diag ? this.OPEN_DIAG : this.OPEN_LINE) * Math.min(2, count);
+      if (!diag && !near && !edge && enemy.tanks) danger += this.OPEN_LINE * Math.min(2, enemy.tanks);
       if (d === 1 && near && chess.squares[(kr + dr) * N + kf + df].c === c) danger -= this.SHELTER;
+    }
+    for (const g of enemy.near) {
+      const gf = g % N, gr = (g - gf) / N;
+      if (Math.max(Math.abs(gf - kf), Math.abs(gr - kr)) <= 4) danger += this.NEAR;
     }
     const advanced = c === 'w' ? kr : N - 1 - kr;
     return danger + this.KING_ADVANCE * advanced;

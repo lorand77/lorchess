@@ -16,10 +16,10 @@ const rooms = require("../../src/game/rooms");
 const { Rifle10 } = require("../../src/shared/rifle10");
 
 const sq = (name) => Rifle10.squareOf(name);
-// Each side's f-pawn gone, and Black's queen on f10: the f-file is open from
-// Black's queen to White's king on f1.
+// Each side's f-pawn gone, and Black's rook (a tank) on f10: the f-file is
+// open from it to White's king on f1.
 const WHITE = "rnbnqkbnbr" + "ppppp.pppp" + "..........";
-const BLACK = "rnbnkqbnbr" + "ppppp.pppp" + "..........";
+const BLACK = "qnbnkrbnbr" + "ppppp.pppp" + "..........";
 
 let srv;
 const users = [];
@@ -74,7 +74,7 @@ describe("a Rifle Chess 10x10 game", () => {
     const start = Rifle10.setupFen(WHITE, BLACK);
     assert.equal(w.startFen, start);
     assert.equal(bl.startFen, start);
-    assert.equal(start, "rnbnkqbnbr/ppppp1pppp/10/10/10/10/10/10/PPPPP1PPPP/RNBNQKBNBR w - - 0 1");
+    assert.equal(start, "qnbnkrbnbr/ppppp1pppp/10/10/10/10/10/10/PPPPP1PPPP/RNBNQKBNBR w - - 0 1");
     assert.equal(db().prepare("SELECT start_fen FROM games WHERE id = ?").get(g.gameId).start_fen, start);
     await new Promise((r) => setTimeout(r, 20));
     assert.equal(rooms.getRoom(g.gameId).started, true);
@@ -91,7 +91,7 @@ describe("a Rifle Chess 10x10 game", () => {
     assert.deepEqual(await move(g, g.white, "e5", "d6"), { ok: true });
     const m = await seen;
     assert.equal(m.san, "exd6");
-    assert.match(m.fen, /^rnbnkqbnbr\/ppp1p1pppp\/10\/10\/10\/4P5\//, "the pawn shot d6 and stayed on e5");
+    assert.match(m.fen, /^qnbnkrbnbr\/ppp1p1pppp\/10\/10\/10\/4P5\//, "the pawn shot d6 and stayed on e5");
     const stored = db().prepare("SELECT uci FROM moves WHERE game_id = ? ORDER BY ply").all(g.gameId).map((r) => r.uci);
     assert.deepEqual(stored, ["e2e4", "d9d7", "e4e5", "d7d6", "e5d6"]);
   });

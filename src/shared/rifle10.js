@@ -21,9 +21,17 @@
 //     to j: a type, or "." for empty. The players set up in secret (the
 //     catalogue's `freeSetup`); then both armies are on show.
 //   - The armies are WWII's (UNIT_NAMES): the king is the HQ, the queen a
-//     bomber, a rook a tank, a bishop an artillery gun, a knight a jeep and
-//     a pawn infantry. Only the names and pictures change (the pictures are
-//     looks.js's); the moves are chess's, written with chess's letters.
+//     heavy tank, a rook a tank, a bishop an artillery gun, a knight a jeep
+//     and a pawn infantry (the pictures are looks.js's). Moves are written
+//     with chess's letters, and three units don't move as their chess piece
+//     does:
+//   - Artillery (the bishop) steps one square any way, onto an empty one,
+//     and shoots only from afar: a piece exactly two or three squares away
+//     along a rank, file or diagonal, over anything in between.
+//   - The heavy tank (the queen) moves and shoots as a queen, but at most
+//     three squares (HEAVY_RANGE).
+//   - Tanks and the heavy tank are armoured: only a tank, heavy tank or
+//     artillery can shoot one, never infantry, a jeep or the HQ (canShoot).
 //
 // A chess.js lookalike where the game page, the server and the stored record
 // need one (squares, turn, history, legalMoves, findMove, makeMove, undoMove,
@@ -66,6 +74,15 @@ const Rifle10 = (function () {
   const ORTHO = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   const DIAG = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
   const ALL = ORTHO.concat(DIAG);
+  // How far artillery shoots: this many squares away, over what is between.
+  const ARTILLERY_RANGE = [2, 3];
+  // How far the heavy tank goes, and shoots, in one move.
+  const HEAVY_RANGE = 3;
+  // The armoured, and what can shoot through their armour.
+  const ARMOURED = new Set(['r', 'q']);
+  const PIERCES_ARMOUR = new Set(['r', 'q', 'b']);
+  // May a piece of type `shooter` shoot the piece `target`?
+  const canShoot = (shooter, target) => !ARMOURED.has(target.t) || PIERCES_ARMOUR.has(shooter);
 
   // A square taken as a move gives it: its number, or its name ("e4").
   const toSquare = (s) => (typeof s === 'string' ? squareOf(s) : Number.isInteger(s) && s >= 0 && s < SIZE ? s : -1);
@@ -191,7 +208,7 @@ const Rifle10 = (function () {
         if (!inBoard(nf, nr)) return;
         const to = sqIdx(nf, nr), q = this.squares[to];
         if (!q) add(to, false);
-        else if (q.c !== p.c) add(to, true);
+        else if (q.c !== p.c && canShoot(p.t, q)) add(to, true);
       };
       switch (p.t) {
         case 'p': {
@@ -211,7 +228,7 @@ const Rifle10 = (function () {
           for (const df of [-1, 1]) {
             if (!inBoard(f + df, ahead)) continue;
             const q = this.squares[sqIdx(f + df, ahead)];
-            if (q && q.c !== p.c) add(sqIdx(f + df, ahead), true);
+            if (q && q.c !== p.c && canShoot('p', q)) add(sqIdx(f + df, ahead), true);
           }
           break;
         }
@@ -221,11 +238,26 @@ const Rifle10 = (function () {
         case 'k':
           for (const [df, dr] of ALL) target(f + df, r + dr);
           break;
+        case 'b':
+          // A step onto an empty square, and shots from afar over anything.
+          for (const [df, dr] of ALL) {
+            if (inBoard(f + df, r + dr) && !this.squares[sqIdx(f + df, r + dr)]) add(sqIdx(f + df, r + dr), false);
+            for (const d of ARTILLERY_RANGE) {
+              const nf = f + d * df, nr = r + d * dr;
+              if (!inBoard(nf, nr)) break;
+              const q = this.squares[sqIdx(nf, nr)];
+              if (q && q.c !== p.c) add(sqIdx(nf, nr), true);
+            }
+          }
+          break;
         default: {
-          const dirs = p.t === 'r' ? ORTHO : p.t === 'b' ? DIAG : ALL;
+          // The tank any distance, the heavy tank three squares; both
+          // pierce armour.
+          const dirs = p.t === 'r' ? ORTHO : ALL;
+          const reach = p.t === 'q' ? HEAVY_RANGE : N;
           for (const [df, dr] of dirs) {
             let nf = f + df, nr = r + dr;
-            while (inBoard(nf, nr)) {
+            for (let d = 1; d <= reach && inBoard(nf, nr); d++) {
               const to = sqIdx(nf, nr), q = this.squares[to];
               if (!q) add(to, false);
               else {
@@ -358,10 +390,14 @@ const Rifle10 = (function () {
         }
         case 'n': for (const [df, dr] of KNIGHT) add(f + df, r + dr); break;
         case 'k': for (const [df, dr] of ALL) add(f + df, r + dr); break;
+        case 'b':
+          for (const [df, dr] of ALL) for (const d of [1, ...ARTILLERY_RANGE]) add(f + d * df, r + d * dr);
+          break;
         default: {
-          const dirs = p.t === 'r' ? ORTHO : p.t === 'b' ? DIAG : ALL;
+          const dirs = p.t === 'r' ? ORTHO : ALL;
+          const reach = p.t === 'q' ? HEAVY_RANGE : N;
           for (const [df, dr] of dirs) {
-            for (let nf = f + df, nr = r + dr; inBoard(nf, nr); nf += df, nr += dr) out.push(sqIdx(nf, nr));
+            for (let d = 1, nf = f + df, nr = r + dr; d <= reach && inBoard(nf, nr); d++, nf += df, nr += dr) out.push(sqIdx(nf, nr));
           }
         }
       }
@@ -526,9 +562,12 @@ const Rifle10 = (function () {
   ];
 
   // What each piece is called in this game, by its letter.
-  const UNIT_NAMES = { k: 'HQ', q: 'Bomber', r: 'Tank', b: 'Artillery', n: 'Jeep', p: 'Infantry' };
+  const UNIT_NAMES = { k: 'HQ', q: 'Heavy tank', r: 'Tank', b: 'Artillery', n: 'Jeep', p: 'Infantry' };
 
   Rifle10.UNIT_NAMES = UNIT_NAMES;
+  Rifle10.ARTILLERY_RANGE = ARTILLERY_RANGE;
+  Rifle10.HEAVY_RANGE = HEAVY_RANGE;
+  Rifle10.canShoot = canShoot;
   Rifle10.W = W;
   Rifle10.B = B;
   Rifle10.N = N;
