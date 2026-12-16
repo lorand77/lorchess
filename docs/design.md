@@ -9,7 +9,7 @@ repo are in `docs/CLAUDE.md`.
 LorChess is a chess web app. Signed-in users play **LorFish** (the built-in
 engine) or **each other in real time**, with server-side clocks and Elo, in
 standard chess, Chess960, Atomic, Pawn Wars, Crazyhouse, Antichess, King of
-the Hill, Three-check, Horde, Racing Kings, Gambling Madness, Hand and Brain Duel, Fog of War, Shadow Chess, Capture the Flag, Hidden Armies, Hidden Fortress, Duck Chess, Shatranj, Rifle Chess, Rifle Chess 10x10 or infinite chess, on a board with no edges, and in
+the Hill, Three-check, Horde, Racing Kings, Gambling Madness, Hand and Brain Duel, Fog of War, Shadow Chess, Capture the Flag, Hidden Armies, Hidden Fortress, Duck Chess, Shatranj, Rifle Chess, WWII Chess or infinite chess, on a board with no edges, and in
 teams of two: Bughouse and four-player chess. Around the games: puzzles, an
 analysis board, achievements, friends, a leaderboard, spectating, in-game chat
 and a promo-code membership. Node.js + SQLite on the server, vanilla JS in the
@@ -34,7 +34,7 @@ squares, and the Atomic, Pawn Wars, Crazyhouse, Antichess, King of the Hill,
 Three-check, Horde, Racing Kings, Gambling Madness, Hand and Brain Duel, Fog of War, Shadow Chess, Capture the Flag, Hidden Armies, Hidden Fortress, Duck Chess, Shatranj, Rifle Chess and Bughouse rule sets.
 Infinite chess, whose board has no edges, has an engine of its own,
 `src/shared/infiniteChess.js`; `src/shared/engines.js` gives each game the one
-its variant needs. Four-player chess has a third, `src/shared/fourPlayer.js`, and Rifle Chess 10x10, on a board ten squares across, a fourth, `src/shared/rifle10.js`. `src/shared/lorfish.js` is **LorFish**, a synchronous search
+its variant needs. Four-player chess has a third, `src/shared/fourPlayer.js`, and WWII Chess, on a board ten squares across, a fourth, `src/shared/rifle10.js`. `src/shared/lorfish.js` is **LorFish**, a synchronous search
 engine ported from a sunfish-derived Python original; its five levels are
 labelled from about 200 to 1800 (see below). It depends tightly on `chess.js`.
 
@@ -298,7 +298,7 @@ animation, `.shot-line`), with the target fading; nothing slides, and the
 promotion dialog opens only for a move that has one. It opens from the
 standard setup and takes a handicap; casual while new; no review.
 
-**Rifle Chess 10x10** is ours: Rifle Chess on a board of ten files (a–j)
+**WWII Chess** (the key `rifle10`: it was WWII Chess at first, and kept its key) is ours: Rifle Chess on a board of ten files (a–j)
 and ten ranks, with the army bought and set up as in Hidden Fortress and
 played by Hidden Armies' rules, but in the open. It has an engine of its own,
 `src/shared/rifle10.js` (`Rifle10`), as chess.js reads an 8x8 board
@@ -2274,7 +2274,7 @@ they are stored (`e2e4`, `N@e4`, `5,2>5,4`), read through `uci.js` — takes
 the variant's engine from `createEngine` and **replays the moves** instead of
 loading the current FEN, because `loadFen` and `reset` wipe `positionCounts`
 and threefold repetition would be wrong. Infinite chess is searched by
-`LorFishInfinite`, Rifle Chess 10x10 by `LorFish10`, everything else by
+`LorFishInfinite`, WWII Chess by `LorFish10`, everything else by
 `LorFish`; the reply's squares are the engine's own (0–63, 0–99, or
 `{ x, y }`). On the page, `useVariant` sets up a
 variant's engine and board before any position loads, for AI and PvP games

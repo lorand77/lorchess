@@ -1,6 +1,6 @@
 "use strict";
 
-// LorFish for Rifle Chess 10x10 (src/shared/rifle10.js). LorFish itself
+// LorFish for WWII Chess (src/shared/rifle10.js). LorFish itself
 // reads a 64-square board, so this is its search over the 10x10 engine —
 // negamax with alpha-beta, a capture search, killer moves, the pruned root,
 // the jitter and the temperature that make the levels — with an evaluation of

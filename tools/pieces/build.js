@@ -98,7 +98,7 @@ const PIECES = {
   ],
 };
 
-// Rifle Chess 10x10's WWII army, in the same palette and outline: infantry
+// WWII Chess's army, in the same palette and outline: infantry
 // (pawn), jeep (knight), artillery gun (bishop), tank (rook), heavy tank (queen)
 // and the HQ tent (king). Vehicles face left, as the knight does.
 // Silhouettes, to read on small squares.

@@ -12,7 +12,7 @@
 // An infinite-chess move is ICN's compact form, coordinates on a board with
 // no edges: "5,2>5,4", with a promotion letter in the mover's case
 // ("4,7>4,8Q" for White, "4,2>4,1q" for Black).
-// A Rifle Chess 10x10 move is written the same way on its board of files a
+// A WWII Chess move is written the same way on its board of files a
 // to j and ranks 1 to 10 ("e2e4", "j9j10q"), so its squares can't be told
 // from an 8x8 move's by the text: the reader takes the board's width
 // (parseUci's `files`), and the engine reads its own (moveFromText).
@@ -75,7 +75,7 @@ function parseUci(text, files) {
 // The legal move `text` names in `chess`'s current position, or null if it is
 // malformed or not legal there.
 function moveFromUci(chess, text) {
-  // An engine with a notation of its own reads it (Rifle Chess 10x10).
+  // An engine with a notation of its own reads it (WWII Chess).
   if (chess.moveFromText) return chess.moveFromText(text);
   const p = parseUci(text);
   if (!p) return null;

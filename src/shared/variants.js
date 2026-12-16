@@ -167,7 +167,7 @@ const VARIANTS = [
   // then both armies are on show. The armies differ by design (no material
   // badges), and the move badges replay an 8x8 board. LorFish plays it
   // (lorfish10.js). No handicap, no review; casual while new.
-  { key: 'rifle10', label: 'Rifle Chess 10x10', standardSetup: false, reviewable: false, rateable: false,
+  { key: 'rifle10', label: 'WWII Chess', standardSetup: false, reviewable: false, rateable: false,
     materialBadges: false, moveBadges: false, bot: true, freeSetup: true },
   // Two boards, two teams of two: a capture goes to the partner on the other
   // board (src/shared/bughouse.js, src/game/matches.js). `teams` keeps it out

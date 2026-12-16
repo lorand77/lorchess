@@ -1,6 +1,6 @@
 "use strict";
 
-// Rifle Chess 10x10 over the socket: casual; the game opens in a setup phase
+// WWII Chess over the socket: casual; the game opens in a setup phase
 // in which each player buys and places their army once, checked, and hears
 // only that the other is ready; the clocks wait for it. Then both are sent
 // the whole start, as in any open game. Squares are the 10x10 engine's
@@ -31,7 +31,7 @@ after(async () => { await srv.close(); });
 
 const move = (g, s, from, to, extra) => emitAck(s, "move:make", { gameId: g.gameId, from: sq(from), to: sq(to), ...extra });
 
-describe("a Rifle Chess 10x10 game", () => {
+describe("a WWII Chess game", () => {
   let g, a, b;
   before(async () => {
     a = await connectSocket(srv.baseUrl, users[0].c.cookie());

@@ -707,7 +707,7 @@ function hiddenMoveFor(room, side, mover, move, san, sent) {
 // have, or setup time runs out (anything not sent then is the usual setup),
 // the start is made from the two, written to the games row, and each side
 // is sent its view; then the clocks start as for any game. Elemental Chess
-// drafts its abilities the same way, and Rifle Chess 10x10 sets up its
+// drafts its abilities the same way, and WWII Chess sets up its
 // armies the same way, and then everyone is sent the start.
 function armSetup(io, room) {
   if (!room || !room.setup || room.setupTimer) return;

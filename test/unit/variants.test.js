@@ -153,7 +153,7 @@ describe("variant catalogue", () => {
     assert.deepEqual(VARIANTS.filter((v) => v.lobby === false).map((v) => v.key), []);
   });
 
-  test("move badges replay a game on one 8x8 board: not Infinite Chess, Rifle Chess 10x10, a Bughouse board alone or four-player chess", () => {
+  test("move badges replay a game on one 8x8 board: not Infinite Chess, WWII Chess, a Bughouse board alone or four-player chess", () => {
     for (const v of VARIANTS) assert.equal(hasMoveBadges(v.key), !["infinite", "rifle10", "bughouse", "fourplayer", "fourplayer_ffa"].includes(v.key), v.key);
     assert.equal(hasMoveBadges("nope"), true, "unknown means standard");
   });

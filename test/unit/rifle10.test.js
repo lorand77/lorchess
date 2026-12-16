@@ -1,6 +1,6 @@
 "use strict";
 
-// Rifle Chess 10x10 (src/shared/rifle10.js) and its LorFish
+// WWII Chess (src/shared/rifle10.js) and its LorFish
 // (src/shared/lorfish10.js): the board and its FEN, the moves (a shot leaves
 // the shooter, a pawn steps two only from its second rank, no en passant, no
 // castling, no check; artillery steps and shoots from afar over pieces, the

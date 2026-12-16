@@ -9,7 +9,7 @@
 //              the variant's own start
 //   variant  : the catalogue key; infinite chess has an engine and a LorFish
 //              of its own (infiniteChess.js, lorfishInfinite.js), and so
-//              has Rifle Chess 10x10 (rifle10.js, lorfish10.js)
+//              has WWII Chess (rifle10.js, lorfish10.js)
 //   moves    : the moves since startFen as stored ("e2e4", "N@e4",
 //              "5,2>5,4"), replayed here so positionCounts / threefold
 //              repetition is rebuilt correctly (loadFen and reset both wipe it).

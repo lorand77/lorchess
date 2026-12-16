@@ -1,6 +1,6 @@
 "use strict";
 
-// The rules engine: chess.js, or infinite chess's or Rifle Chess 10x10's own
+// The rules engine: chess.js, or infinite chess's or WWII Chess's own
 // once a game says so (useVariant swaps it, with the board view).
 let chess = new Chess();
 let humanColor = W;
@@ -371,7 +371,7 @@ function pieceImgSrc(piece) {
   if (piece.t === 'm') return '/assets/mine.svg';
   // Elemental Chess's stone, nobody's.
   if (piece.t === 's') return '/assets/stone.svg';
-  // A variant with pieces of its own (looks.js): Rifle Chess 10x10's WWII army.
+  // A variant with pieces of its own (looks.js): WWII Chess's army.
   const own = variantPieceUrl(gameVariant, piece.c, piece.t);
   if (own) return own;
   if (window.Theme) return Theme.pieceSrc(piece.c, piece.t);
@@ -861,7 +861,7 @@ function render() {
   if (chess.isGameOver()) {
     let s = `Game Over: ${chess.result()}`;
     if (chess.isRifle10) {
-      // Rifle Chess 10x10: a king shot, a side out of moves, or a draw.
+      // WWII Chess: a king shot, a side out of moves, or a draw.
       const end = chess.termination();
       // The king is the HQ of its WWII army.
       if (end === 'king captured') s += ` — ${chess.kingMissing(B) ? 'White' : 'Black'} wins: HQ destroyed!`;
@@ -1026,7 +1026,7 @@ const squareName = (sq) => (chess.isRifle10 ? Rifle10.nameOf(sq) : algOf(sq));
 
 // Set the board up for `variant`'s rules, before any position is loaded:
 // loading never changes them. Infinite chess is another engine and another
-// board, a window onto a board with no edges; Rifle Chess 10x10 another
+// board, a window onto a board with no edges; WWII Chess another
 // engine on a grid ten squares across; every other variant is chess.js with
 // its rule set chosen (Atomic, say, changes what a capture does). A page
 // holds one game, so the swap only ever goes the one way.
@@ -1090,7 +1090,7 @@ function canPremove() {
 function premoveTargets(sq) {
   const piece = chess.squares[sq];
   if (!piece || piece.c !== humanColor) return [];
-  // Rifle Chess 10x10: its engine knows its own board.
+  // WWII Chess: its engine knows its own board.
   if (chess.isRifle10) return chess.premoveTargets(sq);
   const f = fileOf(sq), r = rankOf(sq);
   const out = [];
@@ -1438,7 +1438,7 @@ function doHumanMove(move, opts) {
 // the page sends whatever it has as its own clock runs out.
 // Hidden Fortress sets up the same way, plus a palette to buy pieces with
 // (a type, the flag "k", a mine "*", or "." to clear) on its 39 points.
-// Rifle Chess 10x10 the same again, on its board ten files wide: the draft
+// WWII Chess the same again, on its board ten files wide: the draft
 // is its three nearest ranks, 30 squares, bought on 47 points with a king
 // (setupRules has its rules).
 let setupMode = null;   // { draft, picked: index or null, tool, ai, sent, ready: { w, b }, endsAt }
@@ -1526,7 +1526,7 @@ function renderSetupPanel() {
 // Hidden Fortress: the palette (each piece with its price, the flag, a mine,
 // and Remove) and what the army costs so far. A tool picked is placed with a
 // click on a square; picked again, it is put down, and clicks swap again.
-// Rifle Chess 10x10 buys the same pieces, with a king and no mines, on 47,
+// WWII Chess buys the same pieces, with a king and no mines, on 47,
 // each named for the WWII unit it is (Rifle10.UNIT_NAMES): "Tank 5".
 const PALETTE = [['p', 1], ['n', 3], ['b', 3], ['r', 5], ['q', 9], ['k', 0], ['*', 0], ['.', 0]];
 function renderSetupPalette(on) {

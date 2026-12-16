@@ -34,7 +34,7 @@ const gameId = parseInt(params.get("id"), 10);
 const asId = parseInt(params.get("as"), 10) || null;
 
 // chess.js, or infinite chess's engine with its own board view (init swaps
-// both in for an infinite-chess game), or Rifle Chess 10x10's engine on a
+// both in for an infinite-chess game), or WWII Chess's engine on a
 // grid ten squares across.
 let chess = new Chess();
 let infiniteView = null;
@@ -304,7 +304,7 @@ function pieceImgSrc(p) {
   // Hidden Fortress's mine, a piece too; Elemental Chess's stone, nobody's.
   if (p.t === "m") return "/assets/mine.svg";
   if (p.t === "s") return "/assets/stone.svg";
-  // A variant with pieces of its own (Rifle Chess 10x10's WWII army).
+  // A variant with pieces of its own (WWII Chess's army).
   const own = variantPieceUrl(variant, p.c, p.t);
   if (own) return own;
   if (window.Theme) return Theme.pieceSrc(p.c, p.t);
@@ -337,7 +337,7 @@ function renderBoard() {
   const frozen = new Set(effects ? [effects.frozen.w, effects.frozen.b].filter((x) => x != null) : []);
   const shielded = new Set(effects ? [effects.shield.w, effects.shield.b].filter((x) => x != null) : []);
   const stoneLeft = new Map(effects ? effects.stones.map((x) => [x.sq, x.left]) : []);
-  // Squares across: 8, or 10 for Rifle Chess 10x10 (numbered rank * 10 + file).
+  // Squares across: 8, or 10 for WWII Chess (numbered rank * 10 + file).
   const n = chess.isRifle10 ? 10 : 8;
   for (let row = 0; row < n; row++) {
     for (let col = 0; col < n; col++) {
@@ -561,7 +561,7 @@ const ANTICHESS_WINS = {
   "flag captured": "by capturing the flag", "out of moves": "with the other side out of moves",
   "bare king": "by baring the king",
 };
-// Rifle Chess 10x10's king is its WWII army's HQ.
+// WWII Chess's king is its WWII army's HQ.
 const RIFLE10_ENDINGS = { "king captured": "by destroying the HQ", insufficient: "only the HQs left" };
 
 function outcomeText(g) {

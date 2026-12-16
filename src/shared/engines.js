@@ -44,7 +44,7 @@ const createEngine = (function () {
 // server and the pages need not ask which engine holds them: the usual setup,
 // why one is refused (or null), the start from White's and Black's, whether a
 // FEN is such a start, and a random one (`pick(n)` gives a whole number below
-// n). Rifle Chess 10x10's are rifle10.js's; Hidden Armies', Hidden Fortress'
+// n). WWII Chess's are rifle10.js's; Hidden Armies', Hidden Fortress'
 // and Elemental Chess's are chess.js's, by variant.
 function setupRules(variant) {
   const node = typeof module !== 'undefined' && module.exports;

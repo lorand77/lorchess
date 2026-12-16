@@ -43,7 +43,7 @@ test("every textured board style has its light and dark textures, and its colour
   }
 });
 
-test("a variant's own look: Rifle Chess 10x10's WWII army on a battlefield", () => {
+test("a variant's own look: WWII Chess's army on a battlefield", () => {
   for (const look of VARIANT_LOOKS) {
     assert.ok(VARIANTS_BY_KEY.has(look.key), look.key);
     for (const c of ["w", "b"]) {

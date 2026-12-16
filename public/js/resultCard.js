@@ -193,7 +193,7 @@ ResultCard.HOW = {
   "on the other board": "on the other board",
   aborted: "aborted",
 };
-// A variant that names an ending its own way: Rifle Chess 10x10's king is
+// A variant that names an ending its own way: WWII Chess's king is
 // its WWII army's HQ.
 ResultCard.HOW_BY_VARIANT = {
   rifle10: { "king captured": "HQ destroyed", insufficient: "only the HQs left" },

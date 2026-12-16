@@ -36,7 +36,7 @@ const TEXTURES = {
   "marble-dark": { base: "#71857c", ink: "#d3dbd5", pattern: "veins", seed: 11 },
   "slate-light": { base: "#c3c9cf", ink: "#7c8791", pattern: "mottle", seed: 2 },
   "slate-dark": { base: "#56626e", ink: "#2c343c", pattern: "mottle", seed: 7 },
-  // Rifle Chess 10x10's battlefield: sand and olive drab (styles.css).
+  // WWII Chess's battlefield: sand and olive drab (styles.css).
   "battlefield-light": { base: "#cbb98b", ink: "#b09a68", pattern: "camo", seed: 6 },
   "battlefield-dark": { base: "#6a7444", ink: "#525a32", pattern: "camo", seed: 9 },
   // Laid across a whole board, not a square at a time (styles.css).

@@ -8,7 +8,7 @@
 //   MiniBoard.render(container, fen, { flip, lastMove, variant })
 //
 // `variant`, when given, draws a variant with a look of its own in it
-// (looks.js: Rifle Chess 10x10's WWII army on its battlefield).
+// (looks.js: WWII Chess's army on its battlefield).
 //
 // `container` is styled by .mini-board in the stylesheet; the caller decides how
 // big it is. Returns false when the FEN can't be parsed, so a caller can hide
@@ -32,7 +32,7 @@ window.MiniBoard = (function () {
   // FEN board field -> array of 64, index 0 = a1. Returns null if malformed.
   // A Crazyhouse FEN's pockets ("[Qp]" after the board) and promoted-piece
   // marks ("Q~") are dropped: a thumbnail shows only what is on the board.
-  // A Rifle Chess 10x10 FEN has ten ranks of ten ("10" for an empty one),
+  // A WWII Chess FEN has ten ranks of ten ("10" for an empty one),
   // and gives an array of 100, index 0 = a1, rank * 10 + file.
   function parse(fen) {
     if (typeof fen !== "string") return null;
@@ -108,7 +108,7 @@ window.MiniBoard = (function () {
       highlight = { from: idx(highlight.from), to: idx(highlight.to) };
     }
 
-    // Squares across: 8, or 10 for a Rifle Chess 10x10 position.
+    // Squares across: 8, or 10 for a WWII Chess position.
     const n = squares.length === 100 ? 10 : 8;
     container.innerHTML = "";
     container.classList.add("mini-board");

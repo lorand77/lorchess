@@ -1,6 +1,6 @@
 "use strict";
 
-// The engine for Rifle Chess 10x10 (variant 'rifle10'), ours: Rifle Chess on a
+// The engine for WWII Chess (variant 'rifle10'), ours: Rifle Chess on a
 // board of ten files (a–j) and ten ranks, with armies bought and set up as
 // in Hidden Fortress, and played by Hidden Armies' rules, in the open.
 //

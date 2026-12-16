@@ -1,6 +1,6 @@
 "use strict";
 
-// Rifle Chess 10x10 on the game page, against LorFish: a board ten squares
+// WWII Chess on the game page, against LorFish: a board ten squares
 // across, the setup board with the palette (buy, place, remove), the king and
 // the running cost against 47 points; Ready starts the game with both armies
 // on show, and a shot leaves the shooter where it stands. The replay draws
