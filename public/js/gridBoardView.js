@@ -163,6 +163,11 @@ window.GridBoardView = (function () {
             img.draggable = false;
             img.alt = piece.c + piece.t;
             div.appendChild(img);
+            // WWII Chess: a damaged tank, smoking; one more hit destroys it.
+            if (piece.hurt) {
+              div.classList.add('hurt');
+              div.title = 'Damaged: one more hit destroys it';
+            }
           }
           // Elemental Chess: what an effect is, and how long a stone has.
           const badge = (text, cls, title) => {

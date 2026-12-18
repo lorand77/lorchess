@@ -411,7 +411,8 @@ function renderCaptured() {
       const i = lost.findIndex((x) => x.t === 'p');
       if (i !== -1) lost.splice(i, 1);
     }
-    if (!h.captured) continue;
+    // (WWII Chess: a barricade shot down was no one's.)
+    if (!h.captured || h.captured.t === 'x') continue;
     (h.captured.c === B ? byWhite : byBlack).push(h.captured);
   }
   const sortFn = (a, b) => CAPTURE_ORDER.indexOf(a.t) - CAPTURE_ORDER.indexOf(b.t);
@@ -424,7 +425,8 @@ function renderCaptured() {
     for (const p of byBlack) whiteMat -= values[p.t];
     for (const p of byWhite) blackMat -= values[p.t];
   } else for (const p of chess.squares || chess.board.values()) {
-    if (!p || p.t === 's') continue;   // (an Elemental Chess stone is nobody's)
+    // (an Elemental Chess stone, or a WWII Chess barricade, is nobody's)
+    if (!p || p.t === 's' || p.t === 'x') continue;
     if (p.c === W) whiteMat += values[p.t];
     else           blackMat += values[p.t];
   }
@@ -538,7 +540,8 @@ let endingAnnouncedByMove = false;
 // Pick a sound based on the position AFTER the most recent makeMove.
 function playMoveSound() {
   const last = chess.history[chess.history.length - 1];
-  const captured = last ? last.captured : null;
+  // WWII Chess: a shot that only damages its target sounds like a capture.
+  const captured = last ? last.captured || last.damaged : null;
   if (chess.isCheckmate()) {
     endingAnnouncedByMove = true;
     return play(sounds.checkmate);
@@ -1468,8 +1471,10 @@ function setupPieces() {
   if (spectating) return pieces;
   setupSquares(humanColor).forEach((sq, i) => {
     const t = setupMode.draft[i];
-    // Hidden Fortress: a mine ("*" in the draft) is a piece, type "m".
-    if (t !== '.') pieces[sq] = { t: t === '*' ? 'm' : t, c: humanColor };
+    // Hidden Fortress: a mine ("*" in the draft) is a piece, type "m";
+    // WWII Chess: a barricade, no one's.
+    if (t === '*' && chess.isRifle10) pieces[sq] = { t: 'x', c: 'n' };
+    else if (t !== '.') pieces[sq] = { t: t === '*' ? 'm' : t, c: humanColor };
   });
   return pieces;
 }
@@ -1510,7 +1515,7 @@ function renderSetupPanel() {
     : fortress
       ? 'Buy your army on 39 points and place it, your flag and two mines on your three nearest ranks — no pawn on the back rank.'
       : ten
-        ? 'Buy your army on 47 points and place it with your king on your three nearest ranks — no pawn on the back rank. Both armies are shown once you are both ready.'
+        ? 'Buy your army on 47 points and place it with your HQ on your three nearest ranks — no infantry on the back rank, and up to four barricades. Both armies are shown once you are both ready.'
         : 'Arrange your sixteen pieces on your three nearest ranks — no pawn on the back rank.';
   document.getElementById('setupText').textContent = spectating
     ? (draft ? 'Each player picks their abilities in secret.' : 'Each player arranges their army in secret.')
@@ -1532,7 +1537,8 @@ function renderSetupPanel() {
 // and Remove) and what the army costs so far. A tool picked is placed with a
 // click on a square; picked again, it is put down, and clicks swap again.
 // WWII Chess buys the same pieces, with a king and no mines, on 47,
-// each named for the WWII unit it is (Rifle10.UNIT_NAMES): "Tank 5".
+// each named for the WWII unit it is (Rifle10.UNIT_NAMES): "Tank 5"; and
+// barricades ("*", as a mine is here) at a point each.
 const PALETTE = [['p', 1], ['n', 3], ['b', 3], ['r', 5], ['q', 9], ['k', 0], ['*', 0], ['.', 0]];
 function renderSetupPalette(on) {
   const ten = gameVariant === 'rifle10';
@@ -1542,20 +1548,20 @@ function renderSetupPalette(on) {
   budget.hidden = !on;
   if (!on) return;
   box.innerHTML = '';
-  for (const [t, price] of PALETTE) {
-    if (ten && t === '*') continue;
+  for (const [t, cost] of PALETTE) {
+    const price = ten && t === '*' ? Rifle10.COST['*'] : cost;
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.tool = t;
     b.classList.toggle('on', setupMode.tool === t);
-    if (t === '*') b.textContent = '💣 Mine';
+    if (t === '*' && !ten) b.textContent = '💣 Mine';
     else if (t === '.') b.textContent = '✕ Remove';
     else {
       const img = document.createElement('img');
-      img.src = pieceImgSrc({ c: humanColor, t });
-      img.alt = ten ? Rifle10.UNIT_NAMES[t] : t === 'k' ? 'flag' : PIECE_NAMES[t];
+      img.src = t === '*' ? pieceImgSrc({ c: 'n', t: 'x' }) : pieceImgSrc({ c: humanColor, t });
+      img.alt = ten ? Rifle10.UNIT_NAMES[t === '*' ? 'x' : t] : t === 'k' ? 'flag' : PIECE_NAMES[t];
       b.appendChild(img);
-      b.appendChild(document.createTextNode(ten ? (t === 'k' ? 'HQ' : `${Rifle10.UNIT_NAMES[t]} ${price}`)
+      b.appendChild(document.createTextNode(ten ? (t === 'k' ? 'HQ' : `${Rifle10.UNIT_NAMES[t === '*' ? 'x' : t]} ${price}`)
         : t === 'k' ? 'Flag' : String(price)));
     }
     b.addEventListener('click', () => {
@@ -1569,6 +1575,7 @@ function renderSetupPalette(on) {
   const count = (ch) => [...d].filter((x) => x === ch).length;
   budget.textContent = ten
     ? `Army: ${Rifle10.setupCost(d)} of ${Rifle10.BUDGET} points · HQ ${count('k') === 1 ? '✓' : count('k')}`
+      + (count('*') ? ` · barricades ${count('*')} of ${Rifle10.BARRICADES}` : '')
     : `Army: ${Chess.fortressCost(d)} of 39 points · flag ${count('k') === 1 ? '✓' : count('k')} · mines ${count('*')} of 2`;
 }
 

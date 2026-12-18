@@ -26,6 +26,8 @@ const OUT_WWII = path.join(__dirname, "../../public/assets/pieces/wwii");
 const PALETTES = {
   w: { top: "#fffcf3", bottom: "#e4d8be", stroke: "#2a241c", line: "#2a241c" },
   b: { top: "#4a4a50", bottom: "#17171a", stroke: "#0c0c0e", line: "#a8a196" },
+  // WWII Chess's barricade, no one's: rusty steel.
+  n: { top: "#b58a62", bottom: "#6e4a2e", stroke: "#2a1d12", line: "#2a1d12" },
 };
 
 // A rounded box: x0..x1, y0..y1, corner r.
@@ -207,6 +209,22 @@ function svg(set, colour, type, k = 1) {
   const { defs, body } = draw(set[type], colour, `g${colour}${type}`, k);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs>${defs}</defs>${body}</svg>\n`;
 }
+
+// WWII Chess's barricade, no one's (nX.svg): a Czech hedgehog, three steel
+// beams crossed, on a pile of sandbags.
+const BARRICADE = [
+  { d: "M10 91 C10 82 14 80 22 80 H40 C48 80 50 83 50 91 Z M50 91 C50 82 53 80 60 80 H78 C86 80 90 83 90 91 Z" },
+  { d: "M28 80 C28 72 31 70 39 70 H61 C69 70 72 72 72 80 Z" },
+  { d: "M17 74 L23 68 L83 20 L77 14 L71 20 Z" },
+  { d: "M83 74 L77 68 L17 20 L23 14 L29 20 Z" },
+  { d: box(46.5, 10, 53.5, 72, 1.5) },
+  { line: "M24 23 L30 29 M76 23 L70 29 M47 42 H53" },
+];
+fs.writeFileSync(path.join(OUT_WWII, "nX.svg"), (() => {
+  const { defs, body } = draw(BARRICADE, "n", "gnx");
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs>${defs}</defs>${body}</svg>\n`;
+})());
+console.log("wrote the barricade to", path.relative(process.cwd(), path.join(OUT_WWII, "nX.svg")));
 
 for (const [set, dir, scale] of [[PIECES, OUT, SCALE], [WWII, OUT_WWII, {}]]) {
   fs.mkdirSync(dir, { recursive: true });

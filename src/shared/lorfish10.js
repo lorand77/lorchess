@@ -20,9 +20,10 @@
 //     The capture search makes every shot, so it sees that.
 //   - Artillery shoots over pieces from two or three squares away, so a king
 //     walled in by its own pieces is not safe from it; the heavy tank (the
-//     queen) reaches three squares; and tanks can't be shot by infantry, a
-//     jeep or a king. The search gets all that from the engine's moves; the
-//     evaluation counts artillery and heavy tanks near a king.
+//     queen) reaches three squares; and a shot from infantry, a jeep or a
+//     king only damages a tank, a second destroying it. The search gets all
+//     that from the engine's moves; the evaluation counts artillery and
+//     heavy tanks near a king, and a damaged unit for less.
 //
 // Loaded as a browser <script> or a worker's importScripts after rifle10.js
 // and lorfish.js (it borrows LorFish's sampling, so a temperature means the
@@ -34,7 +35,11 @@ const LorFish10 = {
   // From the side to move's point of view, in centipawns, like LorFish's.
 
   // The heavy tank (q) is a queen that goes three squares, armoured.
-  pieceValues: { p: 100, n: 300, b: 330, r: 500, q: 800, k: 0 },
+  // A barricade (x) is no one's: worth nothing to either side, though it
+  // shelters a king beside it as a piece of its own would.
+  pieceValues: { p: 100, n: 300, b: 330, r: 500, q: 800, k: 0, x: 0 },
+  // A damaged tank or heavy tank: one more hit from anything destroys it.
+  HURT: 0.7,
   // A pawn is worth more the further it has come (per rank past its second),
   // more again with no enemy pawn ahead on its file or either beside it.
   PAWN_STEP: 6,
@@ -73,6 +78,7 @@ const LorFish10 = {
       if (!p || p.t === 'k') continue;
       const f = i % N, r = (i - f) / N;
       let v = this.pieceValues[p.t];
+      if (p.hurt) v *= this.HURT;
       if (p.t === 'p') {
         const adv = p.c === 'w' ? r - 1 : N - 2 - r;
         v += this.PAWN_STEP * adv;
@@ -105,7 +111,8 @@ const LorFish10 = {
         if (chess.squares[r * N + f]) { near = true; break; }
       }
       if (!diag && !near && !edge && enemy.tanks) danger += this.OPEN_LINE * Math.min(2, enemy.tanks);
-      if (d === 1 && near && chess.squares[(kr + dr) * N + kf + df].c === c) danger -= this.SHELTER;
+      const beside = d === 1 && near ? chess.squares[(kr + dr) * N + kf + df] : null;
+      if (beside && (beside.c === c || beside.t === 'x')) danger -= this.SHELTER;
     }
     for (const g of enemy.near) {
       const gf = g % N, gr = (g - gf) / N;
@@ -143,8 +150,9 @@ const LorFish10 = {
   },
 
   // Ordering: a shot at the king first, then shots by most valuable victim
-  // and least valuable shooter, promotions, then the quiet moves that last
-  // cut the search off at this ply.
+  // (for one that only damages, what the damage takes off it) and least
+  // valuable shooter, promotions, then the quiet moves that last cut the
+  // search off at this ply.
   KILLER_BONUS: 950,
   moveKey(m) { return m.from * 100 + m.to + (m.promo || ''); },
   addKiller(ply, m) {
@@ -156,7 +164,9 @@ const LorFish10 = {
       let s = 0;
       if (m.capture) {
         const victim = chess.squares[m.to].t;
-        s += victim === 'k' ? 1e7 : this.pieceValues[victim] * 10 - ((this.pieceValues[m.piece] / 100) | 0);
+        // A shot that only damages takes off what the damage costs.
+        const worth = m.damage ? this.pieceValues[victim] * (1 - this.HURT) : this.pieceValues[victim];
+        s += victim === 'k' ? 1e7 : worth * 10 - ((this.pieceValues[m.piece] / 100) | 0);
       } else if (killers) {
         const k = this.moveKey(m);
         if (k === killers[0] || k === killers[1]) s += this.KILLER_BONUS;

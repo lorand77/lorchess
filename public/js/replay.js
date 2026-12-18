@@ -351,6 +351,11 @@ function renderBoard() {
       if (seen && !seen.has(sq)) div.classList.add("fog");
       const piece = seen && !seen.has(sq) ? null : chess.squares[sq];
       if (inCheck && piece && piece.t === "k" && piece.c === chess.turn) div.classList.add("check");
+      // WWII Chess: a damaged tank (gridBoardView.js draws it the same).
+      if (piece && piece.hurt) {
+        div.classList.add("hurt");
+        div.title = "Damaged: one more hit destroys it";
+      }
 
       if (col === 0) {
         const c = document.createElement("div");
@@ -433,7 +438,8 @@ function renderCaptured() {
       const i = lost.findIndex((x) => x.t === "p");
       if (i !== -1) lost.splice(i, 1);
     }
-    if (!h.captured) continue;
+    // (WWII Chess: a barricade shot down was no one's.)
+    if (!h.captured || h.captured.t === "x") continue;
     (h.captured.c === B ? byWhite : byBlack).push(h.captured);
   }
   const sortFn = (a, b) => CAPTURE_ORDER.indexOf(a.t) - CAPTURE_ORDER.indexOf(b.t);
@@ -443,7 +449,8 @@ function renderCaptured() {
   let wm = 0, bm = 0;
   const values = chess.isShatranj ? SHATRANJ_VAL : PIECE_VAL;
   for (const p of chess.squares || chess.board.values()) {
-    if (!p || p.t === "s") continue;   // (an Elemental Chess stone is nobody's)
+    // (an Elemental Chess stone, or a WWII Chess barricade, is nobody's)
+    if (!p || p.t === "s" || p.t === "x") continue;
     if (p.c === W) wm += values[p.t];
     else bm += values[p.t];
   }

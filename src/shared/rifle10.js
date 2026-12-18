@@ -31,15 +31,27 @@
 //   - A tank (the rook) moves and shoots as a rook, but at most four squares
 //     (TANK_RANGE); the heavy tank (the queen) as a queen, at most three
 //     (HEAVY_RANGE).
-//   - Tanks and the heavy tank are armoured: only a tank, heavy tank or
-//     artillery can shoot one, never infantry, a jeep or the HQ (canShoot).
+//   - Infantry (the pawn) shoots diagonally forward up to two squares
+//     (RIFLE_RANGE), the nearer one empty for the further shot. It may also
+//     step one square left or right, onto an empty square: never back. Only a step forward, or a shot, starts the
+//     fifty-move count again, so stepping to and fro can't stretch a game.
+//   - Tanks and the heavy tank are armoured. A shot from a tank, heavy tank
+//     or artillery destroys one; a shot from infantry, a jeep or the HQ only
+//     damages it (the piece's `hurt`), and a second shot, from anything,
+//     destroys it. Damage is never repaired (damages).
+//   - Barricades, bought at setup for a point each (at most four), belong
+//     to neither side: a piece { t: 'x', c: 'n' }, written "*" in a setup
+//     and a FEN. Nothing moves onto or through one and a shot along a line
+//     stops at it; artillery fires over it. A tank, heavy tank or artillery
+//     may shoot one, which destroys it; nothing else can.
 //
 // A chess.js lookalike where the game page, the server and the stored record
 // need one (squares, turn, history, legalMoves, findMove, makeMove, undoMove,
 // moveToSan, fen, loadFen, result, termination, ...), so they handle this
 // game as they do any other; only what a 10x10 board changes is its own:
 // squares are numbered rank * 10 + file (a1 = 0, j10 = 99), and a FEN has
-// ten ranks of ten, a run of ten empty squares written "10".
+// ten ranks of ten, a run of ten empty squares written "10", and a seventh
+// field naming the damaged units' squares ("e5,c7") when there are any.
 //
 // Loaded as a browser <script> or a worker's importScripts, and as a Node
 // `require`. Nothing in it needs chess.js.
@@ -52,8 +64,13 @@ const Rifle10 = (function () {
   const PROMOTIONS = ['q', 'r', 'b', 'n'];
   // What each piece costs an army, and what an army may cost in all: the
   // usual one's price (STANDARD_SETUP). The king is free.
-  const COST = { p: 1, n: 3, b: 3, r: 5, q: 9 };
+  const COST = { p: 1, n: 3, b: 3, r: 5, q: 9, '*': 1 };
   const BUDGET = 47;
+  // Barricades: a point each, at most this many a side.
+  const BARRICADES = 4;
+  const BARRICADE = 'x';
+  const NEUTRAL = 'n';
+  const barricade = () => ({ t: BARRICADE, c: NEUTRAL });
   // A setup is a side's three nearest ranks.
   const SETUP_RANKS = 3;
   const SETUP_LEN = SETUP_RANKS * N;
@@ -77,14 +94,17 @@ const Rifle10 = (function () {
   const ALL = ORTHO.concat(DIAG);
   // How far artillery shoots: this many squares away, over what is between.
   const ARTILLERY_RANGE = [2, 3];
+  // How far infantry shoots, diagonally forward.
+  const RIFLE_RANGE = 2;
   // How far a tank and the heavy tank go, and shoot, in one move.
   const TANK_RANGE = 4;
   const HEAVY_RANGE = 3;
-  // The armoured, and what can shoot through their armour.
+  // The armoured, and what pierces their armour.
   const ARMOURED = new Set(['r', 'q']);
   const PIERCES_ARMOUR = new Set(['r', 'q', 'b']);
-  // May a piece of type `shooter` shoot the piece `target`?
-  const canShoot = (shooter, target) => !ARMOURED.has(target.t) || PIERCES_ARMOUR.has(shooter);
+  // Does a shot by a piece of type `shooter` only damage the piece `target`,
+  // rather than destroy it? An armoured one not yet damaged, by a light gun.
+  const damages = (shooter, target) => ARMOURED.has(target.t) && !target.hurt && !PIERCES_ARMOUR.has(shooter);
 
   // A square taken as a move gives it: its number, or its name ("e4").
   const toSquare = (s) => (typeof s === 'string' ? squareOf(s) : Number.isInteger(s) && s >= 0 && s < SIZE ? s : -1);
@@ -117,7 +137,7 @@ const Rifle10 = (function () {
     // en passant (there are none), the halfmove clock and the move number.
     loadFen(fen) {
       const parts = String(fen).trim().split(/\s+/);
-      if (parts.length !== 6) throw new Error('FEN: six fields, please');
+      if (parts.length !== 6 && parts.length !== 7) throw new Error('FEN: six fields, please (a seventh for damage)');
       const ranks = parts[0].split('/');
       if (ranks.length !== N) throw new Error(`FEN: ${N} ranks, please`);
       const squares = new Array(SIZE).fill(null);
@@ -132,9 +152,9 @@ const Rifle10 = (function () {
             f += n;
           } else {
             const t = tok.toLowerCase();
-            if (!'pnbrqk'.includes(t)) throw new Error(`FEN: "${tok}" is no piece`);
+            if (!'pnbrqk*'.includes(t)) throw new Error(`FEN: "${tok}" is no piece`);
             if (f >= N) throw new Error(`FEN: rank ${r + 1} is too long`);
-            squares[sqIdx(f, r)] = { t, c: tok === t ? B : W };
+            squares[sqIdx(f, r)] = t === '*' ? barricade() : { t, c: tok === t ? B : W };
             f++;
           }
           if (f > N) throw new Error(`FEN: rank ${r + 1} is too long`);
@@ -153,6 +173,13 @@ const Rifle10 = (function () {
         const back = [squares[sqIdx(f, 0)], squares[sqIdx(f, N - 1)]];
         if (back.some((p) => p && p.t === 'p')) throw new Error('FEN: no pawn on the first or last rank');
       }
+      if (parts.length === 7 && parts[6] !== '-') {
+        for (const name of parts[6].split(',')) {
+          const at = squareOf(name), p = squares[at];
+          if (!p || !ARMOURED.has(p.t) || p.hurt) throw new Error(`FEN: "${name}" holds no armoured piece to be damaged`);
+          p.hurt = true;
+        }
+      }
       this.squares = squares;
       this.turn = parts[1];
       this.halfmove = halfmove;
@@ -161,8 +188,18 @@ const Rifle10 = (function () {
       this.positionCounts = new Map([[this.positionKey(), 1]]);
     }
 
+    // Six fields, as any FEN; a seventh only when a unit is damaged.
     fen() {
-      return `${this.boardFen()} ${this.turn} - - ${this.halfmove} ${this.fullmove}`;
+      const hurt = this.hurtList();
+      return `${this.boardFen()} ${this.turn} - - ${this.halfmove} ${this.fullmove}${hurt ? ' ' + hurt : ''}`;
+    }
+
+    // The damaged units' squares by square number, rank by rank from a1
+    // ("e5,c7"), or "" when none is.
+    hurtList() {
+      const out = [];
+      for (let sq = 0; sq < SIZE; sq++) if (this.squares[sq] && this.squares[sq].hurt) out.push(nameOf(sq));
+      return out.join(',');
     }
 
     boardFen() {
@@ -173,17 +210,17 @@ const Rifle10 = (function () {
           const p = this.squares[sqIdx(f, r)];
           if (!p) { empty++; continue; }
           if (empty) { row += empty; empty = 0; }
-          row += p.c === W ? p.t.toUpperCase() : p.t;
+          row += p.t === BARRICADE ? '*' : p.c === W ? p.t.toUpperCase() : p.t;
         }
         rows.push(row + (empty || ''));
       }
       return rows.join('/');
     }
 
-    // What makes two positions the same for repetition: the board and the
-    // side to move (there is no castling or en passant to differ by).
+    // What makes two positions the same for repetition: the board, the
+    // damage and the side to move (no castling or en passant to differ by).
     positionKey() {
-      return this.boardFen() + ' ' + this.turn;
+      return this.boardFen() + ' ' + this.turn + ' ' + this.hurtList();
     }
 
     // ---- moves ----
@@ -202,15 +239,21 @@ const Rifle10 = (function () {
     }
 
     // The moves of the piece `p` on `sq`, pushed onto `out`. A capture is
-    // a shot (capture: true), which makeMove leaves the shooter for.
+    // a shot (capture: true), which makeMove leaves the shooter for; one
+    // that only damages its target says so (damage: true).
     movesFrom(sq, p, out) {
       const f = fileOf(sq), r = rankOf(sq);
-      const add = (to, capture, promo) => out.push({ from: sq, to, piece: p.t, color: p.c, capture, promo: promo || null, files: N });
+      const add = (to, capture, promo) => out.push({
+        from: sq, to, piece: p.t, color: p.c, capture, promo: promo || null, files: N,
+        damage: capture && damages(p.t, this.squares[to]),
+      });
+      // Can `p` shoot `q`? An enemy, or a barricade with a heavy gun.
+      const shootable = (q) => !!q && q.c !== p.c && (q.t !== BARRICADE || PIERCES_ARMOUR.has(p.t));
       const target = (nf, nr) => {
         if (!inBoard(nf, nr)) return;
         const to = sqIdx(nf, nr), q = this.squares[to];
         if (!q) add(to, false);
-        else if (q.c !== p.c && canShoot(p.t, q)) add(to, true);
+        else if (shootable(q)) add(to, true);
       };
       switch (p.t) {
         case 'p': {
@@ -226,11 +269,20 @@ const Rifle10 = (function () {
               if (r === (p.c === W ? 1 : N - 2) && !this.squares[sqIdx(f, two)]) add(sqIdx(f, two), false);
             }
           }
-          // A shot onto the last rank leaves the pawn where it is: no promotion.
+          // A step aside, onto an empty square on its own rank.
           for (const df of [-1, 1]) {
-            if (!inBoard(f + df, ahead)) continue;
-            const q = this.squares[sqIdx(f + df, ahead)];
-            if (q && q.c !== p.c && canShoot('p', q)) add(sqIdx(f + df, ahead), true);
+            if (inBoard(f + df, r) && !this.squares[sqIdx(f + df, r)]) add(sqIdx(f + df, r), false);
+          }
+          // Shots diagonally forward, as far as the first thing in the way.
+          // One onto the last rank leaves the pawn where it is: no promotion.
+          for (const df of [-1, 1]) {
+            for (let d = 1; d <= RIFLE_RANGE; d++) {
+              if (!inBoard(f + d * df, r + d * dir)) break;
+              const q = this.squares[sqIdx(f + d * df, r + d * dir)];
+              if (!q) continue;
+              if (shootable(q)) add(sqIdx(f + d * df, r + d * dir), true);
+              break;
+            }
           }
           break;
         }
@@ -248,7 +300,7 @@ const Rifle10 = (function () {
               const nf = f + d * df, nr = r + d * dr;
               if (!inBoard(nf, nr)) break;
               const q = this.squares[sqIdx(nf, nr)];
-              if (q && q.c !== p.c) add(sqIdx(nf, nr), true);
+              if (shootable(q)) add(sqIdx(nf, nr), true);
             }
           }
           break;
@@ -262,7 +314,7 @@ const Rifle10 = (function () {
               const to = sqIdx(nf, nr), q = this.squares[to];
               if (!q) add(to, false);
               else {
-                if (q.c !== p.c) add(to, true);
+                if (shootable(q)) add(to, true);
                 break;
               }
               nf += df;
@@ -295,20 +347,25 @@ const Rifle10 = (function () {
 
     makeMove(m, track = true) {
       const piece = this.squares[m.from];
-      const captured = m.capture ? this.squares[m.to] : null;
+      const target = m.capture ? this.squares[m.to] : null;
+      const hurt = !!target && damages(piece.t, target);
+      // `captured` is what the shot destroyed; `damaged` what it only damaged.
       const entry = {
-        move: m, captured, piece: piece.t, mover: piece, shot: !!captured,
-        halfmove: this.halfmove, fullmove: this.fullmove, turn: this.turn, tracked: track, key: null,
+        move: m, captured: hurt ? null : target, damaged: hurt ? target : null, piece: piece.t, mover: piece,
+        shot: !!target, halfmove: this.halfmove, fullmove: this.fullmove, turn: this.turn, tracked: track, key: null,
       };
       this.history.push(entry);
-      if (captured) {
-        // The target goes, the shooter stays.
-        this.squares[m.to] = null;
+      if (target) {
+        // The target goes, or stays damaged; the shooter stays.
+        this.squares[m.to] = hurt ? { t: target.t, c: target.c, hurt: true } : null;
       } else {
         this.squares[m.from] = null;
         this.squares[m.to] = m.promo ? { t: m.promo, c: piece.c } : piece;
       }
-      this.halfmove = piece.t === 'p' || captured ? 0 : this.halfmove + 1;
+      // A shot, or infantry stepping forward, starts the count again; a step
+      // aside doesn't.
+      const forward = piece.t === 'p' && rankOf(m.to) !== rankOf(m.from);
+      this.halfmove = forward || target ? 0 : this.halfmove + 1;
       if (this.turn === B) this.fullmove++;
       this.turn = opp(this.turn);
       if (track) {
@@ -327,7 +384,7 @@ const Rifle10 = (function () {
         else this.positionCounts.set(h.key, n - 1);
       }
       const m = h.move;
-      if (h.captured) this.squares[m.to] = h.captured;
+      if (h.captured || h.damaged) this.squares[m.to] = h.captured || h.damaged;
       else {
         // The piece itself, not a copy, back where it was (a promotion's pawn).
         this.squares[m.from] = h.mover;
@@ -340,13 +397,17 @@ const Rifle10 = (function () {
     }
 
     // SAN, before the move is made: the piece's letter (none for a pawn),
-    // its file, rank or square where another of its kind could go there too,
-    // "x" for a shot (a pawn's from its file), the square, "=Q" for a
-    // promotion. No check to mark: there is none.
+    // its file, rank or square where another of its kind could go there too
+    // (a pawn's file, for a step that another pawn's step aside or forward
+    // could be), "x" for a shot (a pawn's from its file), the square, "=Q"
+    // for a promotion. No check to mark: there is none.
     moveToSan(m) {
       const piece = this.squares[m.from];
       if (piece.t === 'p') {
-        return (m.capture ? FILES[fileOf(m.from)] + 'x' : '') + nameOf(m.to) + (m.promo ? '=' + m.promo.toUpperCase() : '');
+        const twin = !m.capture && this.legalMoves(piece.c)
+          .some((o) => o.piece === 'p' && !o.capture && o.to === m.to && o.from !== m.from);
+        const from = m.capture ? FILES[fileOf(m.from)] + 'x' : twin ? FILES[fileOf(m.from)] : '';
+        return from + nameOf(m.to) + (m.promo ? '=' + m.promo.toUpperCase() : '');
       }
       let san = piece.t.toUpperCase();
       const rivals = this.legalMoves(piece.c).filter((o) => o.to === m.to && o.from !== m.from && o.piece === piece.t);
@@ -385,8 +446,12 @@ const Rifle10 = (function () {
           const dir = p.c === W ? 1 : -1;
           add(f, r + dir);
           if (r === (p.c === W ? 1 : N - 2)) add(f, r + 2 * dir);
-          add(f - 1, r + dir);
-          add(f + 1, r + dir);
+          for (let d = 1; d <= RIFLE_RANGE; d++) {
+            add(f - d, r + d * dir);
+            add(f + d, r + d * dir);
+          }
+          add(f - 1, r);
+          add(f + 1, r);
           break;
         }
         case 'n': for (const [df, dr] of KNIGHT) add(f + df, r + dr); break;
@@ -423,7 +488,7 @@ const Rifle10 = (function () {
 
     // Two bare kings: neither can ever shoot the other.
     isInsufficientMaterial() {
-      return this.squares.every((p) => !p || p.t === 'k');
+      return this.squares.every((p) => !p || p.t === 'k' || p.t === BARRICADE);
     }
     // Could `c` still win, should the other side's time run out? With any
     // piece besides its king; a bare king can't take a king that keeps away.
@@ -473,10 +538,10 @@ const Rifle10 = (function () {
     }
 
     // The reason a setup is refused, or null. One king, the rest bought
-    // within the budget, at least one piece besides the king, and no pawn
-    // on the back rank.
+    // within the budget, at least one piece besides the king, no pawn on
+    // the back rank, and four barricades ("*") at most.
     static setupError(setup) {
-      if (typeof setup !== 'string' || !new RegExp(`^[pnbrqk.]{${SETUP_LEN}}$`).test(setup)) {
+      if (typeof setup !== 'string' || !new RegExp(`^[pnbrqk.*]{${SETUP_LEN}}$`).test(setup)) {
         return `A setup is ${SETUP_LEN} squares: your three nearest ranks.`;
       }
       const kings = [...setup].filter((ch) => ch === 'k').length;
@@ -484,6 +549,7 @@ const Rifle10 = (function () {
       if (Rifle10.setupCost(setup) > BUDGET) return `Your army costs more than ${BUDGET} points.`;
       if (!/[pnbrq]/.test(setup)) return 'Buy at least one unit besides the HQ.';
       if (setup.slice(0, N).includes('p')) return 'No infantry may stand on your back rank.';
+      if ([...setup].filter((ch) => ch === '*').length > BARRICADES) return `${BARRICADES} barricades at most.`;
       return null;
     }
 
@@ -494,19 +560,21 @@ const Rifle10 = (function () {
       c.squares = new Array(SIZE).fill(null);
       for (let i = 0; i < SETUP_LEN; i++) {
         const f = i % N, off = (i - f) / N;
-        if (white[i] !== '.') c.squares[sqIdx(f, off)] = { t: white[i], c: W };
-        if (black[i] !== '.') c.squares[sqIdx(f, N - 1 - off)] = { t: black[i], c: B };
+        const put = (ch, c) => (ch === '*' ? barricade() : { t: ch, c });
+        if (white[i] !== '.') c.squares[sqIdx(f, off)] = put(white[i], W);
+        if (black[i] !== '.') c.squares[sqIdx(f, N - 1 - off)] = put(black[i], B);
       }
       return `${c.boardFen()} w - - 0 1`;
     }
 
-    // One side's setup read back off a board.
+    // One side's setup read back off a board: its pieces, and the
+    // barricades on its three ranks.
     setupOf(c) {
       let out = '';
       for (let i = 0; i < SETUP_LEN; i++) {
         const f = i % N, off = (i - f) / N;
         const p = this.squares[sqIdx(f, c === W ? off : N - 1 - off)];
-        out += p && p.c === c ? p.t : '.';
+        out += !p ? '.' : p.t === BARRICADE ? '*' : p.c === c ? p.t : '.';
       }
       return out;
     }
@@ -521,8 +589,8 @@ const Rifle10 = (function () {
 
     // A random legal setup: one of a few armies within the budget, the king
     // on the back rank with pawns on the squares before it (a king in the
-    // open is shot at once), the other pawns off the back rank, the rest
-    // anywhere left. `pick(n)` gives a whole number below n.
+    // open is shot at once), the other pawns off the back rank, barricades
+    // on the front rank, the rest anywhere left. `pick(n)` gives a whole number below n.
     static randomSetup(pick) {
       const choose = pick || ((n) => Math.floor(Math.random() * n));
       const shuffle = (list) => {
@@ -544,11 +612,14 @@ const Rifle10 = (function () {
       }
       const front = shuffle([...Array(2 * N).keys()].map((i) => i + N).filter((i) => out[i] === '.'));
       for (let i = 0; i < pawns; i++) out[front[i]] = 'p';
+      // Barricades on the front rank, where they stand in the way.
+      const ahead = shuffle([...Array(N).keys()].map((i) => i + 2 * N).filter((i) => out[i] === '.'));
+      [...army].filter((t) => t === '*').forEach((t, i) => { out[ahead[i]] = '*'; });
       // The pieces on the back two ranks first, where they stand behind the
       // pawns; anything that doesn't fit there goes further up.
       const rest = shuffle([...Array(2 * N).keys()].filter((i) => out[i] === '.'))
         .concat(shuffle([...Array(N).keys()].map((i) => i + 2 * N).filter((i) => out[i] === '.')));
-      [...army].filter((t) => t !== 'p').forEach((t, i) => { out[rest[i]] = t; });
+      [...army].filter((t) => t !== 'p' && t !== '*').forEach((t, i) => { out[rest[i]] = t; });
       return out.join('');
     }
   }
@@ -560,22 +631,25 @@ const Rifle10 = (function () {
     'ppppppppppnnbbrrrq',    // 46: a third rook for a knight and a bishop
     'ppppppppnbbrrqq',       // 45: two queens
     'ppppppppppnnnnbbbrq',   // 45: minor pieces
+    'ppppppppnnnbbbrrq**',   // 47: two infantry for two barricades
   ];
 
   // What each piece is called in this game, by its letter.
-  const UNIT_NAMES = { k: 'HQ', q: 'Heavy tank', r: 'Tank', b: 'Artillery', n: 'Jeep', p: 'Infantry' };
+  const UNIT_NAMES = { k: 'HQ', q: 'Heavy tank', r: 'Tank', b: 'Artillery', n: 'Jeep', p: 'Infantry', x: 'Barricade' };
 
   Rifle10.UNIT_NAMES = UNIT_NAMES;
   Rifle10.ARTILLERY_RANGE = ARTILLERY_RANGE;
+  Rifle10.RIFLE_RANGE = RIFLE_RANGE;
   Rifle10.TANK_RANGE = TANK_RANGE;
   Rifle10.HEAVY_RANGE = HEAVY_RANGE;
-  Rifle10.canShoot = canShoot;
+  Rifle10.damages = damages;
   Rifle10.W = W;
   Rifle10.B = B;
   Rifle10.N = N;
   Rifle10.SIZE = SIZE;
   Rifle10.COST = COST;
   Rifle10.BUDGET = BUDGET;
+  Rifle10.BARRICADES = BARRICADES;
   Rifle10.SETUP_LEN = SETUP_LEN;
   Rifle10.PROMOTIONS = PROMOTIONS;
   Rifle10.nameOf = nameOf;

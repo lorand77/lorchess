@@ -4,8 +4,8 @@
 // (src/shared/lorfish10.js): the board and its FEN, the moves (a shot leaves
 // the shooter, a pawn steps two only from its second rank, no en passant, no
 // castling, no check; artillery steps and shoots from afar over pieces, the
-// heavy tank goes three squares, tanks' armour stops infantry, jeeps and
-// kings), how a game ends (a king shot, no move left, the
+// heavy tank goes three squares, a light gun only damages a tank, a second
+// hit destroys it), how a game ends (a king shot, no move left, the
 // draws), the setups bought on 47 points, the stored notation, and a search
 // that shoots a king it can and keeps its own.
 
@@ -18,6 +18,7 @@ const { parseUci, formatUci, moveFromUci } = require("../../src/shared/uci");
 const { startOf, hasBot, hasMoveBadges, hasMaterialBadges, usesStandardSetup } = require("../../src/shared/variants");
 
 const sq = (name) => Rifle10.squareOf(name);
+const fileOf = (s) => Rifle10.fileOf(s);
 const at = (fen) => {
   const c = new Rifle10();
   c.loadFen(fen);
@@ -107,10 +108,42 @@ describe("moves", () => {
     assert.equal(c.findMove("e6", "e8"), null, "two steps only from the second rank");
   });
 
+  test("infantry shoots diagonally forward two squares, the nearer one empty", () => {
+    // White's infantry on e3; Black's jeep on c5, beyond an empty d4; Black's
+    // infantry on g5, beyond White's own jeep on f4.
+    const c = at("4k5/10/10/10/10/2n3p3/5N4/4P5/10/4K5 w - - 0 1");
+    const shots = c.legalMoves().filter((m) => m.piece === "p" && m.capture).map((m) => Rifle10.nameOf(m.to));
+    assert.deepEqual(shots, ["c5"], "c5 over the empty d4; not g5, past its own jeep");
+    play(c, "e3c5");
+    assert.equal(c.squares[sq("c5")], null);
+    assert.equal(c.squares[sq("e3")].t, "p", "and it stays on e3");
+    const far = at("4k5/10/10/10/1n8/10/10/4P5/10/4K5 w - - 0 1");
+    assert.equal(far.findMove("e3", "b6"), null, "not three squares");
+    const tank = at("4k5/10/10/10/10/2r7/10/4P5/10/4K5 w - - 0 1");
+    assert.ok(tank.findMove("e3", "c5").damage, "a tank two away is only damaged");
+  });
+
+  test("infantry steps aside, onto an empty square, never back; only a step forward restarts the count", () => {
+    const c = at("4k5/10/10/10/10/10/4P5/5P4/10/4K5 w - - 7 9");
+    const moves = (from) => c.legalMoves().filter((m) => m.from === sq(from)).map((m) => Rifle10.nameOf(m.to)).sort();
+    assert.deepEqual(moves("e4"), ["d4", "e5", "f4"], "forward, or aside; not back to e3");
+    assert.deepEqual(moves("f3"), ["e3", "f4", "g3"], "f2 is behind it");
+    assert.deepEqual(at("4k5/10/10/10/10/10/3pPp4/10/10/4K5 w - - 0 1").legalMoves().filter((m) => m.piece === "p")
+      .map((m) => Rifle10.nameOf(m.to)), ["e5"], "boxed in at the sides: forward only (it can't shoot sideways)");
+    assert.equal(c.moveToSan(c.findMove("e4", "f4")), "ef4", "two can step to f4: each says its file");
+    assert.equal(c.moveToSan(c.findMove("f3", "f4")), "ff4");
+    assert.equal(c.moveToSan(c.findMove("e4", "d4")), "d4");
+    play(c, "e4d4");
+    assert.equal(c.halfmove, 8, "a step aside doesn't restart the fifty-move count");
+    play(c, "e10d10", "d4d5");
+    assert.equal(c.halfmove, 0, "a step forward does");
+  });
+
   test("a pawn stepping onto the last rank promotes; one shooting onto it stays a pawn", () => {
     const c = at("4k5/7P2/10/10/10/10/10/10/10/4K5 w - - 0 1");
-    const steps = c.legalMoves().filter((m) => m.from === sq("h9"));
-    assert.deepEqual(steps.filter((m) => !m.capture).map((m) => m.promo).sort(), ["b", "n", "q", "r"]);
+    const steps = c.legalMoves().filter((m) => m.from === sq("h9") && m.to === sq("h10"));
+    assert.deepEqual(steps.map((m) => m.promo).sort(), ["b", "n", "q", "r"]);
+    assert.equal(c.findMove("h9", "g9").promo, null, "a step aside on the ninth rank promotes nothing");
     assert.equal(c.findMove("h9", "h10"), null, "a step to the last rank needs its piece");
     play(c, "h9h10q");
     assert.equal(c.squares[sq("h10")].t, "q");
@@ -164,22 +197,84 @@ describe("moves", () => {
     assert.equal(open.findMove("e5", "g7"), null, "it doesn't slide");
   });
 
-  test("tanks' armour stops infantry, jeeps and the HQ; tanks, heavy tanks and artillery shoot them", () => {
+  test("a light gun only damages an armoured unit; a second hit, from anything, destroys it", () => {
     // Black's tank on e6, next to White's HQ (f6), infantry (d5) and jeep (d4).
-    const c = at("4k5/10/10/10/4rK4/3P6/3N6/10/10/10 w - - 0 1");
-    assert.deepEqual(c.legalMoves().filter((m) => m.capture), [], "none of them can shoot it");
+    const c = at("4k5/10/10/10/4rK4/3P6/3N6/10/10/10 w - - 3 9");
+    const shots = c.legalMoves().filter((m) => m.capture);
+    assert.deepEqual(shots.map((m) => Rifle10.nameOf(m.from)).sort(), ["d4", "d5", "f6"], "all three may shoot it");
+    assert.ok(shots.every((m) => m.damage), "and each only damages it");
+    const m = c.findMove("d5", "e6");
+    assert.equal(c.moveToSan(m), "dxe6", "a shot, written as one");
+    const entry = c.makeMove(m);
+    assert.equal(entry.captured, null);
+    assert.equal(entry.damaged.t, "r");
+    assert.deepEqual(c.squares[sq("e6")], { t: "r", c: "b", hurt: true }, "it stays, damaged");
+    assert.equal(c.fen(), "4k5/10/10/10/4rK4/3P6/3N6/10/10/10 b - - 0 9 e6", "the damage is the FEN's seventh field; the clock starts again");
+    play(c, "e10d10");
+    const again = c.findMove("f6", "e6");
+    assert.equal(again.damage, false, "the HQ's shot destroys it now");
+    c.makeMove(again);
+    assert.equal(c.squares[sq("e6")], null);
+    assert.equal(c.fen(), "3k6/10/10/10/5K4/3P6/3N6/10/10/10 b - - 0 10", "no damage left, no seventh field");
+    c.undoMove();
+    c.undoMove();
+    c.undoMove();
+    assert.equal(c.fen(), "4k5/10/10/10/4rK4/3P6/3N6/10/10/10 w - - 3 9", "taken back, undamaged");
+  });
+
+  test("tanks, heavy tanks and artillery destroy an armoured unit at once", () => {
     for (const [fen, from] of [
       ["4k5/10/10/10/4r4K/10/10/10/4R5/10 w - - 0 1", "e2"],
       ["4k5/10/10/10/4r4K/10/4B5/10/10/10 w - - 0 1", "e4"],
       ["4k5/10/10/10/4r4K/10/2Q7/10/10/10 w - - 0 1", "c4"],
     ]) {
-      const m = at(fen).findMove(from, "e6");
-      assert.ok(m && m.capture, `from ${from}`);
+      const c = at(fen);
+      const m = c.findMove(from, "e6");
+      assert.ok(m && m.capture && !m.damage, `from ${from}`);
+      c.makeMove(m);
+      assert.equal(c.squares[sq("e6")], null, `from ${from}`);
     }
-    assert.equal(Rifle10.canShoot("p", { t: "r" }), false);
-    assert.equal(Rifle10.canShoot("k", { t: "q" }), false, "the heavy tank is armoured too");
-    assert.equal(Rifle10.canShoot("b", { t: "q" }), true);
-    assert.equal(Rifle10.canShoot("n", { t: "b" }), true, "only tanks are armoured");
+    assert.equal(Rifle10.damages("p", { t: "r" }), true);
+    assert.equal(Rifle10.damages("k", { t: "q" }), true, "the heavy tank is armoured too");
+    assert.equal(Rifle10.damages("n", { t: "q", hurt: true }), false, "damaged already: destroyed");
+    assert.equal(Rifle10.damages("b", { t: "q" }), false);
+    assert.equal(Rifle10.damages("n", { t: "b" }), false, "only tanks are armoured");
+  });
+
+  test("damage is part of the position: in the FEN, and for repetition", () => {
+    const c = at("4k5/10/10/10/4r5/10/10/10/10/4K5 w - - 0 1 e6");
+    assert.equal(c.squares[sq("e6")].hurt, true);
+    assert.equal(c.fen(), "4k5/10/10/10/4r5/10/10/10/10/4K5 w - - 0 1 e6");
+    assert.equal(at("4k5/10/10/10/4r5/10/10/10/10/4K5 w - - 0 1 -").fen(), "4k5/10/10/10/4r5/10/10/10/10/4K5 w - - 0 1");
+    for (const bad of ["e5", "e6,e6", "k1", "e10"]) {
+      assert.throws(() => at(`4k5/10/10/10/4r5/10/10/10/10/4K5 w - - 0 1 ${bad}`), /damaged/, bad);
+    }
+    const moved = at("4k5/10/10/10/4r5/10/10/10/10/4K5 b - - 0 1 e6");
+    play(moved, "e6e7");
+    assert.equal(moved.squares[sq("e7")].hurt, true, "a damaged tank stays damaged where it goes");
+    assert.notEqual(c.positionKey(), at("4k5/10/10/10/4r5/10/10/10/10/4K5 w - - 0 1").positionKey());
+  });
+
+  test("a barricade blocks moves and shots; heavy guns shoot it down, artillery fires over it", () => {
+    // A barricade on e6: White's infantry (d5), jeep (c4), HQ (e5), tank (e3),
+    // artillery (e8, two past it) and heavy tank (g6).
+    const c = at("k9/10/4B5/10/4*1Q3/3PK5/2N7/4R5/10/10 w - - 0 1");
+    const at6 = c.legalMoves().filter((m) => m.to === sq("e6"));
+    assert.deepEqual(at6.map((m) => c.moveToSan(m)).sort(), ["Bxe6", "Qxe6"],
+      "the heavy tank and the artillery may shoot it; the infantry, jeep and HQ can't, nor the tank behind the HQ");
+    assert.ok(at6.every((m) => !m.damage));
+    assert.equal(c.findMove("e8", "e4"), null, "artillery's shot is three squares at most");
+    const over = at("k9/10/4B5/10/4*5/4r5/10/10/10/K9 w - - 0 1");
+    assert.ok(over.findMove("e8", "e5").capture, "artillery fires over the barricade");
+    const tank = at("k9/10/10/10/4*5/10/10/4R5/10/K9 w - - 0 1");
+    assert.deepEqual(tank.legalMoves().filter((m) => m.piece === "r" && fileOf(m.to) === 4 && m.to > sq("e3")).map((m) => Rifle10.nameOf(m.to)),
+      ["e4", "e5", "e6"], "a tank goes up to it, and shoots it, no further");
+    play(tank, "e3e6");
+    assert.equal(tank.squares[sq("e6")], null, "shot down");
+    assert.equal(tank.squares[sq("e3")].t, "r", "the tank stays where it fired from");
+    tank.undoMove();
+    assert.deepEqual(tank.squares[sq("e6")], { t: "x", c: "n" });
+    assert.equal(at("k9/10/10/10/4*5/10/10/10/10/K9 w - - 0 1").termination(), "insufficient", "two HQs and a barricade: a draw");
   });
 
   test("SAN tells two pieces that could go to the same square apart", () => {
@@ -217,8 +312,10 @@ describe("how a game ends", () => {
   });
 
   test("a side with no move has lost", () => {
-    // Black's bare king is boxed in by White's tanks, which it can't shoot.
-    const c = at("kR8/RR8/10/10/10/10/10/10/10/9K b - - 0 1");
+    // Black's army fills the board and blocks itself: every square a unit
+    // could go to holds one of its own, and none reaches White's HQ on j1
+    // (the artillery beside it can't shoot so near; the tanks are blocked).
+    const c = at("kbbbbbbbbb/" + "pppppppppp/".repeat(7) + "pppppppprn/bbbbbbrrbK b - - 0 1");
     assert.equal(c.legalMoves().length, 0);
     assert.equal(c.termination(), "out of moves");
     assert.equal(c.result(), "1-0");
@@ -265,6 +362,22 @@ describe("setups", () => {
     assert.match(err("qqqqqkq..." + ".".repeat(20)), /more than 47/);
     assert.match(err("p....k...." + ".".repeat(20)), /No infantry .* back rank/);
     assert.equal(err("....k....." + "q".repeat(5) + ".".repeat(15)), null, "five queens: 45 points");
+    assert.equal(err("....k....." + "q".repeat(5) + "**" + ".".repeat(13)), null, "and two barricades: 47");
+    assert.match(err("....k....." + "q".repeat(5) + "***" + ".".repeat(12)), /more than 47/);
+    assert.match(err("....k....." + "p".repeat(10) + "*****" + ".".repeat(5)), /4 barricades at most/);
+  });
+
+  test("barricades: bought at setup, no one's, written * in a FEN", () => {
+    const w = "rnbnqkbnbr" + "ppppp.pppp" + "..*.......";
+    assert.equal(Rifle10.setupCost(w), 47);
+    const fen = Rifle10.setupFen(w, Rifle10.standardSetup());
+    assert.equal(fen, "rnbnqkbnbr/pppppppppp/10/10/10/10/10/2*7/PPPPP1PPPP/RNBNQKBNBR w - - 0 1");
+    assert.ok(Rifle10.isSetupFen(fen));
+    const c = at(fen);
+    assert.deepEqual(c.squares[sq("c3")], { t: "x", c: "n" });
+    assert.equal(c.setupOf("w"), w, "read back as White's");
+    assert.equal(c.setupOf("b"), Rifle10.standardSetup(), "and not as Black's");
+    assert.equal(c.fen(), fen);
   });
 
   test("random setups are all legal, and the king stands behind its pawns", () => {
@@ -322,7 +435,7 @@ describe("notation", () => {
 
   test("a premove may aim anywhere its piece could reach on an empty board", () => {
     const c = new Rifle10();
-    assert.deepEqual(c.premoveTargets(sq("e2")).map(Rifle10.nameOf).sort(), ["d3", "e3", "e4", "f3"]);
+    assert.deepEqual(c.premoveTargets(sq("e2")).map(Rifle10.nameOf).sort(), ["c4", "d2", "d3", "e3", "e4", "f2", "f3", "g4"]);
     assert.equal(c.premoveTargets(sq("a1")).length, 8, "a tank in the corner: 4 + 4");
     assert.deepEqual(c.premoveTargets(sq("c1")).map(Rifle10.nameOf).sort(),
       ["a1", "a3", "b1", "b2", "c2", "c3", "c4", "d1", "d2", "e1", "e3", "f1", "f4"], "artillery: a step, or a shot two or three away");

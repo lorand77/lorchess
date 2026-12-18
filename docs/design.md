@@ -341,8 +341,17 @@ throughout; `engines.js` gives it to the variant key `rifle10`.
   king the HQ, the queen a heavy tank, a rook a tank, a bishop an artillery
   gun, a knight a jeep, a pawn infantry: all ground forces. Moves are
   written with chess's letters and the engine's keys (`"king captured"`)
-  stay. Three units move unlike their piece, so that each fights as it
+  stay. Four units move unlike their piece, so that each fights as it
   would on a battlefield:
+  - *Infantry* shoots diagonally forward up to two squares
+    (`RIFLE_RANGE`), the nearer one empty for the further shot: a rifle's
+    reach, so infantry threatens without having to close in. It may also
+    step one square left or right onto an empty
+    square, never back: it can sidestep a tank's line or a barricade, and
+    every advance still commits it. Only a step forward or a shot restarts
+    the fifty-move count, so stepping to and fro can't stretch a game. Two
+    infantry may now step to the same square (one aside, one forward), so
+    such a step is written with its file (`ef4`), as a shot is.
   - *Artillery* steps one square any way onto an empty square, and shoots
     only from afar: an enemy exactly two or three squares away
     (`ARTILLERY_RANGE`) along a rank, file or diagonal, over anything in
@@ -351,17 +360,41 @@ throughout; `engines.js` gives it to the variant key `rifle10`.
   - The *heavy tank* moves and shoots as a queen, but at most three squares
     (`HEAVY_RANGE`). It was a bomber first, which flew over a ground war;
     a slow, armoured queen fits it.
-  - *Tanks and the heavy tank* are armoured: only a tank, heavy tank or
-    artillery can shoot one (`Rifle10.canShoot`), never infantry, a jeep or
-    the HQ. A tank moves and shoots as a rook, but at most four squares
+  - A *tank* moves and shoots as a rook, but at most four squares
     (`TANK_RANGE`): unlimited, armoured and cheap, it outreached the heavy
     tank and won games alone.
+  - *Tanks and the heavy tank* are armoured. A tank, heavy tank or
+    artillery destroys one with a shot; infantry, a jeep or the HQ only
+    damages it (`Rifle10.damages`), and a second shot, from anything,
+    destroys it. At first armour stopped light guns altogether, which made
+    tanks all but untouchable. Damage is never repaired and changes nothing
+    else; the piece carries it (`hurt`), the move says it (`damage`), and
+    the history entry keeps the damaged piece (`damaged`, with `captured`
+    null) for `undoMove`. A FEN gets a seventh field, the damaged units'
+    squares (`e5,c7`), only when there are any, so every other FEN is as
+    before; `positionKey` includes them. A damaging shot is written as any
+    shot (`dxe6`) and starts the fifty-move count again; the seasonal
+    "harvest" count, which counts the `x` in a move, counts it too. The
+    board darkens a damaged unit, with smoke over it (`.square.hurt`);
+    the lobby's thumbnails don't show it.
+  - *Barricades* are bought at setup, a point each, at most four
+    (`Rifle10.BARRICADES`), and placed on the player's three ranks. They are
+    no one's: a piece `{ t: 'x', c: 'n' }`, written `*` in a setup and a FEN
+    (as Hidden Fortress writes its mine in a setup), drawn `wwii/nX.svg`, a
+    Czech hedgehog on sandbags. Nothing moves onto or through one, and a
+    line shot stops at it; artillery fires over it, as over anything. A
+    tank, heavy tank or artillery may shoot one down (a capture, which the
+    captured trays leave out); infantry, jeeps and the HQ can't. They count
+    as no material: two HQs and barricades draw. `setupOf` reads a side's
+    barricades back off its own ranks, so `isSetupFen` holds with them. A
+    random setup buys two, one army in five, for two infantry, and puts
+    them on the front rank; LorFish counts one beside its HQ as shelter.
 
   The prices stay chess's (artillery 3, tank 5, heavy tank 9), so the usual
   army still costs 47; whether they suit the new moves is untested. These rules came
   in place, a day after the variant was added, so a game played under the
   first rules may not replay. The words a player reads say the units: the
-  setup palette ("Tank 5"), the setup errors, the status line and the result
+  setup palette ("Tank 5", "Barricade 1"), the setup errors, the status line and the result
   card ("HQ destroyed": `ResultCard.HOW_BY_VARIANT`), the replay, the rules.
   The pictures and the board are the variant's own look (`VARIANT_LOOKS` in
   `looks.js`, under "Look and feel"), whatever the player has chosen.
@@ -386,7 +419,8 @@ throughout; `engines.js` gives it to the variant key `rifle10`.
   over this engine, as `LorFishInfinite` is over infinite chess's: negamax
   with alpha-beta, a capture search of shots, killer moves, the pruned root,
   the jitter and the temperature (no `humanPick`). A king gone or no move
-  left scores as mate. Its evaluation: material, pawns by their advance
+  left scores as mate. Its evaluation: material (a damaged unit at 0.7 of
+  its value), pawns by their advance
   (more when passed), jeeps and artillery nearer the middle (the heavy tank
   counts 800, not a queen's 950), and the king's ranks and files left open
   to enemy tanks (they shoot four squares), its shelter, enemy
@@ -400,7 +434,13 @@ throughout; `engines.js` gives it to the variant key `rifle10`.
   Beginner 16.5/20, Intermediate Casual 13.5/20 and Advanced Intermediate
   9/10. After, a short check (depths without jitter) kept the order: depth 2
   beat depth 1 10/10, 3 beat 2 19.5/24, 4 beat 3 3/4 (with the tank's four
-  squares).
+  squares); with damage, 7/10, 15/16 and 4/6, with a damaging shot about
+  every 2 games; with barricades in the random setups, 12/12, 15.5/16 and
+  11/18 (LorFish never shoots one down: it is worth nothing to it); with
+  infantry stepping aside, 10/12, 14.5/16 and 18.5/32: depth 4's edge over
+  3 is thin now, and worth a longer run. With the rifle's two squares,
+  10.5/12, 15/16 and 11.5/20; depth 4 averages 0.22 s a move, its slowest
+  2.9 s.
 - Casual, no handicap, no review. No material badges (the armies differ by
   design) and no move badges (they replay an 8x8 board): its games earn the
   record's feats and the stats. Win badge: `rifle10_wins`, "Field Marshal".

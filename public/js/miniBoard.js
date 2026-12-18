@@ -20,8 +20,8 @@ window.MiniBoard = (function () {
   function pieceSrc(ch, variant) {
     const color = ch === ch.toUpperCase() ? "w" : "b";
     const type = ch.toLowerCase();
-    // Duck Chess's duck, written "*" in its FEN.
-    if (ch === "*") return "/assets/duck.svg";
+    // Duck Chess's duck, written "*" in its FEN; in WWII Chess, a barricade.
+    if (ch === "*") return (window.variantPieceUrl && variantPieceUrl(variant, "n", "x")) || "/assets/duck.svg";
     if (!PIECE_FILES[type]) return null;
     const own = window.variantPieceUrl && variantPieceUrl(variant, color, type);
     if (own) return own;
