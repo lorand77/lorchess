@@ -391,7 +391,7 @@ throughout; `engines.js` gives it to the variant key `rifle10`.
   squares).
 - Casual, no handicap, no review. No material badges (the armies differ by
   design) and no move badges (they replay an 8x8 board): its games earn the
-  record's feats and the stats. Win badge: `rifle10_wins`, "Long Range".
+  record's feats and the stats. Win badge: `rifle10_wins`, "Field Marshal".
 
 **Gambling Madness** is ours: ordinary chess, but each turn the side to move is
 dealt a piece type at random and may move only a piece of that type (castling

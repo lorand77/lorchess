@@ -128,7 +128,7 @@ const ACHIEVEMENTS = [
     desc: "Win {n} Shatranj games.", tiers: [1, 10, 50] },
   { key: "rifle_wins", name: "Marksman", icon: "🏹", group: "formats",
     desc: "Win {n} Rifle Chess games.", tiers: [1, 10, 50] },
-  { key: "rifle10_wins", name: "Long Range", icon: "🔭", group: "formats",
+  { key: "rifle10_wins", name: "Field Marshal", icon: "🎖️", group: "formats",
     desc: "Win {n} WWII Chess games.", tiers: [1, 10, 50] },
   { key: "bughouse_wins", name: "Tag Team", icon: "🤝", group: "formats",
     desc: "Win {n} Bughouse games.", tiers: [1, 10, 50] },
