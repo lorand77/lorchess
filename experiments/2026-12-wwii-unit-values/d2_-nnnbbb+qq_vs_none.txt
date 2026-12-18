@@ -1,0 +1,4 @@
+-nnnbbb+qq vs none: 300 games at depth 2, seed 1
+-nnnbbb+qq: +216 =3 -81, score 72.5% (95%: 67.5%–77.5%)
+Elo 168 (95%: 127 to 215)
+average 69 plies, 0 stopped at 300, 0.81 s per game

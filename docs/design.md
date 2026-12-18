@@ -322,8 +322,8 @@ throughout; `engines.js` gives it to the variant key `rifle10`.
   text to the engine's own reader (`moveFromText`, as four-player chess has),
   and `parseUci(text, 10)` reads one without an engine (the seasonal
   "blossom" count).
-- **The army.** Bought on 47 points (pawn 1, knight and bishop 3, rook 5,
-  queen 9; the king free): the usual army here, ten pawns, three knights,
+- **The army.** Bought on 53 points (pawn 1, knight and bishop 3, rook 5,
+  queen 15; the king free): the usual army here, ten pawns, three knights,
   three bishops, two rooks and a queen (`rnbnqkbnbr` behind the pawns),
   costs exactly that. A setup is the three nearest ranks, 30 characters, the
   back rank first, files a to j (`Rifle10.setupError`: one king, the cost
@@ -335,8 +335,8 @@ throughout; `engines.js` gives it to the variant key `rifle10`.
   Elemental Chess's drafts. The server and the pages ask
   `setupRules(variant)` in `engines.js` for a variant's setup rules, so they
   need not know which engine holds them. The page's setup board is Hidden
-  Fortress's palette with a king for the flag and no mines ("Army: 45 of 47
-  points · HQ ✓").
+  Fortress's palette with a king for the flag and no mines, at the
+  variant's prices (`Rifle10.COST`; "Army: 51 of 53 points · HQ ✓").
 - **The WWII army.** The pieces are WWII units (`Rifle10.UNIT_NAMES`): the
   king the HQ, the queen a heavy tank, a rook a tank, a bishop an artillery
   gun, a knight a jeep, a pawn infantry: all ground forces. Moves are
@@ -390,8 +390,18 @@ throughout; `engines.js` gives it to the variant key `rifle10`.
     random setup buys two, one army in five, for two infantry, and puts
     them on the front rank; LorFish counts one beside its HQ as shelter.
 
-  The prices stay chess's (artillery 3, tank 5, heavy tank 9), so the usual
-  army still costs 47; whether they suit the new moves is untested. These rules came
+  The prices are chess's but for the heavy tank, 15 rather than 9, and the
+  budget went from 47 to 53 with it, so the usual army still costs exactly
+  the budget. LorFish's self-play ([experiments/2026-12-wwii-unit-values](../experiments/2026-12-wwii-unit-values/README.md))
+  found the heavy tank decided the game: four games in five ended with one
+  taking the HQ, a side without it scored 6%, and at 9 points an army of
+  five beat the usual one 95% of the time (90% at depth 3). At 15, a
+  second heavy tank in place of three jeeps and two artillery scores about
+  50% at depth 3; at depth 2, where LorFish plays little but the heavy
+  tank, buying more of them still pays. The other prices are untested
+  beyond that: a tank, a jeep, an artillery and three infantry each cost
+  about 50 Elo at depth 3, too close to tell apart. One random army buys two
+  heavy tanks. These rules came
   in place, a day after the variant was added, so a game played under the
   first rules may not replay. The words a player reads say the units: the
   setup palette ("Tank 5", "Barricade 1"), the setup errors, the status line and the result

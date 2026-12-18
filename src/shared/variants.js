@@ -161,7 +161,8 @@ const VARIANTS = [
   { key: 'rifle', label: 'Rifle Chess', standardSetup: true, reviewable: false, rateable: false,
     materialBadges: true, moveBadges: true, bot: true },
   // Ours: Rifle Chess on a 10x10 board, in its own engine (rifle10.js), with
-  // Hidden Fortress's army bought on points (47 here, the usual army's price)
+  // Hidden Fortress's army bought on points (53 here, the usual army's price;
+  // its own prices, the heavy tank 15)
   // and Hidden Armies' rules: shooting the king wins, no check, no castling,
   // no en passant, no move loses. Each side sets up in secret (`freeSetup`),
   // then both armies are on show. The armies differ by design (no material

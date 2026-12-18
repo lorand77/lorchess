@@ -1,0 +1,4 @@
+-ppp vs none: 120 games at depth 3, seed 1
+-ppp: +38 =26 -56, score 42.5% (95%: 34.7%–50.3%)
+Elo -53 (95%: -110 to 2)
+average 149 plies, 7 stopped at 300, 14.94 s per game

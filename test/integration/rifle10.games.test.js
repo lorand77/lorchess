@@ -53,7 +53,7 @@ describe("a WWII Chess game", () => {
 
   test("a setup is checked against the budget and the rules, and sent once", async () => {
     const submit = (s, setup) => emitAck(s, "setup:submit", { gameId: g.gameId, setup });
-    assert.match((await submit(g.white, "qqqqqkqqqq" + ".".repeat(20))).error, /more than 47 points/);
+    assert.match((await submit(g.white, "qqqqqkqqqq" + ".".repeat(20))).error, /more than 53 points/);
     assert.match((await submit(g.white, "p....k...." + ".".repeat(20))).error, /back rank/);
     assert.match((await submit(g.white, "rnbqkbnrpppppppp........")).error, /30 squares/);
     assert.match((await submit(g.white, ".".repeat(30))).error, /Place your HQ/);

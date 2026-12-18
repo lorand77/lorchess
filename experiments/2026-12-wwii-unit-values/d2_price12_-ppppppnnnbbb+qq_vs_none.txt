@@ -1,0 +1,4 @@
+-ppppppnnnbbb+qq vs none: 300 games at depth 2, seed 1, heavy tank 12, budget 50
+-ppppppnnnbbb+qq: +255 =1 -44, score 85.2% (95%: 81.2%–89.2%)
+Elo 304 (95%: 254 to 366)
+average 56 plies, 0 stopped at 300, 1.39 s per game

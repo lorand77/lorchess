@@ -6,7 +6,7 @@
 // castling, no check; artillery steps and shoots from afar over pieces, the
 // heavy tank goes three squares, a light gun only damages a tank, a second
 // hit destroys it), how a game ends (a king shot, no move left, the
-// draws), the setups bought on 47 points, the stored notation, and a search
+// draws), the setups bought on 53 points, the stored notation, and a search
 // that shoots a king it can and keeps its own.
 
 const { describe, test } = require("node:test");
@@ -346,7 +346,8 @@ describe("setups", () => {
   test("the usual army costs the whole budget and opens the game", () => {
     assert.equal(rules.standardSetup(), "rnbnqkbnbrpppppppppp..........");
     assert.equal(Rifle10.setupCost(rules.standardSetup()), Rifle10.BUDGET);
-    assert.equal(Rifle10.BUDGET, 47);
+    assert.equal(Rifle10.BUDGET, 53);
+    assert.equal(Rifle10.COST.q, 15, "the heavy tank costs more than chess's queen");
     assert.equal(rules.setupError(rules.standardSetup()), null);
     assert.equal(rules.setupFen(rules.standardSetup(), rules.standardSetup()), START);
   });
@@ -359,17 +360,17 @@ describe("setups", () => {
     assert.match(err(".".repeat(30)), /Place your HQ/);
     assert.match(err("kk" + ".".repeat(28)), /Place your HQ/);
     assert.match(err("k" + ".".repeat(29)), /besides the HQ/);
-    assert.match(err("qqqqqkq..." + ".".repeat(20)), /more than 47/);
+    assert.match(err("qqqqqkq..." + ".".repeat(20)), /more than 53/);
     assert.match(err("p....k...." + ".".repeat(20)), /No infantry .* back rank/);
-    assert.equal(err("....k....." + "q".repeat(5) + ".".repeat(15)), null, "five queens: 45 points");
-    assert.equal(err("....k....." + "q".repeat(5) + "**" + ".".repeat(13)), null, "and two barricades: 47");
-    assert.match(err("....k....." + "q".repeat(5) + "***" + ".".repeat(12)), /more than 47/);
+    assert.equal(err("...qkqq..." + "p".repeat(6) + ".".repeat(14)), null, "three heavy tanks and six infantry: 51");
+    assert.equal(err("...qkqq..." + "p".repeat(6) + "**" + ".".repeat(12)), null, "and two barricades: 53");
+    assert.match(err("...qkqq..." + "p".repeat(6) + "***" + ".".repeat(11)), /more than 53/);
     assert.match(err("....k....." + "p".repeat(10) + "*****" + ".".repeat(5)), /4 barricades at most/);
   });
 
   test("barricades: bought at setup, no one's, written * in a FEN", () => {
     const w = "rnbnqkbnbr" + "ppppp.pppp" + "..*.......";
-    assert.equal(Rifle10.setupCost(w), 47);
+    assert.equal(Rifle10.setupCost(w), 53);
     const fen = Rifle10.setupFen(w, Rifle10.standardSetup());
     assert.equal(fen, "rnbnqkbnbr/pppppppppp/10/10/10/10/10/2*7/PPPPP1PPPP/RNBNQKBNBR w - - 0 1");
     assert.ok(Rifle10.isSetupFen(fen));

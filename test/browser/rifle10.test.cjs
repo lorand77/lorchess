@@ -2,7 +2,7 @@
 
 // WWII Chess on the game page, against LorFish: a board ten squares
 // across, the setup board with the palette (buy, place, remove), the king and
-// the running cost against 47 points; Ready starts the game with both armies
+// the running cost against 53 points; Ready starts the game with both armies
 // on show, and a shot leaves the shooter where it stands. The replay draws
 // the same 10x10 board.
 const { test, before, after } = require("node:test");
@@ -32,21 +32,21 @@ test("buy and place an army on the 10x10 board, then play LorFish in the open", 
   await page.locator("#setupPalette").waitFor();
   assert.equal(await page.locator("#board .square").count(), 100);
   assert.equal(await page.locator("#board.ten").count(), 1);
-  assert.match(await budget(page), /47 of 47 points · HQ ✓/);
+  assert.match(await budget(page), /53 of 53 points · HQ ✓/);
   assert.equal(await page.locator('#setupPalette button[data-tool="*"]').count(), 0, "no mines here");
   assert.equal(await square(page, "f1").locator("img.piece").getAttribute("alt"), "wk");
 
-  // A rook (5) off, a knight (3) on: 45.
+  // A rook (5) off, a knight (3) on: 51.
   await page.locator('#setupPalette button[data-tool="."]').click();
   await square(page, "j1").click();
-  assert.match(await budget(page), /42 of 47/);
+  assert.match(await budget(page), /48 of 53/);
   await page.locator('#setupPalette button[data-tool="n"]').click();
   await square(page, "j1").click();
-  assert.match(await budget(page), /45 of 47/);
+  assert.match(await budget(page), /51 of 53/);
   // A queen more is over the budget: Ready is off until it goes.
   await page.locator('#setupPalette button[data-tool="q"]').click();
   await square(page, "d3").click();
-  assert.match(await page.locator("#setupError").textContent(), /more than 47/);
+  assert.match(await page.locator("#setupError").textContent(), /more than 53/);
   assert.equal(await page.locator("#setupReadyBtn").isDisabled(), true);
   await page.locator('#setupPalette button[data-tool="."]').click();
   await square(page, "d3").click();

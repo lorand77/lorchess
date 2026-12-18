@@ -1,0 +1,4 @@
+-n vs none: 120 games at depth 3, seed 1
+-n: +40 =18 -62, score 40.8% (95%: 32.8%–48.9%)
+Elo -64 (95%: -125 to -8)
+average 157 plies, 8 stopped at 300, 15.66 s per game

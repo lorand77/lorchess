@@ -1,0 +1,4 @@
+-q vs -rrr: 300 games at depth 2, seed 1
+-q: +43 =4 -253, score 15.0% (95%: 11.0%–19.0%)
+Elo -301 (95%: -363 to -252)
+average 106 plies, 2 stopped at 300, 1.72 s per game

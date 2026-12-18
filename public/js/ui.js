@@ -1447,7 +1447,7 @@ function doHumanMove(move, opts) {
 // Hidden Fortress sets up the same way, plus a palette to buy pieces with
 // (a type, the flag "k", a mine "*", or "." to clear) on its 39 points.
 // WWII Chess the same again, on its board ten files wide: the draft
-// is its three nearest ranks, 30 squares, bought on 47 points with a king
+// is its three nearest ranks, 30 squares, bought on 53 points with a king
 // (setupRules has its rules).
 let setupMode = null;   // { draft, picked: index or null, tool, ai, sent, ready: { w, b }, endsAt }
 let setupSend = null;   // (draft) => void: sends it to the server (initPvp sets it)
@@ -1515,7 +1515,7 @@ function renderSetupPanel() {
     : fortress
       ? 'Buy your army on 39 points and place it, your flag and two mines on your three nearest ranks — no pawn on the back rank.'
       : ten
-        ? 'Buy your army on 47 points and place it with your HQ on your three nearest ranks — no infantry on the back rank, and up to four barricades. Both armies are shown once you are both ready.'
+        ? `Buy your army on ${Rifle10.BUDGET} points and place it with your HQ on your three nearest ranks — no infantry on the back rank, and up to four barricades. Both armies are shown once you are both ready.`
         : 'Arrange your sixteen pieces on your three nearest ranks — no pawn on the back rank.';
   document.getElementById('setupText').textContent = spectating
     ? (draft ? 'Each player picks their abilities in secret.' : 'Each player arranges their army in secret.')
@@ -1536,9 +1536,10 @@ function renderSetupPanel() {
 // Hidden Fortress: the palette (each piece with its price, the flag, a mine,
 // and Remove) and what the army costs so far. A tool picked is placed with a
 // click on a square; picked again, it is put down, and clicks swap again.
-// WWII Chess buys the same pieces, with a king and no mines, on 47,
-// each named for the WWII unit it is (Rifle10.UNIT_NAMES): "Tank 5"; and
-// barricades ("*", as a mine is here) at a point each.
+// WWII Chess buys the same pieces, with a king and no mines, on 53, at its
+// own prices (Rifle10.COST: the heavy tank costs 15), each named for the
+// WWII unit it is (Rifle10.UNIT_NAMES): "Tank 5"; and barricades ("*", as a
+// mine is here) at a point each.
 const PALETTE = [['p', 1], ['n', 3], ['b', 3], ['r', 5], ['q', 9], ['k', 0], ['*', 0], ['.', 0]];
 function renderSetupPalette(on) {
   const ten = gameVariant === 'rifle10';
@@ -1549,7 +1550,7 @@ function renderSetupPalette(on) {
   if (!on) return;
   box.innerHTML = '';
   for (const [t, cost] of PALETTE) {
-    const price = ten && t === '*' ? Rifle10.COST['*'] : cost;
+    const price = ten && t in Rifle10.COST ? Rifle10.COST[t] : cost;
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.tool = t;

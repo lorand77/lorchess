@@ -13,9 +13,11 @@
 //     last rank (to a queen, rook, bishop or knight). A side with no legal
 //     move has lost ("out of moves"). Threefold repetition, fifty moves
 //     without a pawn move or a shot, and two bare kings draw.
-//   - Each player buys an army on 47 points (pawn 1, knight and bishop 3,
-//     rook 5, queen 9; the king is free), which is what the usual army here
+//   - Each player buys an army on 53 points (pawn 1, knight and bishop 3,
+//     rook 5, queen 15; the king is free), which is what the usual army here
 //     costs: ten pawns, three knights, three bishops, two rooks and a queen.
+//     The queen, a heavy tank, costs 15 rather than chess's 9: at 9, armies
+//     of heavy tanks beat the usual one (experiments/2026-12-wwii-unit-values).
 //     It goes anywhere on the player's three nearest ranks, no pawn on the
 //     back rank. A setup is those 30 squares, the back rank first, files a
 //     to j: a type, or "." for empty. The players set up in secret (the
@@ -63,9 +65,10 @@ const Rifle10 = (function () {
   const FILES = 'abcdefghij';
   const PROMOTIONS = ['q', 'r', 'b', 'n'];
   // What each piece costs an army, and what an army may cost in all: the
-  // usual one's price (STANDARD_SETUP). The king is free.
-  const COST = { p: 1, n: 3, b: 3, r: 5, q: 9, '*': 1 };
-  const BUDGET = 47;
+  // usual one's price (STANDARD_SETUP). The king is free. The heavy tank
+  // costs 15, not chess's 9: at 9 the cheapest way to win was to buy five.
+  const COST = { p: 1, n: 3, b: 3, r: 5, q: 15, '*': 1 };
+  const BUDGET = 53;
   // Barricades: a point each, at most this many a side.
   const BARRICADES = 4;
   const BARRICADE = 'x';
@@ -627,11 +630,11 @@ const Rifle10 = (function () {
   // The armies a random setup draws from, each within the budget: the usual
   // one, and heavier or lighter mixes.
   const RANDOM_ARMIES = [
-    'ppppppppppnnnbbbrrq',   // 47: the usual army
-    'ppppppppppnnbbrrrq',    // 46: a third rook for a knight and a bishop
-    'ppppppppnbbrrqq',       // 45: two queens
-    'ppppppppppnnnnbbbrq',   // 45: minor pieces
-    'ppppppppnnnbbbrrq**',   // 47: two infantry for two barricades
+    'ppppppppppnnnbbbrrq',   // 53: the usual army
+    'ppppppppppnnbbrrrq',    // 52: a third rook for a knight and a bishop
+    'ppppppppppbrrqq',       // 53: two queens, for three knights and two bishops
+    'ppppppppppnnnnbbbrq',   // 51: minor pieces
+    'ppppppppnnnbbbrrq**',   // 53: two infantry for two barricades
   ];
 
   // What each piece is called in this game, by its letter.

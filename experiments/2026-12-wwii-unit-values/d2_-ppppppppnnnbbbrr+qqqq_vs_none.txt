@@ -1,0 +1,4 @@
+-ppppppppnnnbbbrr+qqqq vs none: 300 games at depth 2, seed 1
+-ppppppppnnnbbbrr+qqqq: +285 =1 -14, score 95.2% (95%: 92.8%–97.6%)
+Elo 518 (95%: 443 to 642)
+average 47 plies, 0 stopped at 300, 0.64 s per game
