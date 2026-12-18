@@ -34,8 +34,9 @@
 //     (TANK_RANGE). The heavy tank (the queen) shoots as a queen, at most
 //     three squares (HEAVY_RANGE), and is slow: it moves at most two
 //     (HEAVY_MOVE). Fast, it raided the HQ and decided the game.
-//   - Infantry (the pawn) shoots diagonally forward up to two squares
-//     (RIFLE_RANGE), the nearer one empty for the further shot. It may also
+//   - Infantry (the pawn) shoots forward up to two squares (RIFLE_RANGE),
+//     straight ahead or diagonally, the nearer one empty for the further
+//     shot: an enemy in front is shot, not just blocked by. It may also
 //     step one square left or right, onto an empty square: never back. Only a step forward, or a shot, starts the
 //     fifty-move count again, so stepping to and fro can't stretch a game.
 //   - Tanks and the heavy tank are armoured. A shot from a tank, heavy tank
@@ -279,9 +280,10 @@ const Rifle10 = (function () {
           for (const df of [-1, 1]) {
             if (inBoard(f + df, r) && !this.squares[sqIdx(f + df, r)]) add(sqIdx(f + df, r), false);
           }
-          // Shots diagonally forward, as far as the first thing in the way.
-          // One onto the last rank leaves the pawn where it is: no promotion.
-          for (const df of [-1, 1]) {
+          // Shots forward, straight ahead or diagonally, as far as the first
+          // thing in the way. One onto the last rank leaves the pawn where it
+          // is: no promotion.
+          for (const df of [-1, 0, 1]) {
             for (let d = 1; d <= RIFLE_RANGE; d++) {
               if (!inBoard(f + d * df, r + d * dir)) break;
               const q = this.squares[sqIdx(f + d * df, r + d * dir)];
@@ -453,10 +455,11 @@ const Rifle10 = (function () {
       switch (p.t) {
         case 'p': {
           const dir = p.c === W ? 1 : -1;
-          add(f, r + dir);
-          if (r === (p.c === W ? 1 : N - 2)) add(f, r + 2 * dir);
+          // Straight ahead (a step, two from its own rank, or a shot) and the
+          // diagonal shots.
           for (let d = 1; d <= RIFLE_RANGE; d++) {
             add(f - d, r + d * dir);
+            add(f, r + d * dir);
             add(f + d, r + d * dir);
           }
           add(f - 1, r);

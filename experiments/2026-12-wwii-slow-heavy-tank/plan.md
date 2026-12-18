@@ -23,7 +23,7 @@ in parallel:
   (`-ppppppnnnbbb+qq`).
 - At 15, depth 2, 300 games: two heavy tanks (`-nnnbb+q`, 61.7% when fast).
 - `node ../2026-12-wwii-unit-values/why.js --games 30 --depth 3` →
-  `why-d3.txt`: how games end now (23 of 30 by a heavy tank when fast).
+  `why-d3.txt`: how games end now (22 of 30 by a heavy tank when fast).
 
 Files: `d<depth>_price<P>_<mine>_vs_none.txt`.
 

@@ -1,0 +1,4 @@
+-ppp vs none: 100 games at depth 3, seed 1, heavy tank 15, budget 53
+-ppp: +31 =21 -48, score 41.5% (95%: 33.0%–50.0%)
+Elo -60 (95%: -123 to 0)
+average 209 plies, 15 stopped at 300, 22.78 s per game

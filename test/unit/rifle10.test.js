@@ -90,7 +90,7 @@ describe("moves", () => {
     assert.equal(c.fen(), "4k5/10/3q6/10/10/10/3R6/10/10/4K5 w - - 5 20");
   });
 
-  test("a pawn shoots diagonally forward and stays; it can't shoot straight ahead", () => {
+  test("a pawn shoots diagonally forward and stays", () => {
     const c = at("4k5/10/10/10/10/10/3p1p4/4P5/10/4K5 w - - 0 1");
     assert.deepEqual(sans(c).filter((s) => s.includes("x")), ["exd4", "exf4"]);
     play(c, "e3d4");
@@ -121,6 +121,28 @@ describe("moves", () => {
     assert.equal(far.findMove("e3", "b6"), null, "not three squares");
     const tank = at("4k5/10/10/10/10/2r7/10/4P5/10/4K5 w - - 0 1");
     assert.ok(tank.findMove("e3", "c5").damage, "a tank two away is only damaged");
+  });
+
+  test("infantry shoots straight ahead too, two squares, the nearer one empty", () => {
+    // White's infantry on e3, Black's jeep right before it on e4.
+    const c = at("4k5/10/10/10/10/10/4n5/4P5/10/4K5 w - - 0 1");
+    assert.equal(c.findMove("e3", "e4").capture, true, "an enemy in front is shot");
+    assert.equal(c.moveToSan(c.findMove("e3", "e4")), "exe4");
+    assert.ok(c.moveFromText("e3e4").capture, "stored as e3e4, and read back as a shot");
+    play(c, "e3e4");
+    assert.equal(c.squares[sq("e3")].t, "p", "the shooter stayed on e3");
+    assert.equal(c.squares[sq("e4")], null);
+    // Two away over an empty square; not past its own jeep; not three away.
+    const far = at("4k5/10/10/10/10/4n5/10/4P5/10/4K5 w - - 0 1");
+    assert.ok(far.findMove("e3", "e5").capture);
+    const behind = at("4k5/10/10/10/10/4n5/4N5/4P5/10/4K5 w - - 0 1");
+    assert.equal(behind.findMove("e3", "e5"), null, "its own jeep is in the way");
+    const three = at("4k5/10/10/10/4n5/10/10/4P5/10/4K5 w - - 0 1");
+    assert.equal(three.findMove("e3", "e6"), null, "three is out of range");
+    // Two infantry face to face: whoever moves first shoots.
+    const face = at("4k5/10/10/10/10/4p5/4P5/10/10/4K5 b - - 0 1");
+    assert.ok(face.findMove("e5", "e4").capture);
+    assert.ok(Rifle10.prototype.premoveTargets.call(far, sq("e3")).includes(sq("e5")), "a premove may aim two ahead");
   });
 
   test("infantry steps aside, onto an empty square, never back; only a step forward restarts the count", () => {

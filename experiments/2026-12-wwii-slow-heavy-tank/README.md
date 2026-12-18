@@ -14,8 +14,8 @@ worth more than its price, and can the price come back down? The plan is in
 - **Buying several still pays, so the price stays at 15.** At 9 and at 12,
   armies of heavy tanks still beat the usual army by 68–88%. At 15, two and
   three score 58.5% and 50%, about even.
-- **It still ends most games.** A heavy tank took the HQ in 21 of 30 games,
-  against 23 when fast. The games run longer, too.
+- **It still ends most games.** A heavy tank took the HQ in 19 of 30 games,
+  against 22 when fast. The games run longer, too.
 
 ## Method
 
@@ -49,7 +49,7 @@ against 61.7% when fast: at that depth LorFish still plays little but them.
 
 How games end ([why.js](../2026-12-wwii-unit-values/why.js), the usual army on
 both sides, depth 3, 30 games, [why-d3.txt](why-d3.txt)):
-- **24** ended with an HQ captured: **21** by a heavy tank, against 23 when
+- **24** ended with an HQ captured: **19** by a heavy tank, against 22 when
   fast.
 - **6** were draws: 4 at the 300-ply cap and 2 by threefold repetition.
 - The winner was ahead on material at the end in 21 of 24.

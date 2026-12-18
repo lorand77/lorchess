@@ -343,9 +343,13 @@ throughout; `engines.js` gives it to the variant key `rifle10`.
   written with chess's letters and the engine's keys (`"king captured"`)
   stay. Four units move unlike their piece, so that each fights as it
   would on a battlefield:
-  - *Infantry* shoots diagonally forward up to two squares
-    (`RIFLE_RANGE`), the nearer one empty for the further shot: a rifle's
-    reach, so infantry threatens without having to close in. It may also
+  - *Infantry* shoots forward up to two squares (`RIFLE_RANGE`), straight
+    ahead or diagonally, the nearer one empty for the further shot: a
+    rifle's reach, so infantry threatens without having to close in. It
+    shot only diagonally at first, as a pawn takes; a rifleman fires where
+    he faces, so two infantry face to face are a firefight, not a locked
+    pair, and whoever moves first shoots. It still steps forward only onto
+    an empty square. It may also
     step one square left or right onto an empty
     square, never back: it can sidestep a tank's line or a barricade, and
     every advance still commits it. Only a step forward or a shot restarts

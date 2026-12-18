@@ -10,7 +10,7 @@ each unit worth now? The plan, and the order the runs were made in, are in
 
 **Answer.** The prices are wrong in one place that matters: the heavy tank.
 One heavy tank outweighs three tanks (15 points), and the game turns on it.
-In 30 games at each depth, 24 (depth 2) and 23 (depth 3) ended with a heavy
+In 30 games at each depth, 24 (depth 2) and 22 (depth 3) ended with a heavy
 tank taking the HQ. With no cap on how many a setup may buy, five heavy
 tanks and two infantry (47 points) beat the usual army 95% of the time at
 depth 2 and 90.5% at depth 3. Buying heavy tanks is the winning strategy.
@@ -78,7 +78,7 @@ each, in [why-d2.txt](why-d2.txt) and [why-d3.txt](why-d3.txt)):
   - The winner was ahead on material at the end in 23 of 30.
 - **Depth 3:**
   - Games ran longer, mostly 120 to 230 plies.
-  - 26 ended with an HQ captured, 23 of those by a heavy tank. 3 reached the
+  - 26 ended with an HQ captured, 22 of those by a heavy tank. 3 reached the
     300-ply cap and 1 ended by threefold repetition.
   - The winner was ahead on material in 25 of 26.
 
