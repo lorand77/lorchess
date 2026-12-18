@@ -612,7 +612,8 @@ function resetSoundState() {
 const reducedMotion = window.matchMedia
   && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 // { start, pieces: [{from, to}], captured: {sq, piece} | null, dropped: sq | undefined,
-//   shot: {from, to} | undefined }
+//   shot: {from, to, by?, damage?} | undefined } (`by`, WWII Chess: the
+//   shooter's type, which says how the shot looks)
 let moveAnim = null;
 
 // A move made by dragging needs no slide: the user carried the piece there
@@ -632,12 +633,16 @@ function planMoveAnimation(move) {
   if (chess.isRifle && (move.capture || move.enpassant)) {
     if (reducedMotion) { moveAnim = null; return; }
     const capSq = move.enpassant ? sqIdx(fileOf(move.to), rankOf(move.from)) : move.to;
-    const capPiece = chess.squares[capSq];
+    // WWII Chess: a shot that only damages leaves its target standing.
+    const capPiece = move.damage ? null : chess.squares[capSq];
+    const shooter = chess.squares[move.from];
     moveAnim = {
       start: performance.now(),
       pieces: [],
       captured: capPiece ? { sq: capSq, piece: capPiece } : null,
-      shot: { from: move.from, to: capSq },
+      shot: chess.isRifle10 && shooter
+        ? { from: move.from, to: capSq, by: shooter.t, damage: !!move.damage }
+        : { from: move.from, to: capSq },
     };
     return;
   }

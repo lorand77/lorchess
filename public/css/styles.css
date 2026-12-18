@@ -517,6 +517,20 @@ html[data-piece-set="lorchess"] .mini-square img { width: 100%; height: 100%; }
 .square.animating { z-index: 1; }
 /* Fading copy of a captured piece, shown under the arriving capturer. */
 .square img.ghost { position: absolute; }
+/* WWII Chess: a shot as its unit fires it (gridBoardView.js animateWarShot):
+   a flash at the gun, a tracer or an arcing shell, a burst and smoke. */
+.war-fx { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 4; border-radius: 50%; }
+.war-flash { background: radial-gradient(circle, #fffbe0 0 20%, #ffc640 45%, rgba(255, 140, 20, 0) 70%); }
+.war-tracer {
+  height: 2px; margin-top: -1px; border-radius: 2px; transform-origin: 0 50%;
+  background: linear-gradient(90deg, rgba(255, 210, 90, 0), #ffe27a 70%, #fff7d6);
+  box-shadow: 0 0 4px #ffc640;
+}
+.war-tracer.heavy { height: 4px; margin-top: -2px; }
+.war-shell { background: #2d2a22; box-shadow: 0 0 0 1.5px #f2dc9e, 0 0 8px 2px rgba(255, 190, 80, 0.9); }
+.war-shadow { background: rgba(20, 18, 10, 0.8); filter: blur(1px); }
+.war-blast { background: radial-gradient(circle, #fff3c0 0 15%, #ffae3a 35%, #e0521c 55%, rgba(160, 40, 10, 0) 72%); }
+.war-smoke { background: radial-gradient(circle, rgba(80, 78, 72, 0.85) 0 30%, rgba(80, 78, 72, 0) 70%); }
 /* Rifle Chess: the line of a shot, from the shooter's centre to its target's. */
 .shot-line {
   position: absolute;

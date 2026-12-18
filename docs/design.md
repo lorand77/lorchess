@@ -370,6 +370,18 @@ throughout; `engines.js` gives it to the variant key `rifle10`.
   replay draws the same, and the lobby's thumbnails read a 10-rank FEN
   (`.mini-board.ten`), all with the class `wwii` for its look. Premoves go where the piece could reach on an empty
   board (`Rifle10.premoveTargets`).
+- **Shots on the page.** A shot is drawn as the unit that fired it would
+  fire (`animateWarShot` in `gridBoardView.js`; ui.js passes the shooter's
+  type as the animation's `shot.by`): a flash at the gun, then a tracer
+  (infantry), a burst of three (a jeep or the HQ), a thick tracer and a
+  recoil (a tank or the heavy tank), or a shell lobbed in an arc over what
+  is between (artillery, which fires over pieces: a straight line would say
+  otherwise); then a burst of fire and smoke where it lands, and what it
+  destroyed darkens and shakes before it goes, or what it damaged shakes
+  and stays. The flight takes longer the further the shot goes, the whole
+  about 0.45 s for three or four squares; other moves still slide in
+  0.2 s. Rifle Chess keeps its plain line, and reduced motion still shows
+  no animation. The replay page doesn't animate moves, so neither shots.
 - **LorFish** (`src/shared/lorfish10.js`, `LorFish10`) is LorFish's search
   over this engine, as `LorFishInfinite` is over infinite chess's: negamax
   with alpha-beta, a capture search of shots, killer moves, the pruned root,
