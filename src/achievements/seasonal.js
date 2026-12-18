@@ -5,13 +5,15 @@
 // on (SEASONS, by UTC date), and are only shown then until earned. A game
 // counts by the day it finished; a puzzle by the day it was solved.
 //
-// Each can be earned once a season, its tier the years it was earned in:
-// the first season Bronze, a second Silver, a third Gold. Whether this
-// season has counted already is read off when it was last earned (the
-// award's earned_at, which moves with every new tier), so nothing more is
-// stored. The checks are below, one per key; the service calls onGame after
-// every game and onPuzzle after every solve, and gets back what is newly
-// earned, as from any achievement.
+// Each has three amounts, its tiers (Bronze, Silver, Gold), all to be reached
+// within one season: 5, 15 or 30 bullet wins this summer. A tier reached is
+// kept, and a later season may reach a higher one. Some are an amount over
+// the season, read off the games and puzzles (AMOUNTS: wins in a row, games,
+// bullet wins, days, captures, puzzles); the rest are a feat in one game
+// (FEATS), and each game that does it is kept (season_hits, by game, so a
+// game evaluated again counts once) to count how many did this season. The
+// service calls onGame after every game and onPuzzle after every solve, and
+// gets back what is newly earned, as from any achievement.
 
 const queries = require("../db/queries");
 const { ACHIEVEMENTS, BY_KEY, seasonWindow } = require("../shared/achievements");
@@ -23,19 +25,12 @@ const range = (w) => ({ from: `${w.start} 00:00:00`, to: `${w.end} 23:59:59` });
 // One game's challenges, for player `ctx.me`. `ctx`: { userId, game, won,
 // me ('w'/'b', or null in a four-player game), analysis (the replayed game,
 // or null), startBalance, window }.
-const CHECKS = {
-  snowball: (c) => {
-    if (!c.won) return false;
-    // The last three up to this one, by when they ended (the backfill
-    // evaluates old games after newer ones exist).
-    const last = queries.seasonLastGames.all({ me: c.userId, n: 3, at: c.game.finished_at });
-    const won = (g) => (g.result === "1-0" && g.white_id === c.userId) || (g.result === "0-1" && g.black_id === c.userId);
-    return last.length === 3 && last.every((g) => won(g) && g.finished_at >= range(c.window).from);
-  },
+
+// Did this game do the feat?
+const FEATS = {
   deep_freeze: (c) => c.won && c.game.variant === "elemental" &&
     c.moves().filter((m) => m.by_user === c.userId && /\/i/.test(m.uci)).length >= 2,
   under_the_tree: (c) => c.won,
-  countdown: (c) => queries.seasonGames.get({ me: c.userId, ...range(c.window) }).n >= 12,
   blossom: (c) => c.moves().filter((m) => {
     // (WWII Chess writes its moves on a board 10 files wide.)
     const p = m.by_user === c.userId ? parseUci(m.uci, c.game.variant === "rifle10" ? 10 : 8) : null;
@@ -49,16 +44,12 @@ const CHECKS = {
   },
   pi_day: (c) => c.won && [31, 41].includes(Math.ceil(c.moves().length / 2)),
   fools_gold: (c) => c.won && ["antichess", "gambling", "duck"].includes(c.game.variant),
-  heatwave: (c) => queries.seasonWins.all({ me: c.userId, ...range(c.window) })
-    .filter((g) => g.initial_ms != null && speedOf(g.initial_ms, g.increment_ms) === "bullet").length >= 5,
-  long_days: (c) => queries.seasonGames.get({ me: c.userId, ...range(c.window) }).days >= 30,
   chess_day: (c) => {
     if (c.game.mode !== "pvp" || !c.me) return false;
     const opp = c.me === "w" ? c.game.black_id : c.game.white_id;
     const f = opp == null ? null : queries.findFriendship.get({ a: c.userId, b: opp });
     return !!f && f.status === "accepted";
   },
-  harvest: (c) => queries.seasonCaptures.get({ me: c.userId, ...range(c.window) }).n >= 100,
   falling_leaves: (c) => {
     if (!c.won || !c.analysis || !c.analysis.checkmate) return false;
     const last = c.analysis.plies[c.analysis.plies.length - 1];
@@ -76,27 +67,48 @@ const CHECKS = {
   },
 };
 
-// The puzzle challenges, by key: { userId, window }.
-const PUZZLE_CHECKS = {
-  beach_read: (c) => queries.seasonPuzzles.get({ me: c.userId, ...range(c.window) }).n >= 50,
+// How much of it this season, up to this game.
+const AMOUNTS = {
+  snowball: (c) => {
+    if (!c.won) return 0;
+    // The wins in a row up to this one, by when they ended (the backfill
+    // evaluates old games after newer ones exist), this winter's only.
+    const n = BY_KEY.snowball.tiers[BY_KEY.snowball.tiers.length - 1];
+    const last = queries.seasonLastGames.all({ me: c.userId, n, at: c.game.finished_at });
+    const won = (g) => (g.result === "1-0" && g.white_id === c.userId) || (g.result === "0-1" && g.black_id === c.userId);
+    let run = 0;
+    while (run < last.length && won(last[run]) && last[run].finished_at >= range(c.window).from) run++;
+    return run;
+  },
+  countdown: (c) => queries.seasonGames.get({ me: c.userId, ...range(c.window) }).n,
+  heatwave: (c) => queries.seasonWins.all({ me: c.userId, ...range(c.window) })
+    .filter((g) => g.initial_ms != null && speedOf(g.initial_ms, g.increment_ms) === "bullet").length,
+  long_days: (c) => queries.seasonGames.get({ me: c.userId, ...range(c.window) }).days,
+  harvest: (c) => queries.seasonCaptures.get({ me: c.userId, ...range(c.window) }).n,
 };
 
-// Award `key` for this season if it hasn't counted yet: one tier more than
-// before, up to the last. Last earned this season or a later one (an old game
-// evaluated again by the backfill) is counted already.
-function awardSeason(award, userId, key, window, ref) {
-  const before = queries.achievementEarned.get(userId, key);
-  if (before && before.earned_at >= range(window).from) return null;
-  return award(userId, key, Math.min((before ? before.tier : 0) + 1, BY_KEY[key].tiers.length), ref);
-}
+// The puzzle challenges' amounts, by key: { userId, window }.
+const PUZZLE_AMOUNTS = {
+  beach_read: (c) => queries.seasonPuzzles.get({ me: c.userId, ...range(c.window) }).n,
+};
 
-function run(award, checks, ctx, day, ref) {
+// Each challenge in season on `day` that `feats` or `amounts` judges: this
+// season's amount, and the tier it reaches, awarded if higher than before.
+// A feat done in this game (`ctx.game`) is kept first, then counted.
+function run(award, { feats = {}, amounts = {} }, ctx, day, ref) {
   const earned = [];
   for (const a of ACHIEVEMENTS) {
-    const check = checks[a.key];
-    const window = check && seasonWindow(a.season, day);
-    if (!window || !check({ ...ctx, window })) continue;
-    const got = awardSeason(award, ctx.userId, a.key, window, ref);
+    const feat = feats[a.key], amount = amounts[a.key];
+    const window = (feat || amount) && seasonWindow(a.season, day);
+    if (!window) continue;
+    const c = { ...ctx, window };
+    let n;
+    if (feat) {
+      if (feat(c)) queries.addSeasonHit.run({ me: ctx.userId, key: a.key, gameId: ctx.game.id, at: ref.at || `${day} 12:00:00` });
+      n = queries.countSeasonHits.get({ me: ctx.userId, key: a.key, ...range(window) }).n;
+    } else n = amount(c);
+    const tier = a.tiers.filter((t) => n >= t).length;
+    const got = tier ? award(ctx.userId, a.key, tier, ref) : null;
     if (got) earned.push(got);
   }
   return earned;
@@ -115,13 +127,13 @@ function onGame(award, { userId, game, analysis, startBalance, extra, trusted = 
   const day = (game.finished_at || new Date().toISOString()).slice(0, 10);
   // Earned when the game ended (which says, next time, whether this season
   // has counted), also when an old game is evaluated later (the backfill).
-  return run(award, CHECKS, ctx, day, { gameId: game.id, at: (extra && extra.at) || game.finished_at || null });
+  return run(award, { feats: FEATS, amounts: AMOUNTS }, ctx, day, { gameId: game.id, at: (extra && extra.at) || game.finished_at || null });
 }
 
 // After a puzzle is solved (or attempted), on `day` (default today, UTC).
 function onPuzzle(award, userId, puzzleId, day) {
   const ref = { puzzleId, at: day ? `${day} 12:00:00` : null };
-  return run(award, PUZZLE_CHECKS, { userId }, day || new Date().toISOString().slice(0, 10), ref);
+  return run(award, { amounts: PUZZLE_AMOUNTS }, { userId }, day || new Date().toISOString().slice(0, 10), ref);
 }
 
-module.exports = { onGame, onPuzzle, CHECKS, PUZZLE_CHECKS };
+module.exports = { onGame, onPuzzle, FEATS, AMOUNTS, PUZZLE_AMOUNTS };

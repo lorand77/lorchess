@@ -2884,19 +2884,26 @@ the week around a one-day occasion, so a player has a chance to be there:
 Pi Day 11–17 March, April Fools' Day 29 March – 4 April, International
 Chess Day 17–23 July), by UTC date
 (`SEASONS` and `seasonWindow` in `achievements.js`). Two to four are on at
-any time. Each counts once a season, and its tiers are the years it was
-earned in (Bronze one, Silver two, Gold three), so coming back each year
-moves it on without a badge per year. Whether this season has counted is
-read off the award's `earned_at`, which moves with each new tier, so
-nothing more is stored; the award is stamped with the game's own end, so
-the backfill counts old seasons right, and a season that has counted, or a
-later one, earns nothing more however often old games are replayed. `src/achievements/seasonal.js` holds
-the checks, one per key, run after every game (judged by the day it
-finished) and every puzzle; a game against LorFish from a pasted position
-earns only the ones its result shows. The Achievements tab lists a
+any time. Each has three amounts, its tiers, all to be reached within one
+season: Bronze, Silver and Gold for doing more of it (5, 15 or 30 bullet
+wins this summer; a win, three or five at Christmas). A tier reached is
+kept, and a later season starts again from nothing and may reach a higher
+one. (At first the tiers were the years it was earned in, one a season;
+Gold then took three years, and a season had nothing more to go for once
+Bronze was in.) `src/achievements/seasonal.js` judges each challenge after
+every game (by the day it finished) and every puzzle, in one of two ways:
+an amount over the season read off the games and puzzles (`AMOUNTS`: wins
+in a row, games, bullet wins, days played, captures, puzzles solved), or a
+feat in one game (`FEATS`: Ice twice in an Elemental win, three
+promotions, a bare king mated, ...), where each game that does it is kept
+in `season_hits`, keyed by the game and dated by its end, and the amount is
+how many this season. So the backfill, evaluating old games again, counts
+each once and in its own season; the award is stamped with the game's own
+end. A game against LorFish from a pasted position earns only the ones its
+result shows. The Achievements tab lists a
 challenge only in season or once earned, with its season and end date; the
-lobby's banner names the season, the events on, how many are left and the
-days to go. They can be worn as flair like any achievement.
+lobby's banner names the season, the events on, how many are still short
+of Gold and the days to go. They can be worn as flair like any achievement.
 
 ## Premoves
 

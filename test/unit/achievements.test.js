@@ -60,11 +60,13 @@ describe("achievement catalogue", () => {
     for (const a of ACHIEVEMENTS) assert.notEqual(a.icon, "💎", a.key);
   });
 
-  test("seasonal challenges: a season each, three tiers, and windows that run over New Year", () => {
+  test("seasonal challenges: a season each, three rising tiers, and windows that run over New Year", () => {
     const { SEASONS, seasonWindow, activeSeasonal } = require("../../src/shared/achievements");
     for (const a of ACHIEVEMENTS.filter((x) => x.group === "seasonal")) {
       assert.ok(SEASONS[a.season], a.key);
-      assert.deepEqual(a.tiers, [1, 2, 3], a.key);
+      assert.equal(a.tiers.length, 3, a.key);
+      assert.ok(a.tiers[0] >= 1 && a.tiers[0] < a.tiers[1] && a.tiers[1] < a.tiers[2], `${a.key}: three rising amounts`);
+      assert.equal(new Set(a.tierDescs).size, 3, `${a.key}: each tier says its own amount`);
     }
     assert.equal(ACHIEVEMENTS.some((x) => x.season && x.group !== "seasonal"), false);
     assert.deepEqual(seasonWindow("winter", "2026-12-08"), { start: "2026-12-01", end: "2027-02-28" });

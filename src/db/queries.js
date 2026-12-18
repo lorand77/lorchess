@@ -135,6 +135,7 @@ module.exports = {
     "DELETE FROM streak_freeze_days WHERE user_id = @id",
     "DELETE FROM game_stars WHERE user_id = @id",
     "DELETE FROM user_achievements WHERE user_id = @id",
+    "DELETE FROM season_hits WHERE user_id = @id",
     "DELETE FROM rating_history WHERE user_id = @id",
     "DELETE FROM email_tokens WHERE user_id = @id",
     ...[
@@ -142,6 +143,7 @@ module.exports = {
       "DELETE FROM moves WHERE game_id IN",
       "DELETE FROM game_stars WHERE game_id IN",
       "UPDATE user_achievements SET game_id = NULL WHERE game_id IN",
+      "DELETE FROM season_hits WHERE game_id IN",
       "UPDATE rating_history SET game_id = NULL WHERE game_id IN",
       "DELETE FROM games WHERE id IN",
     ].map((head) => `${head} (SELECT id FROM games WHERE mode = 'ai' AND (white_id = @id OR black_id = @id))`),
@@ -640,6 +642,14 @@ module.exports = {
     WHERE m.by_user = @me AND instr(m.san, 'x') > 0
       AND g.status = 'finished' AND g.finished_at BETWEEN @from AND @to
   `),
+  // A game that met a challenge judged game by game, once; and how many did
+  // between @from and @to.
+  addSeasonHit: db.prepare(
+    "INSERT OR IGNORE INTO season_hits (user_id, key, game_id, at) VALUES (@me, @key, @gameId, @at)"
+  ),
+  countSeasonHits: db.prepare(
+    "SELECT COUNT(*) AS n FROM season_hits WHERE user_id = @me AND key = @key AND at BETWEEN @from AND @to"
+  ),
   seasonPuzzles: db.prepare(`
     SELECT COUNT(*) AS n FROM puzzle_attempts
     WHERE user_id = @me AND solved = 1 AND created_at BETWEEN @from AND @to

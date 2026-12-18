@@ -60,7 +60,7 @@
       }
       if (g.key === "seasonal") {
         panel.appendChild(el("p", "muted small ach-hint",
-          "Only while their season is on. Each counts once a season: earn it again another year for the next tier."));
+          "Only while their season is on. Do more within one season for Silver and Gold; a tier reached is yours to keep."));
       }
       const grid = el("div", "ach-grid");
       for (const a of items) grid.appendChild(card(a, earned[a.key]));

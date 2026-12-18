@@ -664,7 +664,7 @@ async function loadEmailNudge() {
 }
 
 // The seasonal challenges on now (the catalogue's, by UTC date): how many of
-// them are still to earn this season, and when the season ends. A link to
+// them are still short of Gold, and when the season ends. A link to
 // the Achievements tab; hidden when nothing is on.
 async function loadSeasonBanner() {
   const banner = document.getElementById("seasonBanner");
@@ -676,11 +676,8 @@ async function loadSeasonBanner() {
     const res = await fetch("/api/achievements/me", { credentials: "same-origin" });
     if (res.ok) earned = (await res.json()).earned;
   } catch (e) { /* the banner still shows what is on */ }
-  const when = new Map(earned.map((e) => [e.key, e.earned_at.slice(0, 10)]));
-  const left = on.filter((a) => {
-    const w = seasonWindow(a.season, today);
-    return !(when.has(a.key) && when.get(a.key) >= w.start && when.get(a.key) <= w.end);
-  });
+  const tiers = new Map(earned.map((e) => [e.key, e.tier]));
+  const left = on.filter((a) => (tiers.get(a.key) || 0) < a.tiers.length);
   // The season (not an event) leads the banner; an event on now is named too.
   const main = on.map((a) => SEASONS[a.season]).find((s) => !s.event) || SEASONS[on[0].season];
   const events = [...new Set(on.map((a) => a.season).filter((k) => SEASONS[k].event))].map((k) => SEASONS[k]);

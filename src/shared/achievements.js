@@ -20,7 +20,8 @@
 //   hidden     not shown (name/description) until earned
 //   season     seasonal challenges only: the SEASONS key whose window it can
 //              be earned in, and shown in (once earned, always shown); its
-//              tiers count the years it was earned in (seasonal() below)
+//              tiers are how much of it is done within one season
+//              (seasonal() below)
 
 const TIER_NAMES = ["Bronze", "Silver", "Gold", "Diamond"];
 
@@ -43,16 +44,20 @@ const SEASONS = {
   halloween: { label: "Halloween", icon: "👻", from: "10-25", to: "10-31", event: true },
 };
 
-// A seasonal challenge: earned once a season, its tiers the years it was
-// earned in (Bronze one, Silver two, Gold three).
-function seasonal(key, name, icon, season, what) {
+// A seasonal challenge: Bronze, Silver and Gold for doing more of it within
+// one season, `tiers` the amounts and `say(n)` the words for each. A tier
+// reached is kept; a season that falls short of the next can be beaten in a
+// later one.
+function seasonal(key, name, icon, season, tiers, say) {
   return {
     key, name, icon, group: "seasonal", season,
-    desc: `${what}.`,
-    tiers: [1, 2, 3],
-    tierDescs: [`${what}.`, `${what} — in two different years.`, `${what} — in three different years.`],
+    desc: `${say(tiers[0])}.`,
+    tiers,
+    tierDescs: tiers.map((n) => `${say(n)}.`),
   };
 }
+// "a game" or "3 games".
+const games = (n, one = "game") => (n === 1 ? `a ${one}` : `${n} ${one}s`);
 
 const ACHIEVEMENTS = [
   // ---- milestones (tiered counters) ----
@@ -255,22 +260,33 @@ const ACHIEVEMENTS = [
     desc: "Deliver checkmate by castling." },
 
   // ---- seasonal: only earned, and only shown, in their season ----
-  seasonal("snowball", "Snowball", "⛄", "winter", "Win 3 games in a row this winter"),
-  seasonal("deep_freeze", "Deep Freeze", "🧊", "winter", "Win an Elemental Chess game in which you used Ice twice"),
-  seasonal("under_the_tree", "Under the Tree", "🎄", "christmas", "Win a game at Christmas (24–26 December)"),
-  seasonal("countdown", "Countdown", "🎇", "newyear", "Play 12 games over New Year (31 December – 2 January)"),
-  seasonal("blossom", "Blossom", "🌸", "spring", "Promote three pawns in one game"),
-  seasonal("spring_cleaning", "Spring Cleaning", "🧹", "spring", "Win with every one of your opponent's pawns captured"),
-  seasonal("pi_day", "Pi Day", "🥧", "piday", "Win a game that ends on move 31 or 41, in the week of Pi Day (11–17 March)"),
-  seasonal("fools_gold", "Fool's Gold", "🤪", "aprilfools", "Win a game of Antichess, Gambling Madness or Duck Chess in the week of April Fools' Day (29 March – 4 April)"),
-  seasonal("heatwave", "Heatwave", "🥵", "summer", "Win 5 bullet games this summer"),
-  seasonal("long_days", "Long Days", "🌞", "summer", "Play on 30 different days this summer"),
-  seasonal("chess_day", "Chess Day", "🌐", "chessday", "Play a game against a friend in the week of International Chess Day (17–23 July)"),
-  seasonal("beach_read", "Beach Read", "📖", "summer", "Solve 50 puzzles this summer"),
-  seasonal("harvest", "Harvest", "🌾", "autumn", "Capture 100 pieces this autumn"),
-  seasonal("falling_leaves", "Falling Leaves", "🍁", "autumn", "Checkmate a bare king this autumn"),
-  seasonal("haunted", "Haunted", "👻", "halloween", "Win a game of Fog of War, Hidden Armies, Hidden Fortress or Shadow Chess at Halloween"),
-  seasonal("trick_or_treat", "Trick or Treat", "🎃", "halloween", "Win after being a queen down, at Halloween"),
+  seasonal("snowball", "Snowball", "⛄", "winter", [3, 5, 8], (n) => `Win ${n} games in a row this winter`),
+  seasonal("deep_freeze", "Deep Freeze", "🧊", "winter", [1, 3, 5],
+    (n) => `Win ${games(n, "game")} of Elemental Chess this winter in which you used Ice twice`),
+  seasonal("under_the_tree", "Under the Tree", "🎄", "christmas", [1, 3, 5],
+    (n) => `Win ${games(n)} at Christmas (24–26 December)`),
+  seasonal("countdown", "Countdown", "🎇", "newyear", [12, 20, 30],
+    (n) => `Play ${n} games over New Year (31 December – 2 January)`),
+  seasonal("blossom", "Blossom", "🌸", "spring", [1, 2, 3],
+    (n) => (n === 1 ? "Promote three pawns in one game this spring" : `Promote three pawns in one game, in ${n} games this spring`)),
+  seasonal("spring_cleaning", "Spring Cleaning", "🧹", "spring", [1, 3, 5],
+    (n) => `Win ${games(n)} this spring with every one of your opponent's pawns captured`),
+  seasonal("pi_day", "Pi Day", "🥧", "piday", [1, 2, 3],
+    (n) => `Win ${games(n)} that end${n === 1 ? "s" : ""} on move 31 or 41, in the week of Pi Day (11–17 March)`),
+  seasonal("fools_gold", "Fool's Gold", "🤪", "aprilfools", [1, 3, 5],
+    (n) => `Win ${games(n)} of Antichess, Gambling Madness or Duck Chess in the week of April Fools' Day (29 March – 4 April)`),
+  seasonal("heatwave", "Heatwave", "🥵", "summer", [5, 15, 30], (n) => `Win ${n} bullet games this summer`),
+  seasonal("long_days", "Long Days", "🌞", "summer", [30, 50, 70], (n) => `Play on ${n} different days this summer`),
+  seasonal("chess_day", "Chess Day", "🌐", "chessday", [1, 3, 5],
+    (n) => `Play ${games(n)} against a friend in the week of International Chess Day (17–23 July)`),
+  seasonal("beach_read", "Beach Read", "📖", "summer", [50, 150, 300], (n) => `Solve ${n} puzzles this summer`),
+  seasonal("harvest", "Harvest", "🌾", "autumn", [100, 250, 500], (n) => `Capture ${n} pieces this autumn`),
+  seasonal("falling_leaves", "Falling Leaves", "🍁", "autumn", [1, 3, 5],
+    (n) => (n === 1 ? "Checkmate a bare king this autumn" : `Checkmate a bare king in ${n} games this autumn`)),
+  seasonal("haunted", "Haunted", "👻", "halloween", [1, 3, 5],
+    (n) => `Win ${games(n)} of Fog of War, Hidden Armies, Hidden Fortress or Shadow Chess at Halloween`),
+  seasonal("trick_or_treat", "Trick or Treat", "🎃", "halloween", [1, 2, 3],
+    (n) => `Win ${games(n)} after being a queen down, at Halloween`),
 ];
 
 const GROUPS = [

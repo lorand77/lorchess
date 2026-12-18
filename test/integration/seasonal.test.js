@@ -1,8 +1,9 @@
 "use strict";
 
 // Seasonal challenges (src/achievements/seasonal.js): earned only while their
-// season or event is on, judged by the day a game finished; once a season,
-// each new year a tier more; and each challenge's own test. Games are written
+// season or event is on, judged by the day a game finished; Silver and Gold
+// for doing more within one season, kept once reached; and each challenge's
+// own test. Games are written
 // straight into the database and dated into the season wanted.
 
 require("../helpers/server"); // points the database at a temporary file
@@ -27,34 +28,49 @@ const tier = (u, key) => {
 };
 const win = (me, foe, day, spec = {}) => finished(me, day, { white: me.id, black: foe.id, moves: ["e2e4", "e7e5"], ...spec });
 
-describe("the season, and the years", () => {
-  test("only in its window; once a season; a tier more each year, up to three", () => {
+describe("the season, and its tiers", () => {
+  test("only in its window; Silver and Gold for more in the same season; a tier reached is kept", () => {
     const me = makeUser("me");
     const foe = makeUser("foe");
     assert.equal(win(me, foe, "2026-12-20").includes("under_the_tree"), false, "not yet Christmas");
-    assert.ok(win(me, foe, "2026-12-25").includes("under_the_tree"));
-    assert.equal(win(me, foe, "2026-12-26").includes("under_the_tree"), false, "this Christmas has counted");
-    assert.equal(tier(me, "under_the_tree"), 1);
-    assert.ok(win(me, foe, "2027-12-24").includes("under_the_tree"), "next Christmas");
+    assert.ok(win(me, foe, "2026-12-24").includes("under_the_tree"), "Bronze: a win");
+    assert.equal(win(me, foe, "2026-12-25").includes("under_the_tree"), false, "two wins: still Bronze");
+    assert.ok(win(me, foe, "2026-12-26").includes("under_the_tree"), "Silver: three");
     assert.equal(tier(me, "under_the_tree"), 2);
-    win(me, foe, "2028-12-24");
-    win(me, foe, "2029-12-24");
-    assert.equal(tier(me, "under_the_tree"), 3, "Gold is as far as it goes");
+    assert.equal(win(me, foe, "2027-12-24").includes("under_the_tree"), false, "next Christmas starts again from one");
+    assert.equal(tier(me, "under_the_tree"), 2, "and Silver stays");
+    for (const day of ["2027-12-24", "2027-12-25", "2027-12-25", "2027-12-26"]) win(me, foe, day);
+    assert.equal(tier(me, "under_the_tree"), 3, "five wins next Christmas: Gold");
     assert.equal(tier(foe, "under_the_tree"), 0, "a loss earns nothing");
   });
 
-  test("evaluating old games again (the backfill) earns nothing more", () => {
+  test("evaluating old games again (the backfill) counts each game once", () => {
     const me = makeUser("again");
     const foe = makeUser("foe");
-    const ids = ["2026-12-25", "2027-12-25"].map((day) => {
+    const ids = ["2026-12-24", "2026-12-25", "2027-12-25"].map((day) => {
       const id = recordGame({ white: me.id, black: foe.id, result: "1-0", termination: "resign", moves: ["e2e4", "e7e5"] });
       db.prepare("UPDATE games SET finished_at = ? WHERE id = ?").run(`${day} 12:00:00`, id);
       return id;
     });
-    for (let run = 0; run < 2; run++) {
+    for (let run = 0; run < 3; run++) {
       for (const id of ids) achievements.onGameFinished(id, { skipStats: true, at: queries.getGameById.get(id).finished_at });
     }
-    assert.equal(tier(me, "under_the_tree"), 2, "two Christmases, however often replayed");
+    assert.equal(tier(me, "under_the_tree"), 1, "two wins one Christmas and one the next, however often replayed");
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM season_hits WHERE user_id = ?").get(me.id).n, 3);
+  });
+
+  test("an amount over the season: Heatwave's bullet wins, 5, 15 and 30", () => {
+    const me = makeUser("heat3");
+    const foe = makeUser("foe");
+    for (let i = 0; i < 15; i++) win(me, foe, `2027-07-${String(1 + i).padStart(2, "0")}`, { initialMs: 60000 });
+    assert.equal(tier(me, "heatwave"), 2, "fifteen: Silver, short of Gold's thirty");
+  });
+
+  test("a deleted account takes its season's feats with it", () => {
+    const me = makeUser("gone");
+    win(me, makeUser("foe"), "2026-12-25");
+    db.transaction(() => { for (const stmt of queries.deleteAccountRows) stmt.run({ id: me.id }); })();
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM season_hits WHERE user_id = ?").get(me.id).n, 0);
   });
 });
 

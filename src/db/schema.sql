@@ -263,6 +263,19 @@ CREATE TABLE IF NOT EXISTS user_achievements (
   PRIMARY KEY (user_id, key)
 );
 
+-- Seasonal challenges judged one game at a time (src/achievements/seasonal.js):
+-- each game that met one, so its tier can count how many did this season.
+-- Keyed by the game, so evaluating a game again counts it once; `at` is when
+-- the game ended, which says which season it counted in.
+CREATE TABLE IF NOT EXISTS season_hits (
+  user_id  INTEGER NOT NULL REFERENCES users(id),
+  key      TEXT    NOT NULL,
+  game_id  INTEGER NOT NULL REFERENCES games(id),
+  at       TEXT    NOT NULL,
+  PRIMARY KEY (user_id, key, game_id)
+);
+CREATE INDEX IF NOT EXISTS idx_season_hits_at ON season_hits (user_id, key, at);
+
 -- Every rated-game rating change, so "what was my rating before this game" and
 -- "how did my rating move today" have an answer. Written alongside the Elo
 -- update; achievements read it. `variant` is the rating it moved (each rated
