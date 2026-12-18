@@ -1,0 +1,4 @@
+-q+rrr vs none: 100 games at depth 3, seed 1, heavy tank 15, budget 53
+-q+rrr: +22 =42 -36, score 43.0% (95%: 35.7%–50.3%)
+Elo -49 (95%: -102 to 2)
+average 235 plies, 36 stopped at 300, 28.26 s per game

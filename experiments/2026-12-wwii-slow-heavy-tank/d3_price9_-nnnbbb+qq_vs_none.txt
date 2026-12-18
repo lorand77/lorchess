@@ -1,0 +1,4 @@
+-nnnbbb+qq vs none: 100 games at depth 3, seed 1, heavy tank 9, budget 47
+-nnnbbb+qq: +60 =16 -24, score 68.0% (95%: 59.7%–76.3%)
+Elo 131 (95%: 69 to 203)
+average 166 plies, 7 stopped at 300, 21.71 s per game

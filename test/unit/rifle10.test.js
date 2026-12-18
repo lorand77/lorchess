@@ -173,10 +173,12 @@ describe("moves", () => {
     assert.equal(n.legalMoves().filter((m) => m.piece === "n").length, 8);
   });
 
-  test("the heavy tank moves and shoots as a queen, three squares at most", () => {
+  test("the heavy tank shoots as a queen, three squares at most, and moves two", () => {
     const q = at("k9/10/10/10/10/4Q5/10/10/10/K9 w - - 0 1");
-    assert.equal(q.legalMoves().filter((m) => m.piece === "q").length, 24, "three each way, eight ways");
-    assert.equal(q.findMove("e5", "e9"), null, "not four");
+    assert.equal(q.legalMoves().filter((m) => m.piece === "q").length, 16, "two each way, eight ways");
+    assert.ok(q.findMove("e5", "g7"), "two squares");
+    assert.equal(q.findMove("e5", "e8"), null, "not three: it is slow");
+    assert.equal(q.findMove("e5", "e9"), null, "nor four");
     const shot = at("k9/10/7n2/10/10/4Q5/10/10/10/K9 w - - 0 1");
     assert.ok(shot.findMove("e5", "h8").capture, "a shot three squares away");
     const far = at("k9/8n1/10/10/10/4Q5/10/10/10/K9 w - - 0 1");

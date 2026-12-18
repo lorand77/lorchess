@@ -31,8 +31,9 @@
 //     and shoots only from afar: a piece exactly two or three squares away
 //     along a rank, file or diagonal, over anything in between.
 //   - A tank (the rook) moves and shoots as a rook, but at most four squares
-//     (TANK_RANGE); the heavy tank (the queen) as a queen, at most three
-//     (HEAVY_RANGE).
+//     (TANK_RANGE). The heavy tank (the queen) shoots as a queen, at most
+//     three squares (HEAVY_RANGE), and is slow: it moves at most two
+//     (HEAVY_MOVE). Fast, it raided the HQ and decided the game.
 //   - Infantry (the pawn) shoots diagonally forward up to two squares
 //     (RIFLE_RANGE), the nearer one empty for the further shot. It may also
 //     step one square left or right, onto an empty square: never back. Only a step forward, or a shot, starts the
@@ -99,9 +100,11 @@ const Rifle10 = (function () {
   const ARTILLERY_RANGE = [2, 3];
   // How far infantry shoots, diagonally forward.
   const RIFLE_RANGE = 2;
-  // How far a tank and the heavy tank go, and shoot, in one move.
+  // How far a tank goes, and shoots, in one move; how far the heavy tank
+  // shoots, and how far it goes (less: it is slow).
   const TANK_RANGE = 4;
   const HEAVY_RANGE = 3;
+  const HEAVY_MOVE = 2;
   // The armoured, and what pierces their armour.
   const ARMOURED = new Set(['r', 'q']);
   const PIERCES_ARMOUR = new Set(['r', 'q', 'b']);
@@ -308,15 +311,18 @@ const Rifle10 = (function () {
           }
           break;
         default: {
-          // The tank four squares, the heavy tank three; both pierce armour.
+          // The tank four squares; the heavy tank shoots three and moves two.
+          // Both pierce armour.
           const dirs = p.t === 'r' ? ORTHO : ALL;
           const reach = p.t === 'q' ? HEAVY_RANGE : TANK_RANGE;
+          const move = p.t === 'q' ? HEAVY_MOVE : TANK_RANGE;
           for (const [df, dr] of dirs) {
             let nf = f + df, nr = r + dr;
             for (let d = 1; d <= reach && inBoard(nf, nr); d++) {
               const to = sqIdx(nf, nr), q = this.squares[to];
-              if (!q) add(to, false);
-              else {
+              if (!q) {
+                if (d <= move) add(to, false);
+              } else {
                 if (shootable(q)) add(to, true);
                 break;
               }
@@ -645,6 +651,7 @@ const Rifle10 = (function () {
   Rifle10.RIFLE_RANGE = RIFLE_RANGE;
   Rifle10.TANK_RANGE = TANK_RANGE;
   Rifle10.HEAVY_RANGE = HEAVY_RANGE;
+  Rifle10.HEAVY_MOVE = HEAVY_MOVE;
   Rifle10.damages = damages;
   Rifle10.W = W;
   Rifle10.B = B;

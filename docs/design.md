@@ -357,9 +357,12 @@ throughout; `engines.js` gives it to the variant key `rifle10`.
     (`ARTILLERY_RANGE`) along a rank, file or diagonal, over anything in
     between, never one beside it. Indirect fire: a wall of pieces doesn't
     stop it, and it is helpless up close.
-  - The *heavy tank* moves and shoots as a queen, but at most three squares
-    (`HEAVY_RANGE`). It was a bomber first, which flew over a ground war;
-    a slow, armoured queen fits it.
+  - The *heavy tank* shoots as a queen, at most three squares
+    (`HEAVY_RANGE`), and moves as one, at most two (`HEAVY_MOVE`). It was a
+    bomber first, which flew over a ground war; a slow, armoured queen fits
+    it. It moved three squares at first, and decided the game by raiding
+    the HQ ([experiments/2026-12-wwii-unit-values](../experiments/2026-12-wwii-unit-values/README.md));
+    slowed to two, it still shoots as far.
   - A *tank* moves and shoots as a rook, but at most four squares
     (`TANK_RANGE`): unlimited, armoured and cheap, it outreached the heavy
     tank and won games alone.

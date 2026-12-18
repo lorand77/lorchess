@@ -1,0 +1,32 @@
+1-0     165 plies  king captured  last move by q  left: white 35, black 29
+0-1     248 plies  king captured  last move by q  left: white 6, black 31
+0-1     146 plies  king captured  last move by q  left: white 27, black 29
+1/2-1/2 238 plies  threefold      last move by q  left: white 27, black 20
+1/2-1/2 300 plies  300 plies      last move by -  left: white 15, black 38
+1/2-1/2 292 plies  threefold      last move by q  left: white 26, black 23
+1-0     121 plies  king captured  last move by q  left: white 37, black 39
+0-1     190 plies  king captured  last move by q  left: white 28, black 27
+0-1     132 plies  king captured  last move by q  left: white 26, black 31
+1-0     213 plies  king captured  last move by q  left: white 32, black 0
+0-1     172 plies  king captured  last move by r  left: white 19, black 38
+0-1     136 plies  king captured  last move by q  left: white 9, black 31
+0-1     280 plies  king captured  last move by q  left: white 0, black 23
+0-1     178 plies  king captured  last move by r  left: white 23, black 31
+1/2-1/2 300 plies  300 plies      last move by -  left: white 26, black 32
+0-1     220 plies  king captured  last move by q  left: white 0, black 39
+1/2-1/2 300 plies  300 plies      last move by -  left: white 20, black 20
+0-1     264 plies  king captured  last move by q  left: white 20, black 25
+1-0     261 plies  king captured  last move by q  left: white 23, black 16
+1/2-1/2 300 plies  300 plies      last move by -  left: white 14, black 11
+0-1     218 plies  king captured  last move by q  left: white 15, black 23
+0-1     262 plies  king captured  last move by q  left: white 26, black 28
+0-1      88 plies  king captured  last move by r  left: white 27, black 47
+1-0     237 plies  king captured  last move by p  left: white 35, black 0
+1-0     147 plies  king captured  last move by q  left: white 25, black 33
+0-1     184 plies  king captured  last move by q  left: white 15, black 46
+1-0     115 plies  king captured  last move by q  left: white 44, black 33
+1-0      43 plies  king captured  last move by r  left: white 52, black 48
+0-1      68 plies  king captured  last move by q  left: white 37, black 48
+1-0     189 plies  king captured  last move by q  left: white 31, black 23
+{ 'king captured': 24, threefold: 2, '300 plies': 4 }
+winner ahead at the end 21, behind 3, level 0
