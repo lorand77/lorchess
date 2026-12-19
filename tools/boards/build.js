@@ -25,8 +25,6 @@ const PATTERNS = {
   veins: { type: "turbulence", freq: "0.009", octaves: 4, alpha: "-5 1.25" },
   mottle: { type: "fractalNoise", freq: "0.035", octaves: 4, alpha: "1.6 -0.55" },
   clouds: { type: "fractalNoise", freq: "0.009", octaves: 5, alpha: "2.1 -0.62" },
-  // Soft-edged blotches, like camouflage paint.
-  camo: { type: "fractalNoise", freq: "0.014", octaves: 2, alpha: "4.5 -1.95" },
 };
 
 const TEXTURES = {
@@ -36,9 +34,6 @@ const TEXTURES = {
   "marble-dark": { base: "#71857c", ink: "#d3dbd5", pattern: "veins", seed: 11 },
   "slate-light": { base: "#c3c9cf", ink: "#7c8791", pattern: "mottle", seed: 2 },
   "slate-dark": { base: "#56626e", ink: "#2c343c", pattern: "mottle", seed: 7 },
-  // WWII Chess's battlefield: sand and olive drab (styles.css).
-  "battlefield-light": { base: "#cbb98b", ink: "#b09a68", pattern: "camo", seed: 6 },
-  "battlefield-dark": { base: "#6a7444", ink: "#525a32", pattern: "camo", seed: 9 },
   // Laid across a whole board, not a square at a time (styles.css).
   "fog-clouds": { base: "#4a5260", ink: "#dde2e9", pattern: "clouds", seed: 4 },
 };

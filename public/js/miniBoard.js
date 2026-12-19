@@ -8,7 +8,7 @@
 //   MiniBoard.render(container, fen, { flip, lastMove, variant })
 //
 // `variant`, when given, draws a variant with a look of its own in it
-// (looks.js: WWII Chess's army on its battlefield).
+// (looks.js: WWII Chess's army).
 //
 // `container` is styled by .mini-board in the stylesheet; the caller decides how
 // big it is. Returns false when the FEN can't be parsed, so a caller can hide

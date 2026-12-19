@@ -1052,7 +1052,7 @@ function useVariant(variant) {
       chess = createEngine('rifle10');
       boardView.destroy();
       boardView = GridBoardView.create(boardEl, { ...boardHandlers, size: 10 });
-      // Its WWII army on a battlefield (looks.js, styles.css).
+      // Its WWII army (looks.js, styles.css), on the player's own board.
       boardEl.classList.add(variantLook(variant).board);
     }
   } else {

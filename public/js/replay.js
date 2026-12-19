@@ -93,7 +93,7 @@ async function init() {
     detachArrows();
     infiniteView = InfiniteBoardView.create(boardEl, { pieceSrc: pieceImgSrc });
   } else if (variant === "rifle10") {
-    // Ten squares across, and its WWII army on a battlefield (looks.js).
+    // Ten squares across, with its WWII army (looks.js).
     chess = createEngine("rifle10");
     boardEl.classList.add("ten", variantLook(variant).board);
   } else {

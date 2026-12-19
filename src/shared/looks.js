@@ -40,10 +40,10 @@ const FOG_STYLES = [
 const DEFAULT_FOG_STYLE = 'simple';
 
 // A variant with a look of its own, worn in place of the player's piece set
-// and board style wherever its board is drawn: WWII Chess's army
-// (tools/pieces/build.js) on a battlefield (tools/boards/build.js), which
-// styles.css draws on a board with the class `board`. Not a choice under
-// Customize: it is what the game looks like.
+// wherever its board is drawn: WWII Chess's army (tools/pieces/build.js).
+// The board itself stays the player's own style; `board` is the class put on
+// it, which styles.css uses to size the army's pictures. Not a choice under
+// Customize: it is what the game's pieces look like.
 const VARIANT_LOOKS = [
   { key: 'rifle10', label: 'WWII', dir: '/assets/pieces/wwii/', board: 'wwii' },
 ];

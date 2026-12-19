@@ -413,8 +413,9 @@ throughout; `engines.js` gives it to the variant key `rifle10`.
   first rules may not replay. The words a player reads say the units: the
   setup palette ("Tank 5", "Barricade 1"), the setup errors, the status line and the result
   card ("HQ destroyed": `ResultCard.HOW_BY_VARIANT`), the replay, the rules.
-  The pictures and the board are the variant's own look (`VARIANT_LOOKS` in
-  `looks.js`, under "Look and feel"), whatever the player has chosen.
+  The pictures are the variant's own look (`VARIANT_LOOKS` in `looks.js`,
+  under "Look and feel"), whatever set the player has chosen; the board is
+  the player's own style.
 - **The page.** `useVariant` swaps in the engine and a grid board view ten
   squares across (`GridBoardView` with `size: 10`; `.board.ten`); the
   replay draws the same, and the lobby's thumbnails read a 10-rank FEN
@@ -1825,16 +1826,16 @@ page paints in the right colours before the fetch returns.
   uploaded square image still lies on top. The textures are sized by width
   alone (`500% auto`): a square stretched by a layout can't letterbox them.
 - *A variant's own look* (`VARIANT_LOOKS` in `looks.js`) is worn in place of
-  the player's piece set, uploaded pieces, board style and square images,
-  because it is what that game looks like rather than a taste: Rifle Chess
-  10x10's WWII army (`public/assets/pieces/wwii/`, drawn by
-  `tools/pieces/build.js` like LorChess Staunton, in its palette, margin and
-  94% size) on a battlefield of sand and olive drab (`battlefield-*.svg`, a
-  camouflage mottle drawn with the board textures). The pages ask
+  the player's piece set and uploaded pieces, because it is what that game's
+  pieces are rather than a taste: Rifle Chess 10x10's WWII army
+  (`public/assets/pieces/wwii/`, drawn by `tools/pieces/build.js` like
+  LorChess Staunton, in its palette, margin and 94% size). The pages ask
   `variantPieceUrl(variant, c, t)` before `Theme.pieceSrc`, and put the
-  look's class (`wwii`) on the board or mini board, which styles.css draws
-  like a textured style, with its own colours for the coordinates. It is not
-  offered under Customize.
+  look's class (`wwii`) on the board or mini board, which styles.css uses
+  only to size the pictures. The board is the player's own style and square
+  images: a battlefield of sand and olive camouflage was drawn at first, and
+  dropped (2026-12-19) because its grey-green mottle read as Fog of War's
+  fog. It is not offered under Customize.
 - *Fog styles* (`<html data-fog-style>`) draw Fog of War's fogged squares:
   Simple, the flat grey (the default), or Clouds, one bank of cloud
   (`fog-clouds.svg`, drawn with the board textures) laid across the whole

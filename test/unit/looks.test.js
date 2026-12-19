@@ -43,7 +43,7 @@ test("every textured board style has its light and dark textures, and its colour
   }
 });
 
-test("a variant's own look: WWII Chess's army on a battlefield", () => {
+test("a variant's own look: WWII Chess's army, on the player's own board", () => {
   for (const look of VARIANT_LOOKS) {
     assert.ok(VARIANTS_BY_KEY.has(look.key), look.key);
     for (const c of ["w", "b"]) {
@@ -51,11 +51,12 @@ test("a variant's own look: WWII Chess's army on a battlefield", () => {
         assert.ok(fs.existsSync(path.join(PUBLIC, variantPieceUrl(look.key, c, t))), `${look.key} ${c}${t}`);
       }
     }
-    for (const shade of ["light", "dark"]) {
-      assert.ok(fs.existsSync(path.join(PUBLIC, "assets/boards", `battlefield-${shade}.svg`)), shade);
-    }
+    // Its class sizes the pictures, and never repaints the squares: the
+    // board is the player's style, not a battlefield (dropped 2026-12-19).
     const css = fs.readFileSync(path.join(PUBLIC, "css/styles.css"), "utf8");
     assert.ok(css.includes(`.${look.board} `), look.board);
+    assert.ok(!css.includes(`.${look.board} :is(.square`), look.board);
+    assert.ok(!css.includes(`.${look.board} { --sq-`), look.board);
   }
   assert.equal(variantPieceUrl("rifle10", "w", "r"), "/assets/pieces/wwii/wR.svg");
   assert.equal(variantLook("rifle10").board, "wwii");
