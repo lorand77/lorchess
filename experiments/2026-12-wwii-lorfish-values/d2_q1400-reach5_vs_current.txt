@@ -1,0 +1,4 @@
+A {"pieceValues":{"q":1400},"NEAR_REACH":{"q":5}} vs B {}: 300 games at depth 2, seed 1
+A: +178 =9 -113, score 60.8% (95%: 55.4%–66.3%)
+Elo 76 (95%: 38 to 117)
+average 143 plies, 4 stopped at 300, 2.19 s per game

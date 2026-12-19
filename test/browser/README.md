@@ -11,6 +11,14 @@ PLAYWRIGHT_MODULE=/path/to/playwright-core CHROMIUM_PATH=/path/to/chromium node 
 If Playwright and its browser are already on the standard resolution paths,
 the environment variables can be omitted.
 
+The Python package (`pip install playwright`, then `playwright install
+chromium`) works too: it bundles the Node `playwright-core` as its driver,
+and its browser is where that driver looks, so only the module is needed:
+
+```sh
+PLAYWRIGHT_MODULE=~/.local/lib/python3.12/site-packages/playwright/driver/package node --test --test-concurrency=1 test/browser/*.test.cjs
+```
+
 Run the files one at a time with `--test-concurrency=1`. Several of them open
 two, three or four browser contexts at once (`bughouse.four.test.cjs` is a whole
 match between four people, `fourPlayer.four.test.cjs` a whole four-player game

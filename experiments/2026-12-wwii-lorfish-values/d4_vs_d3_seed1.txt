@@ -1,0 +1,4 @@
+A {} at depth 4 vs B {} at depth 3: 6 games, seed 1
+A: +4 =0 -2, score 66.7% (95%: 28.9%–100.0%)
+Elo 120 (95%: -156 to 1600)
+average 142 plies, 0 stopped at 300, 121.67 s per game

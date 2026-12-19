@@ -1,0 +1,4 @@
+A {} at depth 2 vs B {} at depth 1: 40 games, seed 1
+A: +37 =2 -1, score 95.0% (95%: 89.2%–100.0%)
+Elo 512 (95%: 367 to 1600)
+average 155 plies, 2 stopped at 300, 2.90 s per game

@@ -439,7 +439,10 @@ throughout; `engines.js` gives it to the variant key `rifle10`.
   left scores as mate. Its evaluation: material (a damaged unit at 0.7 of
   its value), pawns by their advance
   (more when passed), jeeps and artillery nearer the middle (the heavy tank
-  counts 800, not a queen's 950), and the king's ranks and files left open
+  counts 1400, about three tanks as self-play measured it; at 1400 LorFish10
+  beat itself at 800 by 58 Elo at depth 2 and 78 at depth 3,
+  [experiments/2026-12-wwii-lorfish-values](../experiments/2026-12-wwii-lorfish-values/README.md)),
+  and the king's ranks and files left open
   to enemy tanks (they shoot four squares), its shelter, enemy
   artillery and heavy tanks within four squares (a step from shooting it,
   over the shelter for artillery), and how far up the board it has come. Its Advanced
@@ -457,7 +460,11 @@ throughout; `engines.js` gives it to the variant key `rifle10`.
   infantry stepping aside, 10/12, 14.5/16 and 18.5/32: depth 4's edge over
   3 is thin now, and worth a longer run. With the rifle's two squares,
   10.5/12, 15/16 and 11.5/20; depth 4 averages 0.22 s a move, its slowest
-  2.9 s.
+  2.9 s. With the slow heavy tank, the straight shot and the heavy tank at
+  1400: 38/40, 52.5/60 and 27/30, so depth 4 is clearly ahead again. Timed
+  move by move on an idle machine, depth 4 averages 0.88 s, its slowest
+  3 s; the same measure gave 0.72 s before those changes, so the 0.22 s
+  above was measured another way.
 - Casual, no handicap, no review. No material badges (the armies differ by
   design) and no move badges (they replay an 8x8 board): its games earn the
   record's feats and the stats. Win badge: `rifle10_wins`, "Field Marshal".

@@ -1,0 +1,2 @@
+depth 4: 419 moves in 4 games, seed 1
+average 0.879 s, median 0.739 s, 90% 1.790 s, slowest 2.972 s

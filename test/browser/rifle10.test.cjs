@@ -4,7 +4,8 @@
 // across, the setup board with the palette (buy, place, remove), the king and
 // the running cost against 53 points; Ready starts the game with both armies
 // on show, and a shot leaves the shooter where it stands. The replay draws
-// the same 10x10 board.
+// the same 10x10 board, with the heavy tank's shot (three squares at most:
+// it drives up to the HQ two squares a move).
 const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const { startServer, openBrowser, signedInPage, registerUser, connectSocket, quickMatch, emitAck } = require("./helpers.cjs");
@@ -33,7 +34,8 @@ test("buy and place an army on the 10x10 board, then play LorFish in the open", 
   assert.equal(await page.locator("#board .square").count(), 100);
   assert.equal(await page.locator("#board.ten").count(), 1);
   assert.match(await budget(page), /53 of 53 points · HQ ✓/);
-  assert.equal(await page.locator('#setupPalette button[data-tool="*"]').count(), 0, "no mines here");
+  assert.match(await page.locator('#setupPalette button[data-tool="*"]').textContent(), /Barricade 1/, "barricades, not mines");
+  assert.match(await page.locator('#setupPalette button[data-tool="q"]').textContent(), /Heavy tank 15/);
   assert.equal(await square(page, "f1").locator("img.piece").getAttribute("alt"), "wk");
 
   // A rook (5) off, a knight (3) on: 51.
@@ -81,8 +83,16 @@ test("a game between people: the shot, and its replay on the 10x10 board", async
   assert.deepEqual(await move(white, "e4", "e5"), { ok: true });
   assert.deepEqual(await move(black, "d7", "d6"), { ok: true });
   assert.deepEqual(await move(white, "e5", "d6"), { ok: true });   // the shot
+  // Black's heavy tank down the open f-file, two squares a move, while
+  // White marks time; then the king shot from three away.
+  assert.deepEqual(await move(black, "f10", "f8"), { ok: true });
+  assert.deepEqual(await move(white, "j2", "j3"), { ok: true });
+  assert.deepEqual(await move(black, "f8", "f6"), { ok: true });
+  assert.deepEqual(await move(white, "j3", "j4"), { ok: true });
+  assert.deepEqual(await move(black, "f6", "f4"), { ok: true });
+  assert.deepEqual(await move(white, "j4", "j5"), { ok: true });
   const over = new Promise((r) => white.once("game:over", r));
-  assert.deepEqual(await move(black, "f10", "f1"), { ok: true });  // the king shot
+  assert.deepEqual(await move(black, "f4", "f1"), { ok: true });  // the king shot
   await over;
   sa.close();
   sb.close();
@@ -95,5 +105,5 @@ test("a game between people: the shot, and its replay on the 10x10 board", async
   assert.equal(await square(page, "e5").locator("img").getAttribute("alt"), "wp", "the shooter stayed on e5");
   assert.equal(await square(page, "d6").locator("img").count(), 0);
   assert.equal(await square(page, "f1").locator("img").count(), 0, "White's king shot");
-  assert.equal(await square(page, "f10").locator("img").getAttribute("alt"), "bq", "Black's queen never moved");
+  assert.equal(await square(page, "f4").locator("img").getAttribute("alt"), "bq", "the heavy tank shot from f4");
 });

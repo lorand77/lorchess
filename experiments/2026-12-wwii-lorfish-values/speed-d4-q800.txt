@@ -1,0 +1,2 @@
+depth 4, heavy tank 800: 480 moves in 4 games, seed 1
+average 0.736 s, median 0.576 s, 90% 1.610 s, slowest 4.006 s

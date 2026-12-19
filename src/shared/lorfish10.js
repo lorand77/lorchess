@@ -20,7 +20,8 @@
 //     The capture search makes every shot, so it sees that.
 //   - Artillery shoots over pieces from two or three squares away, so a king
 //     walled in by its own pieces is not safe from it; the heavy tank (the
-//     queen) reaches three squares; and a shot from infantry, a jeep or a
+//     queen) moves two squares and shoots three; infantry shoots straight
+//     ahead as well as diagonally; and a shot from infantry, a jeep or a
 //     king only damages a tank, a second destroying it. The search gets all
 //     that from the engine's moves; the evaluation counts artillery and
 //     heavy tanks near a king, and a damaged unit for less.
@@ -34,10 +35,14 @@ const LorFish10 = {
   //
   // From the side to move's point of view, in centipawns, like LorFish's.
 
-  // The heavy tank (q) is a queen that goes three squares, armoured.
+  // The heavy tank (q) is a queen that moves two squares and shoots three,
+  // armoured.
   // A barricade (x) is no one's: worth nothing to either side, though it
   // shelters a king beside it as a piece of its own would.
-  pieceValues: { p: 100, n: 300, b: 330, r: 500, q: 800, k: 0, x: 0 },
+  // At 1400, not chess's 800: in self-play a heavy tank is worth about three
+  // tanks, and 1400 beat 800 by about 60-80 Elo
+  // (experiments/2026-12-wwii-lorfish-values).
+  pieceValues: { p: 100, n: 300, b: 330, r: 500, q: 1400, k: 0, x: 0 },
   // A damaged tank or heavy tank: one more hit from anything destroys it.
   HURT: 0.7,
   // A pawn is worth more the further it has come (per rank past its second),
@@ -56,6 +61,8 @@ const LorFish10 = {
   OPEN_LINE: 25,
   SHELTER: 10,
   NEAR: 30,
+  // How near (in king steps) enemy artillery and heavy tanks count.
+  NEAR_REACH: { b: 4, q: 4 },
   KING_ADVANCE: 12,
 
   evaluate(chess) {
@@ -116,7 +123,7 @@ const LorFish10 = {
     }
     for (const g of enemy.near) {
       const gf = g % N, gr = (g - gf) / N;
-      if (Math.max(Math.abs(gf - kf), Math.abs(gr - kr)) <= 4) danger += this.NEAR;
+      if (Math.max(Math.abs(gf - kf), Math.abs(gr - kr)) <= this.NEAR_REACH[chess.squares[g].t]) danger += this.NEAR;
     }
     const advanced = c === 'w' ? kr : N - 1 - kr;
     return danger + this.KING_ADVANCE * advanced;

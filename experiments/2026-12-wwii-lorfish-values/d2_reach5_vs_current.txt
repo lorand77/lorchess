@@ -1,0 +1,4 @@
+A {"NEAR_REACH":{"q":5}} vs B {}: 300 games at depth 2, seed 1
+A: +155 =12 -133, score 53.7% (95%: 48.1%–59.2%)
+Elo 26 (95%: -13 to 65)
+average 140 plies, 6 stopped at 300, 2.12 s per game
