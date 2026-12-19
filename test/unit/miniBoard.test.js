@@ -10,7 +10,7 @@ const vm = require("node:vm");
 
 const context = { window: {} };
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../../public/js/miniBoard.js"), "utf8"), context);
-const { parse, turnOf, icnWindow } = context.window.MiniBoard;
+const { parse, hurtOf, turnOf, icnWindow } = context.window.MiniBoard;
 const placed = (squares) => [...squares].map((p, sq) => (p ? sq + p : null)).filter(Boolean);
 
 test("reads the pieces of an ordinary FEN, a1 first", () => {
@@ -52,4 +52,23 @@ test("draws an infinite-chess position as an 8x8 window around the kings", () =>
   assert.equal(far.squares.filter(Boolean).join(""), "KB");
   assert.equal(icnWindow("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"), null, "a FEN is not ICN");
   assert.equal(icnWindow("w 0/100 1 (8|1) checkmate K5,1|Q4,1"), null, "two kings wanted");
+});
+
+test("reads WWII Chess's damaged units off the FEN's seventh field", () => {
+  const { Rifle10 } = require("../../src/shared/rifle10");
+  // A white tank on e4 and a black heavy tank on c7, both damaged.
+  const fen = "k9/10/10/2q7/10/10/4R5/10/10/9K w - - 0 1 e4,c7";
+  const c = new Rifle10();
+  c.loadFen(fen);
+  const squares = parse(fen);
+  assert.equal(squares.length, 100);
+  assert.deepEqual([...hurtOf(fen)].sort((a, b) => a - b), [34, 62]);
+  for (const sq of hurtOf(fen)) assert.ok(c.squares[sq].hurt, String(sq));
+  assert.equal(squares[34], "R");
+  assert.equal(squares[62], "q");
+  assert.equal(c.fen(), fen, "the engine writes it the same way");
+  // No seventh field, an 8x8 FEN, or not a FEN: nothing damaged.
+  assert.equal(hurtOf("k9/10/10/2q7/10/10/4R5/10/10/9K w - - 0 1").size, 0);
+  assert.equal(hurtOf("4k3/8/8/8/8/8/8/4K3 w - - 0 1").size, 0);
+  assert.equal(hurtOf(null).size, 0);
 });

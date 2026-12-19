@@ -1,0 +1,16 @@
+d2_xx_base.txt --a {} --army ppppppppnnnbbbrrqxx --games 300 --depth 2
+d2_xx_blocked30.txt --a {"BLOCKED":30} --army ppppppppnnnbbbrrqxx --games 300 --depth 2
+d2_xx_blocked60.txt --a {"BLOCKED":60} --army ppppppppnnnbbbrrqxx --games 300 --depth 2
+d2_xx_blocked100.txt --a {"BLOCKED":100} --army ppppppppnnnbbbrrqxx --games 300 --depth 2
+d2_xxxx_base.txt --a {} --army ppppppnnnbbbrrqxxxx --games 300 --depth 2
+d2_xxxx_blocked30.txt --a {"BLOCKED":30} --army ppppppnnnbbbrrqxxxx --games 300 --depth 2
+d2_xxxx_blocked60.txt --a {"BLOCKED":60} --army ppppppnnnbbbrrqxxxx --games 300 --depth 2
+d2_xxxx_blocked100.txt --a {"BLOCKED":100} --army ppppppnnnbbbrrqxxxx --games 300 --depth 2
+d3_xx_blocked100_seed1.txt --a {"BLOCKED":100} --army ppppppppnnnbbbrrqxx --games 40 --depth 3 --seed 1
+d3_xx_blocked100_seed2.txt --a {"BLOCKED":100} --army ppppppppnnnbbbrrqxx --games 40 --depth 3 --seed 2
+d3_xx_blocked100_seed3.txt --a {"BLOCKED":100} --army ppppppppnnnbbbrrqxx --games 40 --depth 3 --seed 3
+d3_xx_blocked100_seed4.txt --a {"BLOCKED":100} --army ppppppppnnnbbbrrqxx --games 40 --depth 3 --seed 4
+d3_xxxx_blocked100_seed1.txt --a {"BLOCKED":100} --army ppppppnnnbbbrrqxxxx --games 40 --depth 3 --seed 1
+d3_xxxx_blocked100_seed2.txt --a {"BLOCKED":100} --army ppppppnnnbbbrrqxxxx --games 40 --depth 3 --seed 2
+d3_xxxx_blocked100_seed3.txt --a {"BLOCKED":100} --army ppppppnnnbbbrrqxxxx --games 40 --depth 3 --seed 3
+d3_xxxx_blocked100_seed4.txt --a {"BLOCKED":100} --army ppppppnnnbbbrrqxxxx --games 40 --depth 3 --seed 4

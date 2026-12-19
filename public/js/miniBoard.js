@@ -8,7 +8,7 @@
 //   MiniBoard.render(container, fen, { flip, lastMove, variant })
 //
 // `variant`, when given, draws a variant with a look of its own in it
-// (looks.js: WWII Chess's army).
+// (looks.js: WWII Chess's army), and WWII Chess's damaged units smoking.
 //
 // `container` is styled by .mini-board in the stylesheet; the caller decides how
 // big it is. Returns false when the FEN can't be parsed, so a caller can hide
@@ -58,6 +58,20 @@ window.MiniBoard = (function () {
     return squares;
   }
 
+  // WWII Chess: the damaged units' squares, from a 10x10 FEN's seventh
+  // field ("e5,c7"), as indices into parse's array. Empty for any other FEN.
+  function hurtOf(fen) {
+    const hurt = new Set();
+    if (typeof fen !== "string") return hurt;
+    const parts = fen.trim().split(/\s+/);
+    if (parts.length !== 7 || parts[0].split("/").length !== 10) return hurt;
+    for (const name of parts[6].split(",")) {
+      const m = /^([a-j])(10|[1-9])$/.exec(name);
+      if (m) hurt.add((Number(m[2]) - 1) * 10 + m[1].charCodeAt(0) - 97);
+    }
+    return hurt;
+  }
+
   // Side to move, from the FEN's second field.
   function turnOf(fen) {
     return String(fen).trim().split(/\s+/)[1] === "b" ? "b" : "w";
@@ -98,6 +112,7 @@ window.MiniBoard = (function () {
     const icn = icnWindow(fen);
     const squares = icn ? icn.squares : parse(fen);
     if (!squares) return false;
+    const hurt = icn ? new Set() : hurtOf(fen);
     const o = opts || {};
     const flip = !!o.flip;
     // { from, to }: square indices, or { x, y } squares for infinite chess,
@@ -138,6 +153,8 @@ window.MiniBoard = (function () {
             img.alt = "";
             cell.appendChild(img);
           }
+          // WWII Chess: a damaged unit, smoking, as on the game's board.
+          if (hurt.has(sq)) cell.classList.add("hurt");
         }
         container.appendChild(cell);
       }
@@ -145,5 +162,5 @@ window.MiniBoard = (function () {
     return true;
   }
 
-  return { render, parse, turnOf, icnWindow };
+  return { render, parse, hurtOf, turnOf, icnWindow };
 })();

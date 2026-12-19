@@ -5,7 +5,8 @@
 // the running cost against 53 points; Ready starts the game with both armies
 // on show, and a shot leaves the shooter where it stands. The replay draws
 // the same 10x10 board, with the heavy tank's shot (three squares at most:
-// it drives up to the HQ two squares a move).
+// it drives up to the HQ two squares a move), and plays a step forward as the
+// game does: a slide, or the shot fired. A thumbnail shows the damage.
 const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const { startServer, openBrowser, signedInPage, registerUser, connectSocket, quickMatch, emitAck } = require("./helpers.cjs");
@@ -106,4 +107,31 @@ test("a game between people: the shot, and its replay on the 10x10 board", async
   assert.equal(await square(page, "d6").locator("img").count(), 0);
   assert.equal(await square(page, "f1").locator("img").count(), 0, "White's king shot");
   assert.equal(await square(page, "f4").locator("img").getAttribute("alt"), "bq", "the heavy tank shot from f4");
+
+  // A step forward plays the move as the game page does: the first slides,
+  // the fifth (e5xd6) is fired. Stepping back plays nothing. Checked in the
+  // same task as the key, before any of it can finish.
+  const step = (key) => page.evaluate((k) => {
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: k }));
+    return {
+      slides: document.querySelectorAll("#board .square.animating").length,
+      shots: document.querySelectorAll("#board .war-fx").length,
+    };
+  }, key);
+  await page.keyboard.press("Home");
+  assert.deepEqual(await step("ArrowRight"), { slides: 1, shots: 0 }, "e2e4 slides");
+  for (let i = 0; i < 3; i++) await step("ArrowRight");
+  const shot = await step("ArrowRight");
+  assert.equal(shot.slides, 0, "a shot moves nothing");
+  assert.ok(shot.shots >= 3, "flash, tracer and blast");
+  assert.deepEqual(await step("ArrowLeft"), { slides: 0, shots: 0 }, "stepping back");
+
+  // The lobby's thumbnails draw damage as the board does.
+  const hurt = await page.evaluate(() => {
+    const div = document.createElement("div");
+    document.body.appendChild(div);
+    MiniBoard.render(div, "k9/10/10/2q7/10/10/4R5/10/10/9K w - - 0 1 e4,c7", { variant: "rifle10" });
+    return div.querySelectorAll(".mini-square.hurt").length;
+  });
+  assert.equal(hurt, 2);
 });

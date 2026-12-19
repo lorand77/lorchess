@@ -1,0 +1,5 @@
+A {"BLOCKED":100} vs B {} at depth 2, army ppppppnnnbbbrrq****: 300 games, seed 1
+A: +157 =8 -135, score 53.7% (95%: 48.1%–59.2%)
+Elo 26 (95%: -13 to 65)
+barricades shot: A 315, B 406, in 255 games
+average 121 plies, 3 stopped at 300, 2.78 s per game

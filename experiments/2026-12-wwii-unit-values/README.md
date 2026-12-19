@@ -127,7 +127,8 @@ spends the whole budget. Scores are against the usual army
   costs here are lower bounds.
 - **LorFish values units at chess prices.** Its evaluation (p100, n300,
   b330, r500, q800) shapes what it trades and what it guards.
-- **Barricades are understated.** LorFish never shoots one, so their worth
+- **Barricades are understated.** LorFish never shoots one (wrong, as
+  experiments/2026-12-wwii-barricade-shots found later: it does), so their worth
   as cover the enemy has to clear is not tested.
 - **The smaller units can't be told apart.** 120 games at depth 3 don't
   separate a jeep, an artillery, a tank and three infantry. That takes

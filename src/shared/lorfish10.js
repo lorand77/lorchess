@@ -38,7 +38,8 @@ const LorFish10 = {
   // The heavy tank (q) is a queen that moves two squares and shoots three,
   // armoured.
   // A barricade (x) is no one's: worth nothing to either side, though it
-  // shelters a king beside it as a piece of its own would.
+  // shelters a king beside it as a piece of its own would. Shooting one
+  // down still pays when the search sees what the open line then hits.
   // At 1400, not chess's 800: in self-play a heavy tank is worth about three
   // tanks, and 1400 beat 800 by about 60-80 Elo
   // (experiments/2026-12-wwii-lorfish-values).
@@ -64,6 +65,13 @@ const LorFish10 = {
   // How near (in king steps) enemy artillery and heavy tanks count.
   NEAR_REACH: { b: 4, q: 4 },
   KING_ADVANCE: 12,
+  // A barricade between a tank, heavy tank or infantry and an enemy unit it
+  // would otherwise shoot can cost the shooter's side this much, to make
+  // shooting the barricade down worth a move. Off: LorFish10 shoots
+  // barricades down without it, and at 100 it played no better at depth 2
+  // and worse at depth 3 with four barricades a side
+  // (experiments/2026-12-wwii-barricade-shots).
+  BLOCKED: 0,
 
   evaluate(chess) {
     const N = 10;
@@ -71,10 +79,12 @@ const LorFish10 = {
     const enemies = { w: { tanks: 0, near: [] }, b: { tanks: 0, near: [] } };
     const kings = { w: -1, b: -1 };
     const pawnFiles = { w: [], b: [] };
+    const barricades = [];
     for (let i = 0; i < 100; i++) {
       const p = sq[i];
       if (!p) continue;
-      if (p.t === 'k') kings[p.c] = i;
+      if (p.t === 'x') barricades.push(i);
+      else if (p.t === 'k') kings[p.c] = i;
       else if (p.t === 'r') enemies[p.c].tanks++;
       else if (p.t === 'b' || p.t === 'q') enemies[p.c].near.push(i);
       if (p.t === 'p') pawnFiles[p.c].push(i);
@@ -102,6 +112,7 @@ const LorFish10 = {
     }
     score -= this.kingDanger(chess, kings.w, 'w', enemies.b);
     score += this.kingDanger(chess, kings.b, 'b', enemies.w);
+    if (this.BLOCKED) for (const x of barricades) score -= this.BLOCKED * this.blocking(sq, x);
     return chess.turn === 'w' ? score : -score;
   },
 
@@ -127,6 +138,35 @@ const LorFish10 = {
     }
     const advanced = c === 'w' ? kr : N - 1 - kr;
     return danger + this.KING_ADVANCE * advanced;
+  },
+
+  // For the barricade on `x`: how many of White's shots it stands in, less
+  // Black's. A shot is blocked when a tank (ranks and files, four squares),
+  // a heavy tank (any line, three) or infantry (forward, two) has the
+  // barricade first on its line, with an enemy unit behind it still in reach.
+  blocking(sq, x) {
+    const N = 10;
+    const xf = x % N, xr = (x - xf) / N;
+    let n = 0;
+    for (const [df, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      // The first piece behind the barricade, looking back along the line.
+      let f = xf - df, r = xr - dr, a = 1, p = null;
+      for (; a < 4 && f >= 0 && f < N && r >= 0 && r < N; a++, f -= df, r -= dr) {
+        if ((p = sq[r * N + f])) break;
+      }
+      if (!p || p.t === 'x') continue;
+      const reach = p.t === 'r' ? (df && dr ? 0 : 4) : p.t === 'q' ? 3
+        : p.t === 'p' && dr === (p.c === 'w' ? 1 : -1) ? 2 : 0;
+      // What it would shoot beyond, still within its reach.
+      f = xf + df; r = xr + dr;
+      for (let d = a + 1; d <= reach && f >= 0 && f < N && r >= 0 && r < N; d++, f += df, r += dr) {
+        const q = sq[r * N + f];
+        if (!q) continue;
+        if (q.c !== p.c && q.t !== 'x') n += p.c === 'w' ? 1 : -1;
+        break;
+      }
+    }
+    return n;
   },
 
   MATE: 100000,

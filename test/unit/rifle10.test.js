@@ -506,6 +506,21 @@ describe("LorFish on the 10x10 board", () => {
     assert.equal(LorFish10.getBestMove(over, 2, {}), null);
   });
 
+  test("counts a barricade against the side whose shot it stands in", () => {
+    const blocking = (fen) => {
+      const c = at(fen);
+      return LorFish10.blocking(c.squares, c.squares.findIndex((p) => p && p.t === "x"));
+    };
+    assert.equal(blocking("k9/10/10/10/10/n9/10/*9/10/R8K w - - 0 1"), 1, "White's tank, a knight two beyond");
+    assert.equal(blocking("k9/10/10/10/n9/10/10/*9/10/R8K w - - 0 1"), 0, "out of the tank's four squares");
+    assert.equal(blocking("k9/10/r9/10/*9/10/N9/10/10/9K w - - 0 1"), -1, "Black's tank");
+    assert.equal(blocking("k9/10/10/10/10/10/2n7/2*7/2P7/9K w - - 0 1"), 1, "infantry, straight ahead");
+    assert.equal(blocking("k9/10/10/10/10/10/2P7/2*7/2n7/9K w - - 0 1"), 0, "infantry never shoots back");
+    assert.equal(blocking("k9/10/10/10/10/4n5/10/2*7/10/R8K w - - 0 1"), 0, "a tank never shoots diagonally");
+    assert.equal(blocking("k9/10/10/10/10/10/2n7/1*8/Q9/9K w - - 0 1"), 1, "the heavy tank, diagonally");
+    assert.equal(blocking("k9/10/10/10/10/N9/10/*9/10/R8K w - - 0 1"), 0, "its own piece beyond");
+  });
+
   test("a whole game against itself ends by the rules", () => {
     const c = new Rifle10();
     c.loadFen(Rifle10.setupFen(Rifle10.randomSetup(() => 0), Rifle10.randomSetup(() => 1)));

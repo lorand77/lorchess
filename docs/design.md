@@ -382,8 +382,9 @@ throughout; `engines.js` gives it to the variant key `rifle10`.
     before; `positionKey` includes them. A damaging shot is written as any
     shot (`dxe6`) and starts the fifty-move count again; the seasonal
     "harvest" count, which counts the `x` in a move, counts it too. The
-    board darkens a damaged unit, with smoke over it (`.square.hurt`);
-    the lobby's thumbnails don't show it.
+    board darkens a damaged unit, with smoke over it (`.square.hurt`), and
+    so do the replay and the lobby's thumbnails (`MiniBoard.hurtOf` reads the
+    FEN's seventh field; `.mini-square.hurt`).
   - *Barricades* are bought at setup, a point each, at most four
     (`Rifle10.BARRICADES`), and placed on the player's three ranks. They are
     no one's: a piece `{ t: 'x', c: 'n' }`, written `*` in a setup and a FEN
@@ -396,6 +397,11 @@ throughout; `engines.js` gives it to the variant key `rifle10`.
     barricades back off its own ranks, so `isSetupFen` holds with them. A
     random setup buys two, one army in five, for two infantry, and puts
     them on the front rank; LorFish counts one beside its HQ as shelter.
+    It shoots barricades down when the line behind them is worth having
+    (each side about once in two games with two barricades each); a term
+    counting a barricade against the side whose shot it blocks
+    (`LorFish10.BLOCKED`, off) played no better
+    ([experiments/2026-12-wwii-barricade-shots](../experiments/2026-12-wwii-barricade-shots/README.md)).
 
   The prices are chess's but for the heavy tank, 15 rather than 9, and the
   budget went from 47 to 53 with it, so the usual army still costs exactly
@@ -422,7 +428,7 @@ throughout; `engines.js` gives it to the variant key `rifle10`.
   (`.mini-board.ten`), all with the class `wwii` for its look. Premoves go where the piece could reach on an empty
   board (`Rifle10.premoveTargets`).
 - **Shots on the page.** A shot is drawn as the unit that fired it would
-  fire (`animateWarShot` in `gridBoardView.js`; ui.js passes the shooter's
+  fire (`playWarShot` in `boardAnimation.js`; the plan carries the shooter's
   type as the animation's `shot.by`): a flash at the gun, then a tracer
   (infantry), a burst of three (a jeep or the HQ), a thick tracer and a
   recoil (a tank or the heavy tank), or a shell lobbed in an arc over what
@@ -432,7 +438,8 @@ throughout; `engines.js` gives it to the variant key `rifle10`.
   and stays. The flight takes longer the further the shot goes, the whole
   about 0.45 s for three or four squares; other moves still slide in
   0.2 s. Rifle Chess keeps its plain line, and reduced motion still shows
-  no animation. The replay page doesn't animate moves, so neither shots.
+  no animation. The replay plays a shot the same way, stepping one move
+  forward.
 - **LorFish** (`src/shared/lorfish10.js`, `LorFish10`) is LorFish's search
   over this engine, as `LorFishInfinite` is over infinite chess's: negamax
   with alpha-beta, a capture search of shots, killer moves, the pruned root,
@@ -457,7 +464,9 @@ throughout; `engines.js` gives it to the variant key `rifle10`.
   beat depth 1 10/10, 3 beat 2 19.5/24, 4 beat 3 3/4 (with the tank's four
   squares); with damage, 7/10, 15/16 and 4/6, with a damaging shot about
   every 2 games; with barricades in the random setups, 12/12, 15.5/16 and
-  11/18 (LorFish never shoots one down: it is worth nothing to it); with
+  11/18 (it was thought then that LorFish never shoots one down; it does,
+  a side about once in two games with two each, once a game with four:
+  experiments/2026-12-wwii-barricade-shots); with
   infantry stepping aside, 10/12, 14.5/16 and 18.5/32: depth 4's edge over
   3 is thin now, and worth a longer run. With the rifle's two squares,
   10.5/12, 15/16 and 11.5/20; depth 4 averages 0.22 s a move, its slowest
@@ -2757,7 +2766,10 @@ in check, Antichess's capture ring, King of the Hill's centre, hint dots, the
 move to animate — and what
 a click, drag or right-click means, and hands the first to a board view's
 `render(state)` while the view hands back the second. The view owns the DOM,
-drag-and-drop, arrows and the move animation's playback. Today's view is
+drag-and-drop, arrows and the move animation's playback; the grid's
+animation is `public/js/boardAnimation.js` (`plan` from a move before it is
+made, `play` after each redraw), which the replay page shares, so a step
+forward there slides the piece or fires the shot as in the game. Today's view is
 `public/js/gridBoardView.js`, the 8x8 grid; infinite chess has a second view
 with the same interface, so clocks, chat, offers and move sources are
 shared. The split was made with no visible change: the browser tests pass as

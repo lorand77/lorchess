@@ -606,12 +606,12 @@ function resetSoundState() {
 
 // === Move animation ===
 // A move is applied to `chess` instantly; the board then shows the piece on
-// its destination and slides it in from where it came. Planned here, played
-// by the board view (gridBoardView.js). It is kept as state rather than fired
-// once because render() rebuilds the whole board and is called again almost
-// immediately after a move (e.g. setThinking in AI mode): each render hands it
-// to the view, which picks it up at its current elapsed time, until the view
-// says it has finished.
+// its destination and slides it in from where it came. Planned here (with
+// boardAnimation.js), played by the board view. It is kept as state rather
+// than fired once because render() rebuilds the whole board and is called
+// again almost immediately after a move (e.g. setThinking in AI mode): each
+// render hands it to the view, which picks it up at its current elapsed time,
+// until the view says it has finished.
 const reducedMotion = window.matchMedia
   && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 // { start, pieces: [{from, to}], captured: {sq, piece} | null, dropped: sq | undefined,
@@ -624,56 +624,22 @@ let moveAnim = null;
 // by the drop handler, consumed by the next planMoveAnimation.
 let noAnimMove = null;
 
-// Call BEFORE chess.makeMove(move): it inspects the current squares to find
-// the captured piece (which vanishes once the move is made).
+// Call BEFORE chess.makeMove(move): the plan (boardAnimation.js) reads the
+// captured piece off its square, which is empty once the move is made.
 function planMoveAnimation(move) {
   const dragged = noAnimMove
     && sameSquare(noAnimMove.from, move.from) && sameSquare(noAnimMove.to, move.to);
   noAnimMove = null; // one move only; never let a stale flag outlive it
-  // Rifle Chess: a capture is a shot, the shooter never leaves its square,
-  // so it shows the same however the move was made: a line, and the target
-  // fading.
-  if (chess.isRifle && (move.capture || move.enpassant)) {
-    if (reducedMotion) { moveAnim = null; return; }
-    const capSq = move.enpassant ? sqIdx(fileOf(move.to), rankOf(move.from)) : move.to;
-    // WWII Chess: a shot that only damages leaves its target standing.
-    const capPiece = move.damage ? null : chess.squares[capSq];
-    const shooter = chess.squares[move.from];
-    moveAnim = {
-      start: performance.now(),
-      pieces: [],
-      captured: capPiece ? { sq: capSq, piece: capPiece } : null,
-      shot: chess.isRifle10 && shooter
-        ? { from: move.from, to: capSq, by: shooter.t, damage: !!move.damage }
-        : { from: move.from, to: capSq },
-    };
+  if (reducedMotion) { moveAnim = null; return; }
+  if (move.from && typeof move.from === 'object') {
+    if (dragged) moveAnim = null;
+    else planInfiniteAnimation(move);
     return;
   }
-  if (dragged) {
-    moveAnim = null;
-    return;
-  }
-  if (reducedMotion) return;
-  if (move.from && typeof move.from === 'object') return planInfiniteAnimation(move);
-  if (move.drop) {
-    // A dropped piece comes from no square, so it fades in where it lands.
-    moveAnim = { start: performance.now(), pieces: [], captured: null, dropped: move.to };
-    return;
-  }
-  const pieces = [{ from: move.from, to: move.to }];
-  if (move.castle) {
-    // The rook comes from wherever it stood — a corner in standard chess, any
-    // file on the home rank in Chess960 — and lands beside the king.
-    const home = rankOf(move.from);
-    pieces.push({ from: castlingRookFrom(move), to: sqIdx(move.castle === 'K' ? 5 : 3, home) });
-  }
-  const capSq = move.enpassant ? sqIdx(fileOf(move.to), rankOf(move.from)) : move.to;
-  const capPiece = chess.squares[capSq];
-  moveAnim = {
-    start: performance.now(),
-    pieces,
-    captured: capPiece ? { sq: capSq, piece: capPiece } : null,
-  };
+  const anim = BoardAnimation.plan(chess, move);
+  // A dragged piece is already where it was carried; a shot (Rifle Chess)
+  // moves nothing, so it shows the same however the move was made.
+  moveAnim = dragged && !anim.shot ? null : anim;
 }
 
 // The same for infinite chess, whose squares are { x, y } and whose board

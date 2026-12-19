@@ -8,7 +8,8 @@
 // so both are played in the order the moves were made, and the other board is
 // shown beside it as it stood at the move shown. A four-player game goes to
 // its own replay, fourReplay.html. A game that is over can be starred. A Fog
-// of War game shows everything, or the board as White or Black saw it.
+// of War game shows everything, or the board as White or Black saw it. A
+// step forward plays the move as the game page does (boardAnimation.js).
 
 const PIECE_VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 // Shatranj's ferz and alfil borrow the queen's and bishop's letters.
@@ -58,6 +59,11 @@ let match = null;
 let myBoard = 0;
 let otherFlip = false;
 let other = null;
+// The move being animated (boardAnimation.js), stepping one move forward:
+// the piece slides, or a shot is fired. None stepping back or jumping, nor
+// as a Fog of War side saw it (the move may not have been seen).
+let moveAnim = null;
+const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 
 init();
@@ -203,13 +209,16 @@ function fail(msg) {
 
 // Rebuild the position after `i` plies and render.
 function goto(i) {
+  const step = i === idx + 1 && !reducedMotion && !infiniteView && !fogSide;
   idx = Math.max(0, Math.min(uciList.length, i));
+  moveAnim = null;
   if (match) return gotoInMatch();
   chess.loadFen(startFen);
   lastMove = null;
   for (let k = 0; k < idx; k++) {
     const m = moveFromUci(chess, uciList[k]);
     if (!m) break;
+    if (step && k === idx - 1) moveAnim = BoardAnimation.plan(chess, m);
     chess.makeMove(m);
     lastMove = m;
   }
@@ -392,6 +401,7 @@ function renderBoard() {
       if (piece) {
         const img = document.createElement("img");
         img.src = pieceImgSrc(piece);
+        img.classList.add("piece");
         if (piece.t === "p") img.classList.add("pawn");
         img.draggable = false;
         img.alt = piece.c + piece.t;
@@ -417,6 +427,7 @@ function renderBoard() {
       boardEl.appendChild(div);
     }
   }
+  if (!BoardAnimation.play(boardEl, moveAnim, pieceImgSrc)) moveAnim = null;
   renderCaptured();
 }
 
