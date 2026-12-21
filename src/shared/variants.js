@@ -160,9 +160,9 @@ const VARIANTS = [
   // ordinary chess). Casual while new.
   { key: 'rifle', label: 'Rifle Chess', standardSetup: true, reviewable: false, rateable: false,
     materialBadges: true, moveBadges: true, bot: true },
-  // Ours: a piece left standing too long melts a step down (queen, rook,
-  // bishop, pawn, a puddle no piece may land on for a while); the king never
-  // melts (chess.js isChocolate). Opens from the standard setup; a handicap
+  // Ours: a piece that has moved and is then left standing too long melts
+  // away, leaving a puddle no piece may land on for a while; a piece never
+  // moved, and the king, never melt (chess.js isChocolate). Opens from the standard setup; a handicap
   // leaves the rule alone. Material melts away without a capture, so no
   // material badges. No review (Stockfish plays ordinary chess). Casual
   // while new.

@@ -400,14 +400,15 @@
   <section class="rules-section" id="rules-chocolate" data-key="chocolate" role="tabpanel" hidden>
     <h2>Chocolate Chess</h2>
     <p class="rules-glance"></p>
-    <p>Standard chess, except that the pieces are chocolate: leave one standing too long and it melts. A LorChess variant.</p>
+    <p>Standard chess, except that the pieces are chocolate: once you unwrap one, leave it standing too long and it melts away. A LorChess variant.</p>
     <ul>
-      <li><strong>The timer:</strong> every piece but the king has one. It starts at 8 of your own moves, or 12 for a pawn, and the number on a piece shows how many are left once it gets low. Moving the piece, capturing with it included, fills its timer again. Castling fills the rook's. A pawn that promotes becomes a queen with a full timer.</li>
-      <li><strong>Each move you make</strong> counts down the timers of all your other pieces by one. A piece that reaches 0 melts at once, as part of that move.</li>
-      <li><strong>Melting is one step down:</strong> a queen becomes a rook, a rook a bishop, and a bishop or a knight a pawn, each with a full timer of its new kind. A pawn melts into a puddle. So does a bishop or knight on the first or last rank, since no pawn may stand there.</li>
+      <li><strong>Wrapped pieces never melt.</strong> Every piece starts the game wrapped, shown with a gold foil glint, and stays safe until its first move.</li>
+      <li><strong>The timer:</strong> a piece's first move unwraps it and starts its timer at 8 of your own moves, or 12 for a pawn. Every later move with the piece, capturing with it included, fills the timer again. Castling unwraps the rook, or fills its timer. A pawn that promotes becomes a queen with a full timer. The number on a piece shows how many moves are left once it gets low.</li>
+      <li><strong>Each move you make</strong> counts down the timers of all your other unwrapped pieces by one. A piece that reaches 0 melts at once, as part of that move.</li>
+      <li><strong>Melting is all at once:</strong> the piece is gone, a queen as completely as a pawn, and leaves a puddle on its square.</li>
       <li><strong>The king never melts.</strong></li>
       <li><strong>Puddles:</strong> no piece may stop on a puddle, yours or your opponent's. Rooks, bishops and queens slide across one, and a knight jumps over one; they just can't land there. A puddle doesn't block a line, so it gives no cover from check. It dries after its owner's next three moves; the number on it shows how many are left.</li>
-      <li><strong>Your king must be safe after your melts.</strong> If a pawn about to melt is all that stands between your king and an attacker, you must move that pawn or cover the line another way. A melt that opens a line onto your opponent's king gives check.</li>
+      <li><strong>Your king must be safe after your melts.</strong> If a piece about to melt is all that stands between your king and an attacker, you must move it or cover the line another way. A melt that opens a line onto your opponent's king gives check.</li>
       <li>Check, checkmate, stalemate and the draws work as in standard chess. A melt resets the 50-move count, as a capture does, and the timers and puddles are part of the position: the same pieces with different timers are not a repetition.</li>
       <li><strong>Out of time:</strong> a loss, unless your opponent could never mate: then a draw.</li>
     </ul>

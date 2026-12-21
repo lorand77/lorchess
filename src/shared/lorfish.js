@@ -491,14 +491,16 @@ const LorFish = {
     return chess.turn === W ? score : -score;
   },
 
-  // Chocolate Chess: a piece close to melting is worth less by part of what
-  // the melt costs, MELT% of it with one move left, a quarter of that with
-  // two, a ninth with three. The search sees a melt coming only as far as it
-  // looks, and only one piece can be saved a move: this tells it to keep the
-  // timers apart before they all run out at once. White-positive. At 25, 50
-  // and 100 it scored 62-63% over 100 depth-2 games each against none
-  // (experiments/2026-12-chocolate-melt), and 50 scored 65% over 48 at
-  // depth 3; 50 is the middle of that.
+  // Chocolate Chess: a piece close to melting is worth less by part of its
+  // value (a melt takes the whole piece), MELT% of it with one move left, a
+  // quarter of that with two, a ninth with three. The search sees a melt
+  // coming only as far as it looks, and only one piece can be saved a move:
+  // this tells it to keep the timers apart before they all run out at once.
+  // White-positive. Under the first rules (a melt a step down, every piece
+  // melting from the start) 25, 50 and 100 scored 62-63% over 100 depth-2
+  // games each against none (experiments/2026-12-chocolate-melt), and 50
+  // scored 65% over 48 at depth 3. Not yet measured under the present rules
+  // (wrapped until moved, a melt all the way).
   MELT: 50,
   meltTerm(chess, values) {
     let score = 0;
@@ -506,9 +508,7 @@ const LorFish = {
       const t = chess.melt[sq];
       if (t == null || t > 3) continue;
       const p = chess.squares[sq];
-      const into = Chess.meltsInto(p.t, sq);
-      const loss = values[p.t] - (into ? values[into] : 0);
-      const v = (loss * this.MELT) / 100 / (t * t);
+      const v = (values[p.t] * this.MELT) / 100 / (t * t);
       score += p.c === W ? -v : v;
     }
     return Math.round(score);

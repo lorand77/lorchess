@@ -298,49 +298,57 @@ animation, `.shot-line`), with the target fading; nothing slides, and the
 promotion dialog opens only for a move that has one. It opens from the
 standard setup and takes a handicap; casual while new; no review.
 
-**Chocolate Chess** is ours: a piece left standing melts. Every piece but
-the king has a timer of its owner's moves, 8 (12 for a pawn), which a move
-with it refills (castling refills the rook's, a promotion starts the new
-piece full). Each move counts down the mover's other pieces, and one that
-reaches 0 melts a step: queen to rook, rook to bishop, bishop or knight to
-pawn, each with a full timer of its new kind; a pawn, or a bishop or knight
-on the first or last rank (where no pawn may stand), into a puddle. No piece
+**Chocolate Chess** is ours: a piece left standing melts. Every piece starts
+wrapped and can't melt until its first move, which starts its timer of its
+owner's moves, 8 (12 for a pawn); every later move with it refills it
+(castling starts or refills the rook's, a promotion starts the new piece's).
+Each move counts down the mover's other unwrapped pieces, and one that
+reaches 0 melts away whole, into a puddle; the king never melts. No piece
 may land on a puddle, though sliders cross it and knights jump it, and it
 blocks no line; it dries after its owner's next three moves.
+- *Why wrapped, and why whole.* The first rules melted every piece from the
+  start, a step at a time (queen to rook to bishop to pawn to puddle). Since
+  only one piece moves a turn, everything left on the back rank melted
+  together around each side's eighth move, whoever played well. Wrapping
+  makes melting the price of developing a piece, which is a choice, and a
+  melt that takes the whole piece leaves one thing to watch, its timer.
 - *When a piece melts* is the one real choice. At the start of its owner's
   turn would let a melting pawn open a line onto the *other* king while it
   is the owner's move, a position chess can't have. So melts are part of the
   move that runs the timer out, and the usual legality test (make the move,
-  is the mover's king attacked?) covers them: a melting pawn that shields
+  is the mover's king attacked?) covers them: a melting piece that shields
   your king must be moved, or the line covered, and a melt that opens a line
   onto the other king is a discovered check, which can mate.
 - *In the engine* (`isChocolate`): `melt` holds each square's timer (null
-  where no piece melts), `puddles` `[{ sq, c, left }]`. `meltAfter`, called
-  by `makeMove` before the turn passes, does the counting and the melting,
-  and keeps the old timers, puddles and each melted piece on the history
-  entry for `undoMove`. A castling rook that melts ends its right. A melt
+  for a piece still wrapped, a king or an empty square), `puddles`
+  `[{ sq, c, left }]`. `meltAfter`, called by `makeMove` before the turn
+  passes, does the counting and the melting, and keeps the old timers,
+  puddles and each melted piece on the history entry for `undoMove`. No
+  castling right needs ending: a rook with a timer has moved. A melt
   resets the fifty-move count, as a capture does. `legalMoves` is the
   ordinary list less the moves that land on a puddle (a castling king's and
   rook's squares both count). Timers and puddles are part of `positionKey`.
-  A FEN carries neither (a loaded position starts every timer full), so, as
-  in Shadow Chess, a game is always replayed from its moves.
-  `Chess.meltsInto(t, sq)` says what a piece becomes; `meltList()` gives
-  the timers, the puddles and what the last move melted, for drawing.
+  A FEN carries neither (a loaded position has every piece wrapped), so,
+  as in Shadow Chess, a game is always replayed from its moves.
+  `meltList()` gives the timers, the pieces still wrapped, the puddles and
+  what the last move melted, for drawing.
 - *The boards* (`gridBoardView.js`, `replay.js`) draw through
-  `chocolateMarks.js`: a piece with 3 moves or fewer left goes soft and
-  brown with its timer in the corner (every piece has its timer in its
-  tooltip), a puddle is a pool of chocolate with its time, and a square the
+  `chocolateMarks.js`: a piece still wrapped has a gold foil glint, one with
+  3 moves or fewer left goes soft and brown with its timer in the corner
+  (every piece says where it stands in its tooltip), a puddle is a pool of chocolate with its time, and a square the
   last move melted drips once. Thumbnails, drawn from a FEN, show the
   pieces as they are but no puddles.
 - *LorFish* plays it through `legalMoves`, so it sees a melt as far as it
   searches. Beyond that, `LorFish.meltTerm`
   charges a piece with 1, 2 or 3 moves left MELT% (50), a quarter of that or
-  a ninth of what its melt costs, so it keeps the timers apart rather than
-  letting several run out at once: with it LorFish scored 62-63% against
-  itself without it, at 25, 50 and 100 alike, over 100 depth-2 games each,
-  and 65% over 48 at depth 3 (`experiments/2026-12-chocolate-melt`).
-- Casual, from the standard setup, a handicap allowed (every timer starts
-  full), no review; no material badges, since material melts away without
+  a ninth of its value, so it keeps the timers apart rather than letting
+  several run out at once. Under the first rules (a step down, no wrapping)
+  it scored 62-63% against itself without it, at 25, 50 and 100 alike, over
+  100 depth-2 games each, and 65% over 48 at depth 3
+  (`experiments/2026-12-chocolate-melt`); it has not been measured again
+  under the present ones.
+- Casual, from the standard setup, a handicap allowed (every piece starts
+  wrapped), no review; no material badges, since material melts away without
   a capture. Its badge is `chocolate_wins`, "Chocolatier". Tested in
   `test/unit/chocolate.test.js`, `test/integration/chocolate.games.test.js`
   (the server melting, and refusing a move onto a puddle) and

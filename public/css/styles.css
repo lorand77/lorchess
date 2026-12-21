@@ -511,9 +511,11 @@ html[data-piece-set="lorchess"] .mini-square img { width: 100%; height: 100%; }
     radial-gradient(circle at 65% 30%, rgba(60, 60, 60, 0.9) 0 18%, rgba(60, 60, 60, 0) 40%),
     radial-gradient(circle at 35% 65%, rgba(90, 90, 90, 0.8) 0 22%, rgba(90, 90, 90, 0) 48%);
 }
-/* Chocolate Chess (chocolateMarks.js): a piece close to melting goes soft
-   and brown, its timer in the corner; a puddle is a pool of chocolate with
-   its time; a square the last move melted drips once. */
+/* Chocolate Chess (chocolateMarks.js): a piece still wrapped has a gold foil
+   glint; one close to melting goes soft and brown, its timer in the corner;
+   a puddle is a pool of chocolate with its time; a square the last move
+   melted drips once. */
+.square.wrapped img.piece { filter: drop-shadow(0 0 1.5px rgba(212, 175, 55, 0.95)); }
 .square.melting img.piece { filter: sepia(0.45) saturate(1.3) drop-shadow(0 2px 2px rgba(92, 50, 20, 0.7)); }
 .square.melt-1 img.piece { filter: sepia(0.8) saturate(1.5) brightness(0.85) drop-shadow(0 3px 2px rgba(92, 50, 20, 0.9)); transform: scaleY(0.92); transform-origin: bottom; }
 .square .melt-left {

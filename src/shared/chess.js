@@ -46,11 +46,10 @@ const SHADOW_DRAIN = 2;
 const POCKET_TYPES = ['q', 'r', 'b', 'n', 'p'];
 // King of the Hill's centre: d4, e4, d5, e5.
 const HILL_SQUARES = [27, 28, 35, 36];
-// Chocolate Chess: how many of its owner's moves a piece stands unmoved
-// before it melts, what it melts into (null: a puddle), and how many of its
-// owner's moves a puddle lasts. The king never melts.
+// Chocolate Chess: how many of its owner's moves a piece that has moved may
+// stand still before it melts into a puddle, and how many of its owner's
+// moves a puddle lasts. The king never melts.
 const MELT_MOVES = { q: 8, r: 8, b: 8, n: 8, p: 12 };
-const MELT_TO = { q: 'r', r: 'b', b: 'p', n: 'p', p: null };
 const PUDDLE_MOVES = 3;
 const emptyPockets = () => ({
   [W]: { q: 0, r: 0, b: 0, n: 0, p: 0 },
@@ -79,8 +78,8 @@ class Chess {
     // each side three abilities it may use before a move, paid for in energy;
     // 'shatranj' is chess as played a thousand years ago, with a weak queen
     // and bishop, and a bare king that loses; 'rifle' has a capturing piece
-    // shoot its target and stay where it stands; 'chocolate' melts a piece
-    // left standing too long a step down; 'bughouse' is one board
+    // shoot its target and stay where it stands; 'chocolate' melts away a piece
+    // moved and then left standing too long; 'bughouse' is one board
     // of a two-board team game, its captures passed to a partner. Set it with
     // setVariant(), then reset() or loadFen(): those two deliberately leave the
     // rules alone, so loading a position never silently changes them, and they
@@ -359,39 +358,33 @@ class Chess {
     return out;
   }
 
-  // Chocolate Chess (ours): a piece left standing melts. Every piece but the
-  // king has a timer, 8 of its owner's moves (12 for a pawn), which a move
-  // with the piece resets (castling resets the rook's). Each move of yours
-  // counts down the timers of your pieces that didn't move, and one that
-  // reaches 0 melts at once, as part of that move: a queen into a rook, a
-  // rook into a bishop, a bishop or a knight into a pawn, with a full timer
-  // of its new kind; a pawn, or a bishop or knight on the first or last rank
-  // (where no pawn may stand), into a puddle. No piece may land on a puddle,
-  // though sliders pass through and knights over it; it dries after its
-  // owner's next three moves. A move must not leave your king in check after
-  // your melts, so a melting pawn that shields the king must be moved or the
-  // line covered; a melt that opens a line onto the other king gives check.
-  // Mate, stalemate and the draws are ordinary chess's; a melt resets the
-  // fifty-move count, as a capture does.
+  // Chocolate Chess (ours): a piece left standing melts. A piece stays
+  // wrapped, and never melts, until it first moves; that starts its timer, 8
+  // of its owner's moves (12 for a pawn), which every later move with it
+  // refills (castling starts or refills the rook's; a promotion starts the
+  // new piece's). Each move of yours counts down the timers of your unwrapped
+  // pieces that didn't move, and one that reaches 0 melts away at once, as
+  // part of that move, into a puddle: a queen as wholly as a pawn. The king
+  // never melts. No piece may land on a puddle, though sliders pass through
+  // and knights over it; it dries after its owner's next three moves. A move
+  // must not leave your king in check after your melts, so a melting piece
+  // that shields the king must be moved or the line covered; a melt that
+  // opens a line onto the other king gives check. Mate, stalemate and the
+  // draws are ordinary chess's; a melt resets the fifty-move count, as a
+  // capture does.
   //
-  // `melt` holds each square's timer (null where no piece melts), `puddles`
-  // [{ sq, c, left }]. Both are part of the position (repetition); a FEN has
-  // neither (a loaded position starts every timer full), so a game is always
-  // replayed from its moves, as Shadow Chess's is.
+  // `melt` holds each square's timer (null for a piece still wrapped, a king
+  // or an empty square), `puddles` [{ sq, c, left }]. Both are part of the
+  // position (repetition); a FEN has neither (a loaded position has every
+  // piece wrapped), so a game is always replayed from its moves, as Shadow
+  // Chess's is.
   get isChocolate() { return this.variant === 'chocolate'; }
 
-  // Every timer full and no puddles (or neither, in another variant).
+  // Every piece wrapped and no puddles (or neither, in another variant).
   resetMelt() {
     if (!this.isChocolate) { this.melt = this.puddles = null; return; }
-    this.melt = this.squares.map((p) => (p && MELT_MOVES[p.t]) || null);
+    this.melt = new Array(64).fill(null);
     this.puddles = [];
-  }
-
-  // What a piece of type `t` on `sq` melts into: a type, or null for a
-  // puddle (a pawn, or a bishop or knight where no pawn may stand).
-  static meltsInto(t, sq) {
-    const to = MELT_TO[t];
-    return to === 'p' && (rankOf(sq) === 0 || rankOf(sq) === 7) ? null : to;
   }
 
   puddleAt(sq) {
@@ -400,23 +393,27 @@ class Chess {
     return null;
   }
 
-  // For drawing: `pieces` each timer, [{ sq, left }]; `puddles` each puddle,
-  // [{ sq, left }], `left` its owner's moves before it dries; `melted` the
-  // squares the last move melted, [{ sq, from, to }] (`to` null: a puddle).
+  // For drawing: `pieces` each timer, [{ sq, left }]; `wrapped` the squares
+  // of the pieces still wrapped (no king); `puddles` each puddle, [{ sq,
+  // left }], `left` its owner's moves before it dries; `melted` what the last
+  // move melted, [{ sq, t }].
   meltList() {
     if (!this.melt) return null;
-    const pieces = [];
-    for (let sq = 0; sq < 64; sq++) if (this.melt[sq] != null && this.squares[sq]) pieces.push({ sq, left: this.melt[sq] });
+    const pieces = [], wrapped = [];
+    for (let sq = 0; sq < 64; sq++) {
+      const p = this.squares[sq];
+      if (!p || p.t === 'k') continue;
+      if (this.melt[sq] != null) pieces.push({ sq, left: this.melt[sq] });
+      else wrapped.push(sq);
+    }
     const last = this.history[this.history.length - 1];
-    const melted = last && last.melted
-      ? last.melted.map((x) => ({ sq: x.sq, from: x.piece.t, to: this.squares[x.sq] ? this.squares[x.sq].t : null }))
-      : [];
-    return { pieces, puddles: this.puddles.map((p) => ({ sq: p.sq, left: p.left })), melted };
+    const melted = last && last.melted ? last.melted.map((x) => ({ sq: x.sq, t: x.piece.t })) : [];
+    return { pieces, wrapped, puddles: this.puddles.map((p) => ({ sq: p.sq, left: p.left })), melted };
   }
 
   // After a move has been made on the board, before the turn passes: the
-  // moved piece's timer full, the mover's other pieces a move closer to
-  // melting, its puddles a move drier, and what reaches 0 melted. The old
+  // moved piece's timer full, the mover's other unwrapped pieces a move
+  // closer to melting, its puddles a move drier, and what reaches 0 melted. The old
   // timers and puddles, and each melted piece, go on the history entry for
   // undoMove.
   meltAfter(m, piece, h) {
@@ -448,23 +445,12 @@ class Chess {
       const p = this.squares[sq];
       if (!p || p.c !== c || sq === moved || melt[sq] == null) continue;
       if (--melt[sq] > 0) continue;
-      const t = Chess.meltsInto(p.t, sq);
+      // (No castling right to end: a rook with a timer has moved, and moving
+      // it ended its right.)
       (melted || (melted = [])).push({ sq, piece: p });
-      // A castling rook that melts takes its right with it (undoMove puts
-      // the rights back from the history entry).
-      if (p.t === 'r') {
-        for (const right of c === W ? ['K', 'Q'] : ['k', 'q']) {
-          if (this.castling[right] && sq === sqIdx(this.castleRook[right], c === W ? 0 : 7)) this.castling[right] = false;
-        }
-      }
-      if (t) {
-        this.squares[sq] = { t, c };
-        melt[sq] = MELT_MOVES[t];
-      } else {
-        this.squares[sq] = null;
-        melt[sq] = null;
-        puddles.push({ sq, c, left: PUDDLE_MOVES });
-      }
+      this.squares[sq] = null;
+      melt[sq] = null;
+      puddles.push({ sq, c, left: PUDDLE_MOVES });
     }
     if (melted) h.melted = melted;
     this.melt = melt;
