@@ -1,9 +1,9 @@
 "use strict";
 
 // Chocolate Chess over the socket and against LorFish: casual, from the
-// standard setup; the server melts what was left standing as part of the
-// move that ran its timer out, sends the melted position, and refuses a move
-// onto a puddle.
+// standard setup; the server melts a piece that moved and then stood too long
+// as part of the move that ran its timer out, leaves the pieces never moved
+// whole, sends the melted position, and refuses a move onto a puddle.
 
 const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
@@ -30,25 +30,25 @@ test("a game between people: what stands still melts, and nothing lands on a pud
   assert.equal(db().prepare("SELECT rated FROM games WHERE id = ?").get(gameId).rated, 0, "casual");
   const move = (s, from, to) => emitAck(s, "move:make", { gameId, from: sq(from), to: sq(to) });
 
-  // Both knights on the king's side hop out and back; everything else on
-  // the back ranks stands for eight moves.
-  const hops = [["g1", "f3"], ["f3", "g1"]], blackHops = [["g8", "f6"], ["f6", "g8"]];
+  // White's g1 knight moves once and then stands; after that only the b1
+  // knight hops to and fro, as Black's g8 knight does. Everything else never
+  // moves, and stays wrapped.
+  assert.deepEqual(await move(white, "g1", "f3"), { ok: true });
+  assert.deepEqual(await move(black, "g8", "f6"), { ok: true });
+  const hops = [["b1", "c3"], ["c3", "b1"]], blackHops = [["f6", "g8"], ["g8", "f6"]];
   for (let i = 0; i < 7; i++) {
     assert.deepEqual(await move(white, ...hops[i % 2]), { ok: true });
     assert.deepEqual(await move(black, ...blackHops[i % 2]), { ok: true });
   }
   const seen = waitFor(black, "move:made");
-  assert.deepEqual(await move(white, "f3", "g1"), { ok: true });
+  assert.deepEqual(await move(white, "c3", "b1"), { ok: true });
   const made = await seen;
-  // White's eighth move: the rooks into bishops, the queen into a rook, the
-  // knight and bishops on the first rank into puddles.
-  assert.equal(made.fen.split(" ")[0], "rnbqkb1r/pppppppp/5n2/8/8/8/PPPPPPPP/B2RK1NB");
-  assert.equal(made.fen.split(" ")[2], "kq", "White's rooks are gone, and its castling with them");
-  assert.deepEqual(await move(black, "f6", "g8"), { ok: true });
-  assert.deepEqual(await move(white, "e1", "f1"), { ok: false, error: "Illegal move." }, "f1 is a puddle");
-  assert.deepEqual(await move(white, "e2", "e3"), { ok: true });
+  // White's eighth move since: the f3 knight melts away; nothing wrapped does.
+  assert.equal(made.fen.split(" ")[0], "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKB1R");
+  assert.equal(made.fen.split(" ")[2], "KQkq", "the wrapped rooks keep their castling");
   assert.deepEqual(await move(black, "g8", "f6"), { ok: true });
-  assert.deepEqual(await move(white, "e1", "e2"), { ok: true });
+  assert.deepEqual(await move(white, "f2", "f3"), { ok: false, error: "Illegal move." }, "f3 is a puddle");
+  assert.deepEqual(await move(white, "e2", "e4"), { ok: true });
   a.close();
   b.close();
 });

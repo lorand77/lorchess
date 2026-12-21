@@ -1,10 +1,10 @@
 "use strict";
 
 // Chocolate Chess in the rules engine (src/shared/chess.js, variant
-// 'chocolate'): every piece but the king has a timer of its owner's moves (8,
-// a pawn 12) that a move with it refills; a piece left standing melts a step
-// down (queen, rook, bishop, pawn, puddle; a knight to a pawn; a bishop or
-// knight on the first or last rank straight to a puddle); no piece may land
+// 'chocolate'): every piece starts wrapped and never melts until it first
+// moves; that starts its timer of its owner's moves (8, a pawn 12), and every
+// later move with it refills it. A piece left standing until its timer runs
+// out melts away whole into a puddle; the king never melts. No piece may land
 // on a puddle, which dries after its owner's next three moves. Melts are part
 // of the move that causes them, so the mover's king must be safe after them.
 // Timers and puddles are part of the position, and undo restores them.
@@ -33,6 +33,7 @@ const play = (c, ...ucis) => {
 const can = (c, uci) => !!c.findMove(sqOf(uci.slice(0, 2)), sqOf(uci.slice(2, 4)));
 const timer = (c, name) => c.melt[sqOf(name)];
 const board = (c) => c.fen().split(" ")[0];
+const noTimers = () => new Array(64).fill(null);
 // The kings stepping to and fro, `n` moves each, leaving the rest standing.
 const shuffleKings = (c, n, w = ["e1d1", "d1e1"], b = ["e8d8", "d8e8"]) => {
   for (let i = 0; i < n; i++) play(c, w[i % 2], b[i % 2]);
@@ -50,81 +51,98 @@ describe("Chocolate Chess: the catalogue", () => {
   });
 });
 
-describe("Chocolate Chess: timers", () => {
-  test("start full: 8 a piece, 12 a pawn, none for a king; a loaded position too", () => {
+describe("Chocolate Chess: wrapped, and timers", () => {
+  test("every piece starts wrapped, in a loaded position too, and none has a timer", () => {
     for (const c of [choc(), choc("4k3/8/8/8/8/8/4P3/R3K2N w Q - 0 1")]) {
-      for (let sq = 0; sq < 64; sq++) {
-        const p = c.squares[sq];
-        const want = !p || p.t === "k" ? null : p.t === "p" ? 12 : 8;
-        assert.equal(c.melt[sq], want, `square ${sq}`);
-      }
+      assert.deepEqual(c.melt, noTimers());
+      const pieces = [];
+      for (let sq = 0; sq < 64; sq++) if (c.squares[sq] && c.squares[sq].t !== "k") pieces.push(sq);
+      assert.deepEqual(c.meltList().wrapped, pieces, "every piece but the kings listed as wrapped");
+      assert.deepEqual(c.meltList().pieces, []);
     }
+    assert.equal(choc().meltList().wrapped.length, 30);
   });
 
-  test("a move refills the piece that moved and counts down the mover's others, not the other side's", () => {
+  test("a first move starts a piece's timer and a later one refills it; the mover's moved pieces count down, not its wrapped ones nor the other side's", () => {
     const c = play(choc(), "g1f3");
     assert.equal(timer(c, "f3"), 8);
     assert.equal(timer(c, "g1"), null);
-    assert.equal(timer(c, "b1"), 7);
-    assert.equal(timer(c, "e2"), 11);
-    assert.equal(timer(c, "b8"), 8, "Black's wait for Black's moves");
-    play(c, "e7e5", "f3e5");
+    assert.equal(timer(c, "b1"), null, "still wrapped");
+    assert.deepEqual(c.meltList().pieces, [{ sq: sqOf("f3"), left: 8 }]);
+    assert.equal(c.meltList().wrapped.length, 29);
+    assert.equal(c.meltList().wrapped.includes(sqOf("f3")), false);
+    play(c, "e7e5", "e2e4");
+    assert.equal(timer(c, "e4"), 12, "a pawn's is 12");
+    assert.equal(timer(c, "f3"), 7);
+    assert.equal(timer(c, "e5"), 12, "Black's wait for Black's moves");
+    play(c, "b8c6", "f3e5");
     assert.equal(timer(c, "e5"), 8, "a capture is a move like any other");
-    assert.equal(timer(c, "b1"), 6);
-    assert.equal(timer(c, "e2"), 10);
+    assert.equal(timer(c, "e4"), 11);
+    assert.equal(timer(c, "c6"), 8);
+    assert.equal(timer(c, "d2"), null);
   });
 
-  test("castling refills the rook", () => {
+  test("castling unwraps the rook, and starts its timer", () => {
     const c = choc("4k3/8/8/8/8/8/8/4K2R w K - 0 1");
-    c.melt[sqOf("h1")] = 3;
+    assert.equal(timer(c, "h1"), null);
     play(c, "e1g1");
     assert.equal(timer(c, "f1"), 8);
-    assert.equal(c.squares[sqOf("f1")].t, "r");
+    assert.equal(timer(c, "h1"), null);
+    assert.equal(timer(c, "g1"), null, "the king has none");
+  });
+
+  test("a promoted piece starts with a full timer, a piece's and not a pawn's", () => {
+    const c = choc("8/P3k3/8/8/8/8/8/4K3 w - - 0 1");
+    c.melt[sqOf("a7")] = 2;
+    play(c, "a7a8q");
+    assert.deepEqual(c.squares[sqOf("a8")], { t: "q", c: W });
+    assert.equal(timer(c, "a8"), 8);
+    const w = play(choc("8/P3k3/8/8/8/8/8/4K3 w - - 0 1"), "a7a8n");
+    assert.equal(timer(w, "a8"), 8, "a wrapped pawn's promotion too");
   });
 });
 
 describe("Chocolate Chess: melting", () => {
-  test("a queen left standing melts into a rook, a bishop, a pawn and a puddle, each with a full timer", () => {
-    const c = choc("4k3/8/8/8/1Q6/8/8/4K3 w - - 0 1");
-    shuffleKings(c, 7);
+  test("a piece that has moved melts away whole when its timer runs out, a queen as a pawn", () => {
+    const c = choc("4k3/8/8/8/8/8/3P4/1Q2K3 w - - 0 1");
+    play(c, "b1b4", "e8d8");
+    shuffleKings(c, 7, ["e1f1", "f1e1"], ["d8e8", "e8d8"]);
     assert.equal(timer(c, "b4"), 1);
     assert.equal(c.squares[sqOf("b4")].t, "q");
-    play(c, "d1e1");
-    assert.deepEqual(c.squares[sqOf("b4")], { t: "r", c: W }, "melted on White's eighth move");
-    assert.equal(timer(c, "b4"), 8);
+    play(c, "f1e1");
+    assert.equal(c.squares[sqOf("b4")], null, "melted on White's eighth move after its own");
+    assert.equal(timer(c, "b4"), null);
     assert.equal(c.halfmove, 0, "a melt resets the fifty-move count");
-    assert.deepEqual(c.meltList().melted, [{ sq: sqOf("b4"), from: "q", to: "r" }]);
-    play(c, "d8e8");
-    shuffleKings(c, 4);
-    assert.equal(c.squares[sqOf("b4")].t, "r");
-    shuffleKings(c, 4);
-    assert.equal(c.squares[sqOf("b4")].t, "b");
-    shuffleKings(c, 8);
-    assert.deepEqual(c.squares[sqOf("b4")], { t: "p", c: W });
-    assert.equal(timer(c, "b4"), 12);
-    shuffleKings(c, 12);
-    assert.equal(c.squares[sqOf("b4")], null, "the pawn melted away");
+    assert.deepEqual(c.meltList().melted, [{ sq: sqOf("b4"), t: "q" }]);
     assert.deepEqual(c.meltList().puddles, [{ sq: sqOf("b4"), left: 3 }]);
+    assert.deepEqual(c.squares[sqOf("d2")], { t: "p", c: W }, "the wrapped pawn stood as long, and is whole");
+
+    const p = choc("4k3/8/8/8/8/8/3P4/4K3 w - - 0 1");
+    play(p, "d2d3", "e8d8");
+    shuffleKings(p, 11, ["e1f1", "f1e1"], ["d8e8", "e8d8"]);
+    assert.equal(timer(p, "d3"), 1, "a pawn lasts twelve");
+    play(p, "f1e1");
+    assert.equal(p.squares[sqOf("d3")], null);
   });
 
-  test("a knight melts into a pawn, but on the first or last rank a bishop or knight melts straight into a puddle", () => {
-    const c = choc("1n2k3/8/8/8/3N4/8/8/2B1K3 w - - 0 1");
-    shuffleKings(c, 8);
-    assert.deepEqual(c.squares[sqOf("d4")], { t: "p", c: W });
-    assert.equal(c.squares[sqOf("c1")], null);
-    assert.equal(c.squares[sqOf("b8")], null, "Black's too, on Black's eighth move");
-    assert.deepEqual(c.meltList().puddles.map((p) => p.sq).sort((a, b) => a - b), [sqOf("c1"), sqOf("b8")]);
+  test("a piece never moved never melts, however long it stands, and neither does a king", () => {
+    const c = choc("rnbqk3/pppp4/8/8/8/8/PPPP4/RNBQK3 w Qq - 0 1");
+    const before = board(c);
+    shuffleKings(c, 40, ["e1f1", "f1e1"], ["e8f8", "f8e8"]);
+    assert.equal(board(c), before);
+    assert.deepEqual(c.melt, noTimers());
+    assert.equal(c.meltList().wrapped.length, 16);
+    assert.deepEqual(c.meltList().pieces, [], "nor do the kings get a timer");
+    assert.deepEqual(c.meltList().puddles, []);
   });
 
-  test("a melted castling rook takes its right with it", () => {
-    const c = choc("4k3/8/8/8/8/8/8/R3K1NR w KQ - 0 1");
-    c.melt[sqOf("h1")] = 1;
-    play(c, "g1f3");
-    assert.equal(c.squares[sqOf("h1")].t, "b");
-    assert.equal(c.castling.K, false);
-    assert.equal(c.castling.Q, true, "the other rook keeps its own");
-    c.undoMove();
-    assert.equal(c.castling.K, true, "and undo puts it back");
+  test("an unmoved rook keeps its castling right, however long it stands", () => {
+    const c = choc("4k3/8/8/8/8/8/8/R3K1N1 w Q - 0 1");
+    for (let i = 0; i < 20; i++) play(c, i % 2 ? "f3g1" : "g1f3", i % 2 ? "d8e8" : "e8d8");
+    assert.deepEqual(c.squares[sqOf("a1")], { t: "r", c: W });
+    assert.equal(c.castling.Q, true);
+    play(c, "e1c1");
+    assert.equal(timer(c, "d1"), 8);
   });
 
   test("the mover's king must be safe after its melts", () => {
@@ -145,12 +163,6 @@ describe("Chocolate Chess: melting", () => {
     m.melt[sqOf("e2")] = 1;
     play(m, "a1a2");
     assert.equal(m.isCheckmate(), true);
-  });
-
-  test("the king never melts", () => {
-    const c = shuffleKings(choc("4k3/8/8/8/8/8/8/4K3 w - - 0 1"), 30);
-    assert.equal(c.squares[sqOf("e1")].t, "k");
-    assert.equal(c.meltList().pieces.length, 0);
   });
 });
 
@@ -211,12 +223,16 @@ describe("Chocolate Chess: the position", () => {
     }
   });
 
-  test("the same pieces with other timers are no repetition", () => {
+  test("the same pieces with other timers, or unwrapped, are no repetition", () => {
     const c = choc("4k3/8/8/8/8/8/8/R3K3 w - - 0 1");
-    const start = c.positionKey();
+    const wrapped = c.positionKey();
+    play(c, "a1a2", "e8d8", "a2a1", "d8e8");
+    assert.equal(board(c), "4k3/8/8/8/8/8/8/R3K3");
+    assert.notEqual(c.positionKey(), wrapped, "the rook has moved");
+    const unwrapped = c.positionKey();
     play(c, "e1d1", "e8d8", "d1e1", "d8e8");
     assert.equal(board(c), "4k3/8/8/8/8/8/8/R3K3");
-    assert.notEqual(c.positionKey(), start);
+    assert.notEqual(c.positionKey(), unwrapped, "its timer has run down");
   });
 });
 
