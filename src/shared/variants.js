@@ -160,6 +160,14 @@ const VARIANTS = [
   // ordinary chess). Casual while new.
   { key: 'rifle', label: 'Rifle Chess', standardSetup: true, reviewable: false, rateable: false,
     materialBadges: true, moveBadges: true, bot: true },
+  // Ours: a piece left standing too long melts a step down (queen, rook,
+  // bishop, pawn, a puddle no piece may land on for a while); the king never
+  // melts (chess.js isChocolate). Opens from the standard setup; a handicap
+  // leaves the rule alone. Material melts away without a capture, so no
+  // material badges. No review (Stockfish plays ordinary chess). Casual
+  // while new.
+  { key: 'chocolate', label: 'Chocolate Chess', standardSetup: true, reviewable: false, rateable: false,
+    materialBadges: false, moveBadges: true, bot: true },
   // Ours: Rifle Chess on a 10x10 board, in its own engine (rifle10.js), with
   // Hidden Fortress's army bought on points (53 here, the usual army's price;
   // its own prices, the heavy tank 15)

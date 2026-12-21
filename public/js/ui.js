@@ -776,6 +776,8 @@ function render() {
     duck: !infinite && chess.isDuck ? chess.duck : null,
     // Elemental Chess: frozen and shielded pieces, and the stones' time.
     elements: !infinite && chess.elementList ? chess.elementList() : null,
+    // Chocolate Chess: the timers and puddles.
+    chocolate: !infinite && chess.meltList ? chess.meltList() : null,
     animation: moveAnim,
   });
   if (!animating) moveAnim = null;

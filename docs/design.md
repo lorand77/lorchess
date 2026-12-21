@@ -9,7 +9,7 @@ repo are in `docs/CLAUDE.md`.
 LorChess is a chess web app. Signed-in users play **LorFish** (the built-in
 engine) or **each other in real time**, with server-side clocks and Elo, in
 standard chess, Chess960, Atomic, Pawn Wars, Crazyhouse, Antichess, King of
-the Hill, Three-check, Horde, Racing Kings, Gambling Madness, Hand and Brain Duel, Fog of War, Shadow Chess, Capture the Flag, Hidden Armies, Hidden Fortress, Duck Chess, Shatranj, Rifle Chess, WWII Chess or infinite chess, on a board with no edges, and in
+the Hill, Three-check, Horde, Racing Kings, Gambling Madness, Hand and Brain Duel, Fog of War, Shadow Chess, Capture the Flag, Hidden Armies, Hidden Fortress, Duck Chess, Shatranj, Rifle Chess, Chocolate Chess, WWII Chess or infinite chess, on a board with no edges, and in
 teams of two: Bughouse and four-player chess. Around the games: puzzles, an
 analysis board, achievements, friends, a leaderboard, spectating, in-game chat
 and a promo-code membership. Node.js + SQLite on the server, vanilla JS in the
@@ -31,7 +31,7 @@ browser, no build step.
 `src/shared/chess.js` is a framework-agnostic `Chess` class: move generation,
 legality, FEN, SAN, draw/mate detection, Chess960 castling from arbitrary
 squares, and the Atomic, Pawn Wars, Crazyhouse, Antichess, King of the Hill,
-Three-check, Horde, Racing Kings, Gambling Madness, Hand and Brain Duel, Fog of War, Shadow Chess, Capture the Flag, Hidden Armies, Hidden Fortress, Duck Chess, Shatranj, Rifle Chess and Bughouse rule sets.
+Three-check, Horde, Racing Kings, Gambling Madness, Hand and Brain Duel, Fog of War, Shadow Chess, Capture the Flag, Hidden Armies, Hidden Fortress, Duck Chess, Shatranj, Rifle Chess, Chocolate Chess and Bughouse rule sets.
 Infinite chess, whose board has no edges, has an engine of its own,
 `src/shared/infiniteChess.js`; `src/shared/engines.js` gives each game the one
 its variant needs. Four-player chess has a third, `src/shared/fourPlayer.js`, and WWII Chess, on a board ten squares across, a fourth, `src/shared/rifle10.js`. `src/shared/lorfish.js` is **LorFish**, a synchronous search
@@ -297,6 +297,54 @@ draws a shot as a line from the shooter to its target (`shot` in the move
 animation, `.shot-line`), with the target fading; nothing slides, and the
 promotion dialog opens only for a move that has one. It opens from the
 standard setup and takes a handicap; casual while new; no review.
+
+**Chocolate Chess** is ours: a piece left standing melts. Every piece but
+the king has a timer of its owner's moves, 8 (12 for a pawn), which a move
+with it refills (castling refills the rook's, a promotion starts the new
+piece full). Each move counts down the mover's other pieces, and one that
+reaches 0 melts a step: queen to rook, rook to bishop, bishop or knight to
+pawn, each with a full timer of its new kind; a pawn, or a bishop or knight
+on the first or last rank (where no pawn may stand), into a puddle. No piece
+may land on a puddle, though sliders cross it and knights jump it, and it
+blocks no line; it dries after its owner's next three moves.
+- *When a piece melts* is the one real choice. At the start of its owner's
+  turn would let a melting pawn open a line onto the *other* king while it
+  is the owner's move, a position chess can't have. So melts are part of the
+  move that runs the timer out, and the usual legality test (make the move,
+  is the mover's king attacked?) covers them: a melting pawn that shields
+  your king must be moved, or the line covered, and a melt that opens a line
+  onto the other king is a discovered check, which can mate.
+- *In the engine* (`isChocolate`): `melt` holds each square's timer (null
+  where no piece melts), `puddles` `[{ sq, c, left }]`. `meltAfter`, called
+  by `makeMove` before the turn passes, does the counting and the melting,
+  and keeps the old timers, puddles and each melted piece on the history
+  entry for `undoMove`. A castling rook that melts ends its right. A melt
+  resets the fifty-move count, as a capture does. `legalMoves` is the
+  ordinary list less the moves that land on a puddle (a castling king's and
+  rook's squares both count). Timers and puddles are part of `positionKey`.
+  A FEN carries neither (a loaded position starts every timer full), so, as
+  in Shadow Chess, a game is always replayed from its moves.
+  `Chess.meltsInto(t, sq)` says what a piece becomes; `meltList()` gives
+  the timers, the puddles and what the last move melted, for drawing.
+- *The boards* (`gridBoardView.js`, `replay.js`) draw through
+  `chocolateMarks.js`: a piece with 3 moves or fewer left goes soft and
+  brown with its timer in the corner (every piece has its timer in its
+  tooltip), a puddle is a pool of chocolate with its time, and a square the
+  last move melted drips once. Thumbnails, drawn from a FEN, show the
+  pieces as they are but no puddles.
+- *LorFish* plays it through `legalMoves`, so it sees a melt as far as it
+  searches. Beyond that, `LorFish.meltTerm`
+  charges a piece with 1, 2 or 3 moves left MELT% (50), a quarter of that or
+  a ninth of what its melt costs, so it keeps the timers apart rather than
+  letting several run out at once: with it LorFish scored 62-63% against
+  itself without it, at 25, 50 and 100 alike, over 100 depth-2 games each,
+  and 65% over 48 at depth 3 (`experiments/2026-12-chocolate-melt`).
+- Casual, from the standard setup, a handicap allowed (every timer starts
+  full), no review; no material badges, since material melts away without
+  a capture. Its badge is `chocolate_wins`, "Chocolatier". Tested in
+  `test/unit/chocolate.test.js`, `test/integration/chocolate.games.test.js`
+  (the server melting, and refusing a move onto a puddle) and
+  `test/browser/chocolate.test.cjs`.
 
 **WWII Chess** (the key `rifle10`: it was Rifle Chess 10x10 at first, and kept its key) is ours: Rifle Chess on a board of ten files (a–j)
 and ten ranks, with the army bought and set up as in Hidden Fortress and
@@ -2547,8 +2595,8 @@ in the member's browser, so reviews cost the server nothing.
 
 Only Standard and Chess960 are reviewable (`reviewable` in `variants.js`);
 Stockfish does not know the Atomic, Pawn Wars, Crazyhouse, Antichess, King of
-the Hill, Three-check, Horde, Racing Kings, Shatranj, Rifle Chess, Rifle Chess
-10x10 or infinite-chess rules.
+the Hill, Three-check, Horde, Racing Kings, Shatranj, Rifle Chess, Chocolate
+Chess, Rifle Chess 10x10 or infinite-chess rules.
 
 ## The result card
 

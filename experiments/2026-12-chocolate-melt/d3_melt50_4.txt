@@ -1,0 +1,4 @@
+A {"MELT":50} vs B {"MELT":0} at depth 3: 8 games from opening 4
+A: +5 =2 -1, score 75.0%
+melted: A 86, B 93
+average 59 plies, 0 stopped at 300, 116.5 s per game

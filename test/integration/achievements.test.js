@@ -364,6 +364,8 @@ describe("aggregate achievements", () => {
     assert.ok(has(keys, "shatranj_wins") && lacks(keys, "every_variant"), keys);
     keys = win("rifle");
     assert.ok(has(keys, "rifle_wins") && lacks(keys, "every_variant"), keys);
+    keys = win("chocolate");
+    assert.ok(has(keys, "chocolate_wins") && lacks(keys, "every_variant"), keys);
     keys = win("rifle10", new Rifle10().fen(), ["e2e4", "e9e7"]);
     assert.ok(has(keys, "rifle10_wins") && lacks(keys, "every_variant"), keys);
     // A win against LorFish is a standard win too.

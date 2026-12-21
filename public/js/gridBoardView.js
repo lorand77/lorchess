@@ -39,6 +39,8 @@
 //                  elementList), or null: a frozen piece is iced over, a
 //                  shielded one ringed, and a stone (a piece, t 's') shows
 //                  the moves it still stands for
+//     chocolate    Chocolate Chess's timers and puddles (chess.js meltList),
+//                  or null: drawn by chocolateMarks.js
 //   hints may also mark 'duck': a square the duck may be put on; and
 //   'target': a square an ability may be aimed at.
 //     hints        Map of square -> 'move' | 'capture' | 'premove'
@@ -74,7 +76,8 @@ window.GridBoardView = (function () {
 
     function render(state) {
       boardEl.innerHTML = '';
-      const { pieces, flip, lastMove, premove, selected, check, mustCapture, hill, fog, shadows, duck, zone, hints, elements } = state;
+      const { pieces, flip, lastMove, premove, selected, check, mustCapture, hill, fog, shadows, duck, zone, hints, elements, chocolate } = state;
+      const melt = ChocolateMarks.index(chocolate);
       const shadowOn = new Map((shadows || []).map((s) => [s.sq, s]));
       const frozenOn = new Set(), shieldOn = new Set();
       const stoneOn = new Map(elements ? elements.stones.map((s) => [s.sq, s]) : []);
@@ -159,6 +162,8 @@ window.GridBoardView = (function () {
               div.title = 'Damaged: one more hit destroys it';
             }
           }
+          // Chocolate Chess: a piece's timer once low, a puddle's time.
+          ChocolateMarks.draw(div, sq, melt);
           // Elemental Chess: what an effect is, and how long a stone has.
           const badge = (text, cls, title) => {
             const b = document.createElement('span');

@@ -506,6 +506,7 @@ function evaluateStats(userId, ref) {
     ["elemental_wins", tierFor("elemental_wins", byVariant.elemental || 0)],
     ["shatranj_wins", tierFor("shatranj_wins", byVariant.shatranj || 0)],
     ["rifle_wins", tierFor("rifle_wins", byVariant.rifle || 0)],
+    ["chocolate_wins", tierFor("chocolate_wins", byVariant.chocolate || 0)],
     ["rifle10_wins", tierFor("rifle10_wins", byVariant.rifle10 || 0)],
     ["bughouse_wins", tierFor("bughouse_wins", byVariant.bughouse || 0)],
     ["fourplayer_wins", tierFor("fourplayer_wins", byVariant.fourplayer || 0)],

@@ -46,6 +46,12 @@ const SHADOW_DRAIN = 2;
 const POCKET_TYPES = ['q', 'r', 'b', 'n', 'p'];
 // King of the Hill's centre: d4, e4, d5, e5.
 const HILL_SQUARES = [27, 28, 35, 36];
+// Chocolate Chess: how many of its owner's moves a piece stands unmoved
+// before it melts, what it melts into (null: a puddle), and how many of its
+// owner's moves a puddle lasts. The king never melts.
+const MELT_MOVES = { q: 8, r: 8, b: 8, n: 8, p: 12 };
+const MELT_TO = { q: 'r', r: 'b', b: 'p', n: 'p', p: null };
+const PUDDLE_MOVES = 3;
 const emptyPockets = () => ({
   [W]: { q: 0, r: 0, b: 0, n: 0, p: 0 },
   [B]: { q: 0, r: 0, b: 0, n: 0, p: 0 },
@@ -73,7 +79,8 @@ class Chess {
     // each side three abilities it may use before a move, paid for in energy;
     // 'shatranj' is chess as played a thousand years ago, with a weak queen
     // and bishop, and a bare king that loses; 'rifle' has a capturing piece
-    // shoot its target and stay where it stands; 'bughouse' is one board
+    // shoot its target and stay where it stands; 'chocolate' melts a piece
+    // left standing too long a step down; 'bughouse' is one board
     // of a two-board team game, its captures passed to a partner. Set it with
     // setVariant(), then reset() or loadFen(): those two deliberately leave the
     // rules alone, so loading a position never silently changes them, and they
@@ -83,7 +90,9 @@ class Chess {
   }
 
   setVariant(name) {
-    this.variant = ['atomic', 'pawnwars', 'crazyhouse', 'antichess', 'kingofthehill', 'threecheck', 'horde', 'racingkings', 'gambling', 'handbrainduel', 'fog', 'shadow', 'captureflag', 'hidden', 'fortress', 'duck', 'elemental', 'shatranj', 'rifle', 'bughouse'].includes(name) ? name : 'standard';
+    this.variant = ['atomic', 'pawnwars', 'crazyhouse', 'antichess', 'kingofthehill', 'threecheck', 'horde', 'racingkings', 'gambling', 'handbrainduel', 'fog', 'shadow', 'captureflag', 'hidden', 'fortress', 'duck', 'elemental', 'shatranj', 'rifle', 'chocolate', 'bughouse'].includes(name) ? name : 'standard';
+    // Chocolate Chess's timers too, every piece's full.
+    if (this.squares) this.resetMelt();
     // Elemental Chess's state comes with the rules, so a board asked about
     // before its position is loaded still answers (the usual drafts).
     if (this.turn) this.resetElements(Chess.standardSetup('elemental'), Chess.standardSetup('elemental'), this.turn === W ? 1 : 0, this.turn === B ? 1 : 0);
@@ -348,6 +357,118 @@ class Chess {
       for (const s of this.shadows[c]) out.push({ sq: s.sq, piece: { t: s.t, c }, left: c === this.turn ? 1 : 2 });
     }
     return out;
+  }
+
+  // Chocolate Chess (ours): a piece left standing melts. Every piece but the
+  // king has a timer, 8 of its owner's moves (12 for a pawn), which a move
+  // with the piece resets (castling resets the rook's). Each move of yours
+  // counts down the timers of your pieces that didn't move, and one that
+  // reaches 0 melts at once, as part of that move: a queen into a rook, a
+  // rook into a bishop, a bishop or a knight into a pawn, with a full timer
+  // of its new kind; a pawn, or a bishop or knight on the first or last rank
+  // (where no pawn may stand), into a puddle. No piece may land on a puddle,
+  // though sliders pass through and knights over it; it dries after its
+  // owner's next three moves. A move must not leave your king in check after
+  // your melts, so a melting pawn that shields the king must be moved or the
+  // line covered; a melt that opens a line onto the other king gives check.
+  // Mate, stalemate and the draws are ordinary chess's; a melt resets the
+  // fifty-move count, as a capture does.
+  //
+  // `melt` holds each square's timer (null where no piece melts), `puddles`
+  // [{ sq, c, left }]. Both are part of the position (repetition); a FEN has
+  // neither (a loaded position starts every timer full), so a game is always
+  // replayed from its moves, as Shadow Chess's is.
+  get isChocolate() { return this.variant === 'chocolate'; }
+
+  // Every timer full and no puddles (or neither, in another variant).
+  resetMelt() {
+    if (!this.isChocolate) { this.melt = this.puddles = null; return; }
+    this.melt = this.squares.map((p) => (p && MELT_MOVES[p.t]) || null);
+    this.puddles = [];
+  }
+
+  // What a piece of type `t` on `sq` melts into: a type, or null for a
+  // puddle (a pawn, or a bishop or knight where no pawn may stand).
+  static meltsInto(t, sq) {
+    const to = MELT_TO[t];
+    return to === 'p' && (rankOf(sq) === 0 || rankOf(sq) === 7) ? null : to;
+  }
+
+  puddleAt(sq) {
+    if (!this.puddles) return null;
+    for (const p of this.puddles) if (p.sq === sq) return p;
+    return null;
+  }
+
+  // For drawing: `pieces` each timer, [{ sq, left }]; `puddles` each puddle,
+  // [{ sq, left }], `left` its owner's moves before it dries; `melted` the
+  // squares the last move melted, [{ sq, from, to }] (`to` null: a puddle).
+  meltList() {
+    if (!this.melt) return null;
+    const pieces = [];
+    for (let sq = 0; sq < 64; sq++) if (this.melt[sq] != null && this.squares[sq]) pieces.push({ sq, left: this.melt[sq] });
+    const last = this.history[this.history.length - 1];
+    const melted = last && last.melted
+      ? last.melted.map((x) => ({ sq: x.sq, from: x.piece.t, to: this.squares[x.sq] ? this.squares[x.sq].t : null }))
+      : [];
+    return { pieces, puddles: this.puddles.map((p) => ({ sq: p.sq, left: p.left })), melted };
+  }
+
+  // After a move has been made on the board, before the turn passes: the
+  // moved piece's timer full, the mover's other pieces a move closer to
+  // melting, its puddles a move drier, and what reaches 0 melted. The old
+  // timers and puddles, and each melted piece, go on the history entry for
+  // undoMove.
+  meltAfter(m, piece, h) {
+    const c = piece.c;
+    h.melt = this.melt;
+    h.puddles = this.puddles;
+    const melt = this.melt.slice();
+    let moved;
+    if (m.castle) {
+      const r = rankOf(m.from);
+      const rookFrom = m.rookFrom != null ? m.rookFrom : sqIdx(m.castle === 'K' ? 7 : 0, r);
+      moved = sqIdx(m.castle === 'K' ? 5 : 3, r);
+      melt[m.from] = melt[rookFrom] = null;
+      melt[moved] = MELT_MOVES.r;
+    } else {
+      moved = m.to;
+      if (!m.drop) melt[m.from] = null;
+      if (m.enpassant) melt[sqIdx(fileOf(m.to), rankOf(m.from))] = null;
+      const landed = this.squares[m.to];
+      melt[m.to] = (landed && MELT_MOVES[landed.t]) || null;
+    }
+    const puddles = [];
+    for (const p of this.puddles) {
+      if (p.c !== c) puddles.push(p);
+      else if (p.left > 1) puddles.push({ sq: p.sq, c, left: p.left - 1 });
+    }
+    let melted = null;
+    for (let sq = 0; sq < 64; sq++) {
+      const p = this.squares[sq];
+      if (!p || p.c !== c || sq === moved || melt[sq] == null) continue;
+      if (--melt[sq] > 0) continue;
+      const t = Chess.meltsInto(p.t, sq);
+      (melted || (melted = [])).push({ sq, piece: p });
+      // A castling rook that melts takes its right with it (undoMove puts
+      // the rights back from the history entry).
+      if (p.t === 'r') {
+        for (const right of c === W ? ['K', 'Q'] : ['k', 'q']) {
+          if (this.castling[right] && sq === sqIdx(this.castleRook[right], c === W ? 0 : 7)) this.castling[right] = false;
+        }
+      }
+      if (t) {
+        this.squares[sq] = { t, c };
+        melt[sq] = MELT_MOVES[t];
+      } else {
+        this.squares[sq] = null;
+        melt[sq] = null;
+        puddles.push({ sq, c, left: PUDDLE_MOVES });
+      }
+    }
+    if (melted) h.melted = melted;
+    this.melt = melt;
+    this.puddles = puddles;
   }
 
   // Duck Chess (chess.com's rules): a turn is a move and then the duck, which
@@ -1229,6 +1350,7 @@ class Chess {
     this.dealt = null;
     this.fogVisible = null;
     this.shadows = this.isShadow ? { [W]: [], [B]: [] } : null;
+    this.resetMelt();
     this.duck = null;
     this.hiddenSeen = null;
     if (this.isHidden) this.markSetup();
@@ -1422,6 +1544,7 @@ class Chess {
     this.dealt = null;
     this.fogVisible = null;
     this.shadows = this.isShadow ? { [W]: [], [B]: [] } : null;
+    this.resetMelt();
     this.duck = duckAt;
     this.hiddenSeen = null;
     if (this.isHidden) this.markSetup();
@@ -1569,6 +1692,12 @@ class Chess {
     if (this.checks) s += '|' + this.checks[W] + this.checks[B];
     // In Shadow Chess the shadows are too: they decide where pieces may go.
     if (this.shadows) s += '|' + [W, B].map((c) => this.shadows[c].map((x) => x.sq).join(',')).join('/');
+    // In Chocolate Chess the timers and puddles are: they decide what melts
+    // and where pieces may go.
+    if (this.melt) {
+      s += '|' + this.melt.map((t) => (t == null ? '' : t)).join(',')
+        + '|' + this.puddles.map((p) => p.sq + p.c + p.left).join(',');
+    }
     // In Duck Chess the duck is.
     if (this.isDuck) s += '|' + this.duck;
     // In Elemental Chess the energy and the effects are: they decide what
@@ -1868,6 +1997,18 @@ class Chess {
           !(m.castle && this.shadowAt(sqIdx(m.castle === 'K' ? 5 : 3, rankOf(m.from)))));
       } finally {
         this.ignoreShadows = false;
+      }
+    }
+    // Chocolate Chess: the ordinary moves, less any that land on a puddle (a
+    // castling king's square and its rook's both count).
+    if (this.puddles && this.puddles.length && !this.ignorePuddles) {
+      this.ignorePuddles = true;
+      try {
+        return this.legalMoves(forColor).filter((m) => !(m.castle
+          ? this.puddleAt(sqIdx(m.castle === 'K' ? 6 : 2, rankOf(m.from))) || this.puddleAt(sqIdx(m.castle === 'K' ? 5 : 3, rankOf(m.from)))
+          : this.puddleAt(m.to)));
+      } finally {
+        this.ignorePuddles = false;
       }
     }
     // Elemental Chess: the ordinary moves, less the frozen piece's and any
@@ -2190,7 +2331,10 @@ class Chess {
       this.squares[m.to] = null;
     }
 
-    if (piece.t === 'p' || captured) this.halfmove = 0;
+    // Chocolate Chess: the mover's pieces left standing count down, and melt.
+    if (this.melt) this.meltAfter(m, piece, histEntry);
+
+    if (piece.t === 'p' || captured || histEntry.melted) this.halfmove = 0;
     else this.halfmove++;
 
     if (this.turn === B) this.fullmove++;
@@ -2215,6 +2359,10 @@ class Chess {
     // Hidden Fortress: the piece a mine destroyed back where it landed, for
     // the rest of the undo to take back as any capture.
     if (h.mineBlast) this.squares[h.mineBlast.sq] = h.mineBlast.piece;
+    // Chocolate Chess: what melted stands whole again, the timers and
+    // puddles as they were.
+    if (h.melted) for (const x of h.melted) this.squares[x.sq] = x.piece;
+    if (h.melt) { this.melt = h.melt; this.puddles = h.puddles; }
 
     if (h.tracked && h.newKey) {
       const cur = (this.positionCounts.get(h.newKey) || 0) - 1;

@@ -1,0 +1,13 @@
+# What was run, in order, from the repository root (plan.md has why).
+
+# Step 1, depth 2, A with the term against B without (B's MELT was 0, the
+# default at the time). run1.sh started all six at once and waited.
+node experiments/2026-12-chocolate-melt/versus.js --a '{"MELT":25}' --games 50 --first 0   > d2_melt25_0.txt
+node experiments/2026-12-chocolate-melt/versus.js --a '{"MELT":25}' --games 50 --first 25  > d2_melt25_25.txt
+node experiments/2026-12-chocolate-melt/versus.js --a '{"MELT":50}' --games 50 --first 0   > d2_melt50_0.txt
+node experiments/2026-12-chocolate-melt/versus.js --a '{"MELT":50}' --games 50 --first 25  > d2_melt50_25.txt
+node experiments/2026-12-chocolate-melt/versus.js --a '{"MELT":100}' --games 50 --first 0  > d2_melt100_0.txt
+node experiments/2026-12-chocolate-melt/versus.js --a '{"MELT":100}' --games 50 --first 25 > d2_melt100_25.txt
+
+# Step 3, depth 3, MELT 50 (by then the default) against 0. run2.sh, six at once.
+node experiments/2026-12-chocolate-melt/versus.js --a '{"MELT":50}' --b '{"MELT":0}' --depth 3 --games 8 --first F > d3_melt50_F.txt   # F = 0 4 8 12 16 20

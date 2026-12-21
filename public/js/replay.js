@@ -346,6 +346,8 @@ function renderBoard() {
   const frozen = new Set(effects ? [effects.frozen.w, effects.frozen.b].filter((x) => x != null) : []);
   const shielded = new Set(effects ? [effects.shield.w, effects.shield.b].filter((x) => x != null) : []);
   const stoneLeft = new Map(effects ? effects.stones.map((x) => [x.sq, x.left]) : []);
+  // Chocolate Chess: the timers and puddles at the move shown.
+  const melt = ChocolateMarks.index(chess.meltList ? chess.meltList() : null);
   // Squares across: 8, or 10 for WWII Chess (numbered rank * 10 + file).
   const n = chess.isRifle10 ? 10 : 8;
   for (let row = 0; row < n; row++) {
@@ -407,6 +409,7 @@ function renderBoard() {
         img.alt = piece.c + piece.t;
         div.appendChild(img);
       }
+      if (!seen) ChocolateMarks.draw(div, sq, melt);
       if (frozen.has(sq)) div.classList.add("frozen");
       if (shielded.has(sq)) div.classList.add("shielded");
       for (const [on, text, cls] of [[frozen.has(sq), "❄", "frozen-badge"], [shielded.has(sq), "🛡", "shield-badge"],

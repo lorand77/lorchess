@@ -475,6 +475,7 @@ const LorFish = {
     if (chess.isHorde) score += this.hordeTerm(chess);
     if (chess.isRacingKings) score += this.raceTerm(chess);
     if (chess.isCaptureFlag) score += this.flagTerm(chess);
+    if (chess.melt && this.MELT) score += this.meltTerm(chess, values);
     // Crazyhouse: a piece in hand is material like any other, and a king
     // with ways in around it is in danger.
     if (chess.pockets) {
@@ -488,6 +489,29 @@ const LorFish = {
       score += chess.turn === W ? -danger : danger;
     }
     return chess.turn === W ? score : -score;
+  },
+
+  // Chocolate Chess: a piece close to melting is worth less by part of what
+  // the melt costs, MELT% of it with one move left, a quarter of that with
+  // two, a ninth with three. The search sees a melt coming only as far as it
+  // looks, and only one piece can be saved a move: this tells it to keep the
+  // timers apart before they all run out at once. White-positive. At 25, 50
+  // and 100 it scored 62-63% over 100 depth-2 games each against none
+  // (experiments/2026-12-chocolate-melt), and 50 scored 65% over 48 at
+  // depth 3; 50 is the middle of that.
+  MELT: 50,
+  meltTerm(chess, values) {
+    let score = 0;
+    for (let sq = 0; sq < 64; sq++) {
+      const t = chess.melt[sq];
+      if (t == null || t > 3) continue;
+      const p = chess.squares[sq];
+      const into = Chess.meltsInto(p.t, sq);
+      const loss = values[p.t] - (into ? values[into] : 0);
+      const v = (loss * this.MELT) / 100 / (t * t);
+      score += p.c === W ? -v : v;
+    }
+    return Math.round(score);
   },
 
   // A mate's score says how far off it is: MATE minus the plies from the root

@@ -48,7 +48,7 @@ describe("variant catalogue", () => {
         continue;
       }
       const rules = new Chess().setVariant(v.key).variant;
-      const expected = ["atomic", "pawnwars", "crazyhouse", "antichess", "kingofthehill", "threecheck", "horde", "racingkings", "gambling", "handbrainduel", "fog", "shadow", "captureflag", "hidden", "fortress", "duck", "elemental", "shatranj", "rifle", "bughouse"].includes(v.key) ? v.key : "standard";
+      const expected = ["atomic", "pawnwars", "crazyhouse", "antichess", "kingofthehill", "threecheck", "horde", "racingkings", "gambling", "handbrainduel", "fog", "shadow", "captureflag", "hidden", "fortress", "duck", "elemental", "shatranj", "rifle", "chocolate", "bughouse"].includes(v.key) ? v.key : "standard";
       assert.equal(rules, expected, v.key);
     }
   });
@@ -130,14 +130,14 @@ describe("variant catalogue", () => {
   });
 
   test("only the variants still new are casual-only", () => {
-    const casual = ["crazyhouse", "antichess", "kingofthehill", "threecheck", "horde", "racingkings", "gambling", "handbrainduel", "fog", "shadow", "captureflag", "hidden", "fortress", "duck", "elemental", "shatranj", "rifle", "rifle10", "bughouse", "fourplayer", "fourplayer_ffa", "infinite"];
+    const casual = ["crazyhouse", "antichess", "kingofthehill", "threecheck", "horde", "racingkings", "gambling", "handbrainduel", "fog", "shadow", "captureflag", "hidden", "fortress", "duck", "elemental", "shatranj", "rifle", "chocolate", "rifle10", "bughouse", "fourplayer", "fourplayer_ffa", "infinite"];
     for (const v of VARIANTS) assert.equal(isRateable(v.key), !casual.includes(v.key), v.key);
     assert.equal(isRateable("nope"), true, "unknown means standard");
   });
 
   test("material badges are off where material doesn't mean what it usually does", () => {
     for (const v of VARIANTS) {
-      assert.equal(hasMaterialBadges(v.key), !["crazyhouse", "antichess", "horde", "fortress", "shatranj", "rifle10", "bughouse", "fourplayer", "fourplayer_ffa", "infinite"].includes(v.key), v.key);
+      assert.equal(hasMaterialBadges(v.key), !["crazyhouse", "antichess", "horde", "fortress", "shatranj", "chocolate", "rifle10", "bughouse", "fourplayer", "fourplayer_ffa", "infinite"].includes(v.key), v.key);
     }
     assert.equal(hasMaterialBadges("nope"), true, "unknown means standard");
   });
