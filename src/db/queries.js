@@ -706,6 +706,29 @@ module.exports = {
       game_id = excluded.game_id, puzzle_id = excluded.puzzle_id
     WHERE excluded.tier > user_achievements.tier
   `),
+  // Rarity (src/achievements/rarity.js), over the players it is measured
+  // against: active, not LorFish (`?`), with a finished game (they hold Games
+  // Played). How many there are; how many of them hold each achievement at
+  // each tier; and how many hold one achievement at a tier or above.
+  rarityPlayers: db.prepare(`
+    SELECT COUNT(*) AS n FROM user_achievements a JOIN users u ON u.id = a.user_id
+     WHERE a.key = 'games_played' AND u.deactivated_at IS NULL AND u.id <> ?
+  `),
+  rarityHolders: db.prepare(`
+    SELECT a.key, a.tier, COUNT(*) AS n
+      FROM user_achievements a
+      JOIN user_achievements p ON p.user_id = a.user_id AND p.key = 'games_played'
+      JOIN users u ON u.id = a.user_id
+     WHERE u.deactivated_at IS NULL AND u.id <> ?
+     GROUP BY a.key, a.tier
+  `),
+  rarityHoldersOf: db.prepare(`
+    SELECT COUNT(*) AS n
+      FROM user_achievements a
+      JOIN user_achievements p ON p.user_id = a.user_id AND p.key = 'games_played'
+      JOIN users u ON u.id = a.user_id
+     WHERE a.key = @key AND a.tier >= @tier AND u.deactivated_at IS NULL AND u.id <> @ai
+  `),
   listAchievements: db.prepare(
     "SELECT key, tier, earned_at, game_id, puzzle_id FROM user_achievements WHERE user_id = ? ORDER BY earned_at DESC, key"
   ),

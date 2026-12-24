@@ -27,8 +27,9 @@ const { setupRules } = require("../shared/engines");
 const { SPEEDS, speedOf } = require("../shared/timeControls");
 const { VARIANTS, hasMaterialBadges, hasMoveBadges, isFourPlayer, startOf } = require("../shared/variants");
 const chess960 = require("../shared/chess960");
-const { BY_KEY, describeAchievement, tierName } = require("../shared/achievements");
+const { BY_KEY, describeAchievement, tierName, isHard } = require("../shared/achievements");
 const seasonal = require("./seasonal");
+const rarity = require("./rarity");
 
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
@@ -54,8 +55,11 @@ function award(userId, key, tier, ref) {
     puzzleId: (ref && ref.puzzleId) || null,
   });
   if (!info.changes) return null;
-  // `upgraded` tells the toast whether a lower tier was already held.
-  return { ...view(def, t), upgraded: !!before };
+  rarity.invalidate();
+  // `upgraded` tells the toast whether a lower tier was already held;
+  // `share` is the percent of players who now hold it (null before anyone
+  // has finished a game).
+  return { ...view(def, t), upgraded: !!before, share: rarity.shareOf(key, t) };
 }
 
 function view(def, tier) {
@@ -68,6 +72,7 @@ function view(def, tier) {
     maxTier: def.tiers ? def.tiers.length : 1,
     desc: describeAchievement(def, tier),
     hidden: !!def.hidden,
+    hard: isHard(def, tier),
   };
 }
 

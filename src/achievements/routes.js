@@ -5,7 +5,9 @@
 //   GET /api/achievements/user/:id    someone else's earned list
 //   PUT /api/achievements/flair       { key } — show that earned achievement's
 //                                     icon after my name; { key: null } clears it
-// Both lists carry `flair`, the key of the achievement worn as flair, or null.
+// Both lists carry `flair`, the key of the achievement worn as flair, or null,
+// and `rarity`: how many players there are and how many of them hold each
+// achievement at each tier (src/achievements/rarity.js).
 // The catalogue itself is static and served at /js/achievements.js.
 
 const express = require("express");
@@ -14,6 +16,7 @@ const { requireAuth } = require("../auth/middleware");
 const config = require("../config");
 const svc = require("./service");
 const flair = require("./flair");
+const rarity = require("./rarity");
 
 const router = express.Router();
 router.use(requireAuth);
@@ -29,6 +32,7 @@ function listFor(userId) {
     user: { id: user.id, username: user.username, created_at: user.created_at },
     earned: queries.listAchievements.all(userId),
     flair: worn ? worn.flair : null,
+    rarity: rarity.table(),
   };
 }
 
@@ -60,6 +64,7 @@ router.get("/user/:id", (req, res) => {
   try {
     svc.onVisit(id);
     out.earned = queries.listAchievements.all(id);
+    out.rarity = rarity.table();
   } catch (e) {
     req.log.error("achievements.visit_failed", { user: id, err: e });
   }

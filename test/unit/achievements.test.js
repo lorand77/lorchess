@@ -8,7 +8,7 @@ const path = require("path");
 const { describe, test } = require("node:test");
 const assert = require("node:assert/strict");
 const {
-  ACHIEVEMENTS, GROUPS, BY_KEY, TIER_NAMES, maxTier, describeAchievement: describeTier, tierName,
+  ACHIEVEMENTS, GROUPS, BY_KEY, TIER_NAMES, maxTier, describeAchievement: describeTier, tierName, isHard,
 } = require("../../src/shared/achievements");
 
 const byKey = (key) => {
@@ -155,5 +155,22 @@ describe("achievement catalogue", () => {
     assert.equal(tierName(games, 9), "Diamond");
     assert.equal(tierName(byKey("sharpshooter"), 9), "Gold", "a three-tier achievement tops out at Gold");
     assert.equal(tierName(byKey("anniversary"), 1), null);
+  });
+
+  test("hard is set by hand: true, or the first hard tier of a tiered one", () => {
+    for (const a of ACHIEVEMENTS.filter((x) => "hard" in x)) {
+      if (a.hard === true) continue;
+      assert.ok(a.tiers, `${a.key}: a one-shot achievement is hard or not`);
+      assert.ok(Number.isInteger(a.hard) && a.hard >= 1 && a.hard <= a.tiers.length, `${a.key}: ${a.hard}`);
+    }
+    assert.equal(isHard(byKey("fish_slayer"), 1), true);
+    assert.equal(isHard(byKey("fish_slayer")), true, "a one-shot one needs no tier");
+    assert.equal(isHard(byKey("scholars_mate"), 1), false);
+    assert.equal(isHard(byKey("wins"), 3), false, "Gold Victorious is not");
+    assert.equal(isHard(byKey("wins"), 4), true, "Diamond is");
+    assert.equal(isHard(byKey("rating"), 3), true);
+    assert.equal(isHard(byKey("snowball"), 2), false);
+    assert.equal(isHard(byKey("snowball"), 3), true, "a seasonal challenge's top tier");
+    assert.ok(ACHIEVEMENTS.filter((a) => a.season).every((a) => a.hard === a.tiers.length));
   });
 });

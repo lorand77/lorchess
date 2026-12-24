@@ -3,7 +3,9 @@
 // "Achievement unlocked" toasts. The server sends fully described records
 // ({ icon, name, tierName, desc, ... }), so this needs no catalogue. Load on any
 // page that can earn something (game, puzzles, lobby) and call
-// AchievementToast.show(list).
+// AchievementToast.show(list). A record's `share` (the percent of players who
+// hold it) is said under the description, and a `hard` one is drawn in the
+// hard ones' colour, as on the Achievements tab.
 
 const AchievementToast = (function () {
   const SHOW_MS = 7000;
@@ -28,7 +30,7 @@ const AchievementToast = (function () {
 
   function one(a) {
     const box = document.createElement("a");
-    box.className = "ach-toast";
+    box.className = "ach-toast" + (a.hard ? " hard" : "");
     box.href = "/profile.html#achievements";
     box.title = "See all achievements";
 
@@ -50,6 +52,12 @@ const AchievementToast = (function () {
     desc.className = "ach-toast-desc";
     desc.textContent = a.desc || "";
     body.append(head, name, desc);
+    if (typeof a.share === "number") {
+      const share = document.createElement("span");
+      share.className = "ach-toast-share";
+      share.textContent = shareText(a.share);
+      body.append(share);
+    }
     box.append(icon, body);
 
     container().appendChild(box);
@@ -58,6 +66,12 @@ const AchievementToast = (function () {
       box.classList.remove("show");
       setTimeout(() => box.remove(), 400);
     }, SHOW_MS);
+  }
+
+  // "Only 2.5% of players have this", "41% of players have this".
+  function shareText(p) {
+    const n = p >= 10 ? String(Math.round(p)) : p < 0.1 ? "<0.1" : String(Number(p.toFixed(1)));
+    return (p <= 10 ? "Only " : "") + n + "% of players have this";
   }
 
   return { show };

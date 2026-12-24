@@ -2952,6 +2952,26 @@ found. The catalogue itself (`src/shared/achievements.js`, served to pages)
 still holds every name and description: this keeps the secret from a
 glance, not from someone reading the source.
 
+**Rarity, and the hard ones.** Each card says what share of players hold
+it: a tiered one at the tier held (Bronze while locked), each tier's share in
+its pip's tooltip, since a Gold is far rarer than a Bronze. The unlock toast
+says it too ("Only 3% of players have this"). The players are the active
+accounts that have finished a game, which is to say hold Games Played,
+LorFish left out. Counting every account would sink every share under the
+sign-ups who never played. A holder outside them (puzzles only) is not
+counted either, so a share never passes 100%. `src/achievements/rarity.js`
+counts: the whole table for the tab in two grouped queries, cached until the
+next award or for ten minutes; one achievement's share for the toast fresh,
+on the `(key, tier)` index, so that the backfill's thousands of awards never
+recount the table. Only counts go out, never who holds what. "Hard" is a
+judgement, not a measurement: the catalogue's `hard` (`true`, or the first
+hard tier) marks them, and they are drawn in purple, with a tag, on the card
+and the toast. Gold is taken by a maxed card and the flair worn. Measured
+rarity was the alternative, but with a few dozen players one player is
+several percent and the colours would come and go. A hidden achievement
+shows neither share nor colour until earned, and on someone else's profile
+not even then: either could tell which it is.
+
 **Flair.** A player may wear the icon of one achievement they have earned,
 any tier, hidden ones too, after their name wherever players are listed:
 the user bar, the profile, the leaderboard, friends, the game list, the

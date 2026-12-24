@@ -11,6 +11,11 @@
 // which one: no icon, no name (most names say what it takes), no game. The
 // count says how many they have found; what they are is for each player to
 // find out.
+// Each card says what share of players hold it: a tiered one at the tier
+// held (Bronze while locked), every tier's share in its pip's tooltip. The
+// hard ones, set by hand in the catalogue (isHard), are drawn in their own
+// colour and tagged; a hidden one shows neither until it is earned, and on
+// someone else's profile not even then, as either could tell which it is.
 
 (window.profileTabs = window.profileTabs || {}).achievements = async function ({ you, userId }) {
   const content = document.getElementById("achContent");
@@ -75,12 +80,22 @@
     const veiled = !you && !locked && a.hidden;
     const tier = e ? e.tier : 0;
     const max = maxTier(a);
-    const c = el("div", "ach-card" + (locked ? " locked" : "") + (tier >= max && !locked ? " maxed" : ""));
+    const shownTier = tier || 1;
+    const open = !secret && !veiled;
+    const hard = open && isHard(a, shownTier);
+    const c = el("div", "ach-card" + (locked ? " locked" : "") + (tier >= max && !locked ? " maxed" : "")
+      + (hard ? " hard" : ""));
 
     c.appendChild(el("div", "ach-icon", secret || veiled ? "❔" : a.icon));
 
     const body = el("div", "ach-body");
-    body.appendChild(el("div", "ach-name", secret ? "???" : veiled ? "Hidden achievement (earned)" : a.name));
+    const name = el("div", "ach-name", secret ? "???" : veiled ? "Hidden achievement (earned)" : a.name);
+    if (hard) {
+      const tag = el("span", "ach-hard-tag", "Hard");
+      tag.title = a.tiers ? `${TIER_NAMES[shownTier - 1]} is one of the hard ones` : "One of the hard ones";
+      name.appendChild(tag);
+    }
+    body.appendChild(name);
     if (a.season) {
       const s = SEASONS[a.season];
       const on = seasonWindow(a.season, today);
@@ -88,12 +103,21 @@
     }
     body.appendChild(el("div", "ach-desc", secret ? "Hidden achievement." : veiled ? "Which one is a secret."
       : describeAchievement(a, locked ? 1 : tier)));
+    const held = open && share(a, shownTier);
+    if (held) {
+      const line = el("div", "ach-share small" + (hard ? " hard" : ""),
+        (a.tiers ? TIER_NAMES[shownTier - 1] + ": " : "") + held.text);
+      line.title = held.title;
+      body.appendChild(line);
+    }
 
     if (a.tiers && !secret && !veiled) {
       const pips = el("div", "ach-tiers");
       a.tiers.forEach((n, i) => {
-        const p = el("span", "ach-pip" + (i < tier ? " on" : ""), "");
-        p.title = TIER_NAMES[i] + ": " + describeAchievement(a, i + 1);
+        const p = el("span", "ach-pip" + (i < tier ? " on" : "") + (isHard(a, i + 1) ? " hard" : ""), "");
+        const s = share(a, i + 1);
+        p.title = TIER_NAMES[i] + ": " + describeAchievement(a, i + 1)
+          + (s ? " (" + s.text + ")" : "") + (isHard(a, i + 1) ? " Hard." : "");
         pips.appendChild(p);
       });
       const label = el("span", "ach-tier-label", tier ? TIER_NAMES[tier - 1] : "Locked");
@@ -116,6 +140,24 @@
     if (worn === a.key) c.classList.add("worn");
     c.appendChild(body);
     return c;
+  }
+
+  // What share of players hold `a` at `tier` or above, as { text, title },
+  // or null before anyone has finished a game.
+  function share(a, tier) {
+    const r = data.rarity;
+    if (!r || !r.players) return null;
+    const row = r.held[a.key];
+    const n = (row && row[tier - 1]) || 0;
+    const of = `${n} of ${r.players} ${r.players === 1 ? "player" : "players"} who have finished a game`;
+    return { text: n ? pct(n, r.players) + " of players" : "No player yet", title: of };
+  }
+
+  // 41%, 2.5%, 3%, <0.1%: a decimal only under 10%, and only if not .0.
+  function pct(n, of) {
+    const p = (100 * n) / of;
+    if (p >= 10) return Math.round(p) + "%";
+    return (p < 0.1 ? "<0.1" : String(Number(p.toFixed(1)))) + "%";
   }
 
   // Wear this achievement's icon after your name, or take it off.

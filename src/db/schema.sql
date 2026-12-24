@@ -262,6 +262,8 @@ CREATE TABLE IF NOT EXISTS user_achievements (
   puzzle_id  TEXT    REFERENCES puzzles(id),
   PRIMARY KEY (user_id, key)
 );
+-- How many players hold an achievement (src/achievements/rarity.js).
+CREATE INDEX IF NOT EXISTS idx_user_achievements_key ON user_achievements (key, tier);
 
 -- Seasonal challenges judged one game at a time (src/achievements/seasonal.js):
 -- each game that met one, so its tier can count how many did this season.
