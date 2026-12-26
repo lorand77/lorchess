@@ -161,7 +161,10 @@ sudo npm install -g pm2         # as ubuntu
 sudo -u lorchess -i
 cd ~/lorchess
 npm ci --omit=dev
-pm2 start npm --name "lorchess" -- start
+# node directly, not `npm start`: npm would stay in memory beside the game.
+# The same command as "start" in package.json: when that changes, `pm2 delete` it,
+# start it again with the new command, then `pm2 save`.
+pm2 start node --name lorchess -- --env-file-if-exists=.env src/server.js
 
 # survive reboot:
 pm2 save
