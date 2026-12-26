@@ -95,6 +95,25 @@ sudo adduser --disabled-password --gecos "" lorchess
 `sudo` commands run as `ubuntu`; everything else as `lorchess` (no sudo), after
 `sudo -u lorchess -i`.
 
+## swap
+
+The machine has 2 GB of memory and also runs LorCiv, LorConquest and LorSpeed.
+Without swap, Linux kills a program when memory runs out; with it, idle ones
+move to the disk instead. Once per machine, as `ubuntu`:
+```
+df -h /; swapon --show          # 5 GB or more available, and no swap yet
+sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+
+# survive reboot:
+grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+sudo systemctl daemon-reload
+
+# check: swap is on, 0 errors (a warning that /swapfile is a regular file is normal)
+swapon --show; free -m; sudo findmnt --verify
+```
+
+Checking the memory later and removing the swap: "Memory and swap" in
+LorSpeed's `docs/operations.md`.
 
 ## project code
 ```
