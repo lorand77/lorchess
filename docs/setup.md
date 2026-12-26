@@ -169,6 +169,7 @@ pm2 start node --name lorchess -- --env-file-if-exists=.env src/server.js
 # survive reboot:
 pm2 save
 pm2 startup                     # prints a `sudo env PATH=... pm2 startup ...` line: run that as ubuntu
+systemctl is-enabled pm2-lorchess   # "enabled", or the app won't start after a reboot
 ```
 
 The everyday pm2 commands are in `operations.md`.
