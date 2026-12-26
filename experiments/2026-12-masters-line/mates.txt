@@ -1,0 +1,96 @@
+share 10: Nf3 Nf6 g3 g6 b3 Bg7 Bb2 O-O Bg2 d6 d4 Nbd7 O-O e5 dxe5 Ng4 Qd2 Ngxe5 Nxe5 Nxe5 c4 Rb8 Nc3 Be6 h3 a6 Nd5
+share 5: c4 Nf6 Nc3 g6 e4 d6 d4 Bg7 h3 O-O Bg5 c5 d5 e6 Nf3 exd5 cxd5 Re8 Bd3 c4 Bc2 b5 O-O a6 Re1 Nbd7 Nd4 Qb6
+share 15: d4 Nf6 Nf3 g6 c4 Bg7 g3 O-O Bg2 d6 Nc3 Nc6 O-O a6 b3 Rb8 Nd5 Nh5 Bb2 e6 Nc3 b5 cxb5 axb5 Rc1 b4 Na4 Na5 Qc2 Ba6 Rfd1
+share 20: d4 Nf6 Nf3 g6 c4 Bg7 g3 O-O Bg2 d6 Nc3 Nc6 O-O a6 b3 Rb8 Nd5 Nh5 Bb2 e6 Nc3 b5 cxb5 axb5 Rc1 b4 Na4 Na5 Qc2 Ba6 Rfd1
+share 30: d4 Nf6 c4 e6 Nc3 Bb4 e3 O-O Bd3 d5 Nf3 c5 O-O Nc6 a3 Bxc3 bxc3 Qc7 cxd5 exd5 a4 Re8 Ba3 c4 Bc2 Ne4 Bxe4 Rxe4 Nd2 Re8 e4 dxe4 Re1 Bf5 Nxc4 Rad8 Ne3 Bc8 Qh5 b6 Qb5 Bd7 Qc4 Rc8 Red1 Qf4 Qd5 Be6 Qh5 Na5
+220 White wins on the lines; replaying 90
+     on share 30's line to ply 40, 61 moves, Oates, R. Bruce 2566 - Daubenfeld, Nico 2475, 2008 https://explorer.lichess.ovh/masters/pgn/8bwXH7ct
+     on share 30's line to ply 40, 23 moves, Caire, Francois 2427 - Depasse, Jean-Marc 2256, 2009 https://explorer.lichess.ovh/masters/pgn/2nIOaSuD
+     on share 30's line to ply 37, 71 moves, Napalkov, Vladimir Aleksandro 2471 - Câmpian, Cristian 2320, 2007 https://explorer.lichess.ovh/masters/pgn/tneyGkqM
+     on share 15's line to ply 31, 41 moves, Cvitan, Ognjen 2526 - Nijboer, Friso 2580, 2001 https://explorer.lichess.ovh/masters/pgn/vYabpH8W
+     on share 30's line to ply 31, 37 moves, Van der Sterren, Paul 2535 - Cifuentes Parada, Roberto 2490, 1996 https://explorer.lichess.ovh/masters/pgn/K4r4tKDU
+     on share 30's line to ply 31, 35 moves, Babula, Vlastimil 2575 - Arlandi, Ennio 2440, 1998 https://explorer.lichess.ovh/masters/pgn/VuGTr9yW
+     on share 15's line to ply 30, 43 moves, Romanishin, Oleg M 2559 - Nijboer, Friso 2580, 2001 https://explorer.lichess.ovh/masters/pgn/9Qz68GRY
+     on share 30's line to ply 29, 51 moves, Kamsky, Gata 2735 - Almasi, Zoltan 2630, 1995 https://explorer.lichess.ovh/masters/pgn/JKnZHXBM
+     on share 15's line to ply 27, 44 moves, Irzhanov, Ruslan 2550 - Barcenilla, Rogelio 2465, 1997 https://explorer.lichess.ovh/masters/pgn/ruoL3NzK
+     on share 15's line to ply 27, 41 moves, Romanishin, Oleg M 2591 - Belotti, Bruno 2417, 2000 https://explorer.lichess.ovh/masters/pgn/l7BfJqwc
+     on share 15's line to ply 27, 42 moves, Nguyen, Duc Hoa 2495 - Barcenilla, Rogelio 2483, 2013 https://explorer.lichess.ovh/masters/pgn/lolBvKsV
+     on share 5's line to ply 27, 41 moves, Samunenkov, Ihor 2372 - Vetoshko, V. 2507, 2022 https://explorer.lichess.ovh/masters/pgn/MU2mbbU9
+     on share 10's line to ply 27, 49 moves, Rozum, I. 2466 - Popov, Tikhon 2219, 2024 https://explorer.lichess.ovh/masters/pgn/eOeuS7pF
+     on share 5's line to ply 27, 76 moves, Bognar, Csaba 2237 - Yu, Mingyuan 2319, 1999 https://explorer.lichess.ovh/masters/pgn/BZBSHMxp
+     on share 15's line to ply 26, 40 moves, Romanishin, Oleg M 2580 - Nevednichy, Vladislav 2480, 1995 https://explorer.lichess.ovh/masters/pgn/vksR0KX2
+     on share 15's line to ply 26, 61 moves, Szabolcsi, Janos 2410 - Resika, Nathan A 2288, 2001 https://explorer.lichess.ovh/masters/pgn/LSdIE9ZL
+     on share 10's line to ply 26, 75 moves, Kukov, V. 2410 - Azarya, J. 2217, 2014 https://explorer.lichess.ovh/masters/pgn/wjo3Z3tA
+     on share 15's line to ply 25, 43 moves, Bu, Xiangzhi 2710 - Inarkiev, Ernesto 2675, 2008 https://explorer.lichess.ovh/masters/pgn/dSBM4xNI
+     on share 30's line to ply 25, 59 moves, Kasimdzhanov, Rustam 2668 - Ivanchuk, Vassily 2710, 2003 https://explorer.lichess.ovh/masters/pgn/EgJxESDn
+     on share 30's line to ply 25, 37 moves, Korotylev, Alexey 2596 - Grischuk, Alexander 2704, 2004 https://explorer.lichess.ovh/masters/pgn/pphANvfm
+     on share 30's line to ply 25, 28 moves, Jussupow, Artur 2645 - Hjartarson, Johann 2625, 1993 https://explorer.lichess.ovh/masters/pgn/0IHVRJvG
+     on share 30's line to ply 25, 45 moves, Flores, Diego 2628 - Vescovi, Giovanni P 2631, 2011 https://explorer.lichess.ovh/masters/pgn/yhjC7Co1
+     on share 30's line to ply 25, 57 moves, Jussupow, Artur 2655 - Lobron, Eric 2570, 1994 https://explorer.lichess.ovh/masters/pgn/AwjMhuOQ
+     on share 30's line to ply 25, 31 moves, Kortschnoj, Viktor 2605 - Illescas Cordoba, Miguel 2615, 1993 https://explorer.lichess.ovh/masters/pgn/zNt4dXeK
+     on share 15's line to ply 25, 70 moves, Bagaturov, Giorgi 2519 - Mamedyarov, Shakhriyar 2479, 2001 https://explorer.lichess.ovh/masters/pgn/dqLcryxB
+     on share 10's line to ply 25, 39 moves, Cosma, Ioan 2480 - Saravanan, Venkat 2375, 1998 https://explorer.lichess.ovh/masters/pgn/wscmFEXc
+     on share 10's line to ply 25, 80 moves, Mkrtchian, L. 2403 - Kubicka, Anna 2215, 2018 https://explorer.lichess.ovh/masters/pgn/Pezb01wD
+     on share 10's line to ply 24, 27 moves, Batinic, P. 2309 - Burovic, Rijad 2361, 2015 https://explorer.lichess.ovh/masters/pgn/NxwpXZEy
+     on share 10's line to ply 24, 50 moves, Schleining, Z. 2349 - Lubbe, Melanie 2319, 2016 https://explorer.lichess.ovh/masters/pgn/KGxdjV4Z
+     on share 5's line to ply 24, 54 moves, Sorm, Daniel 2343 - Rabatin, Jakub 2291, 2020 https://explorer.lichess.ovh/masters/pgn/jbcqELcS
+     on share 10's line to ply 24, 48 moves, Mikac, Matjaz 2430 - Praznik, Niko 2200, 1998 https://explorer.lichess.ovh/masters/pgn/HtRnPQvk
+     on share 10's line to ply 24, 46 moves, Gyorkos, Lajos 2405 - Toth, Andras 2215, 1996 https://explorer.lichess.ovh/masters/pgn/8gOgXmJt
+     on share 10's line to ply 24, 31 moves, Kovalov, Sergiy 2389 - Merenkov, Mikhail 2220, 2000 https://explorer.lichess.ovh/masters/pgn/Dlv0Z6es
+     on share 5's line to ply 24, 58 moves, Shoshin, Kirill 2277 - Besou, Hussain 2289, 2024 https://explorer.lichess.ovh/masters/pgn/xbcqLjNO
+     on share 10's line to ply 24, 54 moves, Jovanic, Ognjen 2333 - Popovic, Ivo 2206, 1999 https://explorer.lichess.ovh/masters/pgn/7GH600WP
+     on share 5's line to ply 24, 41 moves, Sobek, J. 2171 - Rabatin, J. 2349, 2022 https://explorer.lichess.ovh/masters/pgn/JOPLExuD
+     on share 10's line to ply 23, 42 moves, Xu, Xiangyu 2532 - Wan Yunguo 2482, 2017 https://explorer.lichess.ovh/masters/pgn/2lf1Ys5P
+     on share 10's line to ply 23, 25 moves, Kozlov, O. 2303 - Savchenko, B. 2585, 2017 https://explorer.lichess.ovh/masters/pgn/BBJmMccP
+     on share 10's line to ply 23, 33 moves, Oratovsky, Michael 2486 - Touzane, Olivier 2382, 2000 https://explorer.lichess.ovh/masters/pgn/3SeGAAb7
+     on share 5's line to ply 23, 35 moves, Roshka, Yevgeniy 2467 - Smith, Bry 2375, 2024 https://explorer.lichess.ovh/masters/pgn/IXP7lLZ1
+     on share 10's line to ply 23, 47 moves, Berezjuk, Sergej 2405 - Antoniewski, Rafal 2435, 1999 https://explorer.lichess.ovh/masters/pgn/BLdmM23e
+     on share 10's line to ply 23, 50 moves, Dastan, B. 2480 - Bartel, Mi 2341, 2016 https://explorer.lichess.ovh/masters/pgn/qROO0IaN
+     on share 10's line to ply 23, 28 moves, Kurajica, B. 2525 - Narancic, V. 2294, 2017 https://explorer.lichess.ovh/masters/pgn/SCKCWK5D
+     on share 10's line to ply 23, 30 moves, San Segundo Carrillo, Pablo 2505 - Miguel Lago, Victor Miguel 2290, 1996 https://explorer.lichess.ovh/masters/pgn/EIii4nfb
+     on share 10's line to ply 23, 33 moves, Kiik, Kalle 2445 - Cheutshenko, Robert 2347, 2000 https://explorer.lichess.ovh/masters/pgn/SWBByln8
+     on share 10's line to ply 23, 49 moves, Neuman, Petr 2415 - Folk, Petr 2285, 2001 https://explorer.lichess.ovh/masters/pgn/clRFZJBB
+     on share 5's line to ply 23, 52 moves, Toman, Antonín 2308 - Lanz Calavia, José María 2337, 2019 https://explorer.lichess.ovh/masters/pgn/in7o85BJ
+     on share 5's line to ply 23, 55 moves, Rimsans, Andris 2258 - Booij, Robert E. 2376, 2017 https://explorer.lichess.ovh/masters/pgn/NjLfjIBW
+     on share 15's line to ply 22, 36 moves, Karpov, Anatoly 2710 - Shirov, Alexei 2726, 1999 https://explorer.lichess.ovh/masters/pgn/52GOG9MQ
+     on share 15's line to ply 22, 45 moves, Tkachiev, Vladislav 2636 - Inarkiev, Ernesto 2667, 2010 https://explorer.lichess.ovh/masters/pgn/RdeXiYn8
+     on share 15's line to ply 22, 45 moves, Ehlvest, Jaan 2593 - Bologan, Viktor 2608, 1999 https://explorer.lichess.ovh/masters/pgn/bg4rLduB
+     on share 5's line to ply 22, 43 moves, Avrukh, Boris 2620 - Reinderman, Dimitri 2561, 2000 https://explorer.lichess.ovh/masters/pgn/p2bnHdjt
+     on share 15's line to ply 22, 46 moves, Georgiev, Kiril 2695 - Antic, Dejan 2474, 2001 https://explorer.lichess.ovh/masters/pgn/qfPaIuVw
+     on share 15's line to ply 22, 47 moves, Mekhitarian, K. 2556 - Fier, A. 2612, 2015 https://explorer.lichess.ovh/masters/pgn/FBOM9Jjg
+     on share 5's line to ply 22, 44 moves, Chernin, Alexander 2600 - Marin, Mihail 2515, 1993 https://explorer.lichess.ovh/masters/pgn/ahIzgFXI
+     on share 5's line to ply 22, 36 moves, Yermolinsky, Alex 2590 - Marin, Mihail 2520, 1994 https://explorer.lichess.ovh/masters/pgn/5hdUBHBE
+     on share 5's line to ply 22, 24 moves, Sumets, Andrey 2620 - Arsovic, Goran 2438, 2013 https://explorer.lichess.ovh/masters/pgn/BaWXjZhg
+     on share 10's line to ply 22, 32 moves, Pingitzer, Harald 2240 - Kuthan, Andreas 2205, 1995 https://explorer.lichess.ovh/masters/pgn/bgxFelOO
+     on share 15's line to ply 21, 40 moves, Vidit, S. 2703 - Bogner, S. 2584, 2019 https://explorer.lichess.ovh/masters/pgn/uv66UhCa
+     on share 15's line to ply 21, 71 moves, Harikrishna, Pentala 2667 - Vovk, Andrey 2528, 2011 https://explorer.lichess.ovh/masters/pgn/OZJ7Fku6
+     on share 15's line to ply 21, 33 moves, Drozdovskij, Yuri 2624 - Vovk, Yuri 2546, 2010 https://explorer.lichess.ovh/masters/pgn/k4mMRcVx
+     on share 10's line to ply 21, 55 moves, Donchenko, Alexa 2604 - Iniyan, P. 2456, 2019 https://explorer.lichess.ovh/masters/pgn/YIG23VZl
+     on share 10's line to ply 21, 45 moves, Bai, Jinshi 2599 - Akash Pc, I. 2443, 2019 https://explorer.lichess.ovh/masters/pgn/IZ7LVnUi
+     on share 10's line to ply 21, 60 moves, Harsha, B. 2593 - Madaminov, Mukhiddin 2438, 2022 https://explorer.lichess.ovh/masters/pgn/YqelNsQZ
+     on share 10's line to ply 21, 46 moves, Mastrovasilis, Athanasios 2530 - Pavlidis, Antonios 2414, 2011 https://explorer.lichess.ovh/masters/pgn/G9OESvKq
+     on share 10's line to ply 21, 50 moves, Yashmetov, Mikhail 2365 - Zakhartsov, Vl 2490, 2018 https://explorer.lichess.ovh/masters/pgn/LfVzT0NM
+     on share 10's line to ply 21, 49 moves, Erdogmus, Yagiz Kaan 2626 - Slavin, G. 2207, 2025 https://explorer.lichess.ovh/masters/pgn/3crtjrjg
+     on share 10's line to ply 21, 36 moves, Sulava, Nenad 2390 - Nurkic, Sahbaz 2420, 1995 https://explorer.lichess.ovh/masters/pgn/0gwokGRY
+     on share 10's line to ply 21, 30 moves, Asadli, Vugar 2448 - Van de Griendt, JW. 2354, 2017 https://explorer.lichess.ovh/masters/pgn/IzCsXnLy
+     on share 10's line to ply 21, 45 moves, Javakhadze, Zurab 2363 - Pavlidis, Antonios 2427, 2011 https://explorer.lichess.ovh/masters/pgn/o8uVvznc
+     on share 10's line to ply 21, 41 moves, Darcyl, Tomas 2375 - Valiente, Cristobal 2370, 1991 https://explorer.lichess.ovh/masters/pgn/PucrYEAN
+     on share 30's line to ply 20, 34 moves, Lautier, Joel 2630 - Kramnik, Vladimir 2740, 1997 https://explorer.lichess.ovh/masters/pgn/8DwgpKmz
+     on share 15's line to ply 20, 46 moves, Akopian, Vladimir 2655 - Bologan, Viktor 2585, 1998 https://explorer.lichess.ovh/masters/pgn/bRZTufnN
+     on share 15's line to ply 20, 68 moves, Akopian, Vladimir 2640 - Kuzmin, Alexey 2559, 1999 https://explorer.lichess.ovh/masters/pgn/9rAlOabH
+     on share 10's line to ply 20, 35 moves, Dunnington, Angus J 2445 - Grinsell, Lee A 2205, 1997 https://explorer.lichess.ovh/masters/pgn/rJwkwt6s
+     on share 10's line to ply 20, 60 moves, Assmann, Thomas 2345 - Georgiev, Veselin 2240, 1998 https://explorer.lichess.ovh/masters/pgn/2uNNhs5C
+     on share 10's line to ply 20, 45 moves, Mainka, Gregor 2342 - Bezemer, Arno 2240, 1999 https://explorer.lichess.ovh/masters/pgn/pFUfoAkL
+     on share 5's line to ply 19, 42 moves, Kozul, Zdenko 2616 - Nedev, Trajce 2523, 2007 https://explorer.lichess.ovh/masters/pgn/4BeRiqAG
+     on share 10's line to ply 19, 65 moves, Petr, Martin 2521 - Enders, Peter 2481, 2012 https://explorer.lichess.ovh/masters/pgn/WMnNI57O
+     on share 10's line to ply 19, 37 moves, Vadasz, Laszlo 2460 - Moehring, Guenther 2450, 1975 https://explorer.lichess.ovh/masters/pgn/tSy6irse
+     on share 10's line to ply 19, 35 moves, Camacho Collados, J. 2414 - Kett, T. 2168, 2022 https://explorer.lichess.ovh/masters/pgn/ojoOltHE
+     on share 10's line to ply 19, 39 moves, Waldschlaeger, Juergen 2250 - Karwatt, Lothar 2219, 2001 https://explorer.lichess.ovh/masters/pgn/YAWOr7KU
+     on share 10's line to ply 19, 51 moves, Certek, P. 2295 - Verrascina, R. 2152, 2017 https://explorer.lichess.ovh/masters/pgn/WQcnkamM
+     on share 30's line to ply 18, 44 moves, Laznicka, V. 2679 - Karjakin, Sergey 2771, 2014 https://explorer.lichess.ovh/masters/pgn/UrMrZrc6
+     on share 30's line to ply 18, 59 moves, Wang, Hao 2718 - Harikrishna, Pentala 2669, 2011 https://explorer.lichess.ovh/masters/pgn/m7FqtDTL
+     on share 30's line to ply 18, 46 moves, Wang, Hao 2752 - Hou, Yifan 2603, 2013 https://explorer.lichess.ovh/masters/pgn/x0JN6Ngf
+     on share 30's line to ply 18, 34 moves, Vuckovic, Bojan 2623 - Movsesian, Sergei 2721, 2011 https://explorer.lichess.ovh/masters/pgn/S4L5zbDd
+     on share 30's line to ply 18, 85 moves, Iordachescu, Viorel 2646 - Feller, Sebastien 2666, 2011 https://explorer.lichess.ovh/masters/pgn/xsYep7sk
+     on share 5's line to ply 18, 47 moves, Beliavsky, Alexander G 2665 - Stanec, Nikolaus 2460, 1997 https://explorer.lichess.ovh/masters/pgn/QGKglMSv
+     on share 10's line to ply 18, 36 moves, Kosic, Dragan 2528 - Markovic, Miroslav 2587, 1999 https://explorer.lichess.ovh/masters/pgn/Wskuh4yb

@@ -1,0 +1,4 @@
+0IHVRJvG evals for White after each move:
+1.d4(0.2) Nf6(0.3) 2.c4(0.2) e6(0.2) 3.Nc3(0.1) Bb4(0.2) 4.e3(0.2) O-O(0.2) 5.Bd3(0.1) d5(0.1) 6.Nf3(0.1) c5(0.2) 7.O-O(0.1) Nc6(0.1) 8.a3(0.1) Bxc3(0.1) 9.bxc3(0.1) Qc7(0.1) 10.cxd5(-0.0) exd5(0.0) 11.a4(0.1) Re8(0.0) 12.Ba3(0.1) c4(0.1) 13.Bc2(0.2) Bg4(0.3) 14.Qe1(0.2) Bh5(0.5) 15.Nh4(0.5) Re6(0.5) 16.f3(0.9) Rae8(1.0) 17.e4(0.8) dxe4(1.1) 18.fxe4(1.1) Ng4(2.1) 19.g3(0.2) Nf6(0.1) 20.Rb1(-1.3) Nxe4(-1.5) 21.d5(-1.5) Re5(-1.6) 22.dxc6(-1.0) Ng5(-1.1) 23.cxb7(-0.9) Re2(0.5) 24.Bf5(0.5) g6(3.9) 25.Qc1(4.5) h6(4.5) 26.Qf4(4.7) Qc6(4.9) 27.Qd6(5.2) Nf3+(6.7) 28.Rxf3(7.1)
+final: 4r1k1/pP3p2/2qQ2pp/5B1b/P1p4N/B1P2RP1/4r2P/1R4K1 b - - 0 28 check false mate false eval 7.8 depth 28
+Stockfish both sides from there: Re1+ Rxe1 Rxe1+ Kf2 Re2+ Kxe2 Qxb7 Bc2 Kh7 Bc5 Qc8 Kf2 Qe6 Qf8 Bxf3 Nxf3 f6 Nh4 f5 Bd4 Qe3+ Bxe3 h5 Qf7+ Kh8 Nxg6# CHECKMATE

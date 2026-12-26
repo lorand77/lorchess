@@ -2969,8 +2969,9 @@ hard tier) marks them, and they are drawn in purple, with a tag, on the card
 and the toast. Gold is taken by a maxed card and the flair worn. Measured
 rarity was the alternative, but with a few dozen players one player is
 several percent and the colours would come and go. A hidden achievement
-shows neither share nor colour until earned, and on someone else's profile
-not even then: either could tell which it is.
+not yet earned shows its share, which says how rare it is and not what it
+takes, but no colour. On someone else's profile no hidden one shows either:
+the shares of the ones they lack would tell which one they have.
 
 **Flair.** A player may wear the icon of one achievement they have earned,
 any tier, hidden ones too, after their name wherever players are listed:

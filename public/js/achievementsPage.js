@@ -14,8 +14,9 @@
 // Each card says what share of players hold it: a tiered one at the tier
 // held (Bronze while locked), every tier's share in its pip's tooltip. The
 // hard ones, set by hand in the catalogue (isHard), are drawn in their own
-// colour and tagged; a hidden one shows neither until it is earned, and on
-// someone else's profile not even then, as either could tell which it is.
+// colour and tagged. A hidden one not yet earned shows its share (how rare,
+// not what it takes) but not that it is hard. On someone else's profile no
+// hidden one shows either: the shares of the rest would tell which they have.
 
 (window.profileTabs = window.profileTabs || {}).achievements = async function ({ you, userId }) {
   const content = document.getElementById("achContent");
@@ -103,7 +104,7 @@
     }
     body.appendChild(el("div", "ach-desc", secret ? "Hidden achievement." : veiled ? "Which one is a secret."
       : describeAchievement(a, locked ? 1 : tier)));
-    const held = open && share(a, shownTier);
+    const held = (open || (secret && you)) && share(a, shownTier);
     if (held) {
       const line = el("div", "ach-share small" + (hard ? " hard" : ""),
         (a.tiers ? TIER_NAMES[shownTier - 1] + ": " : "") + held.text);
