@@ -56,23 +56,45 @@ only malware, so run it after `npm audit` is clean. Then commit
 `package-lock.json` and deploy.
 
 ### Node (prod)
-```
-sudo apt update && sudo apt install --only-upgrade nodejs   # as ubuntu
 
-sudo -u lorchess -i
-pm2 update                      # the daemon keeps the old Node until then
-pm2 list                        # lorchess "online"
+Node, npm and pm2 are shared by all five games on the server, but each game's
+user has its own pm2 daemon, which keeps the old Node until `pm2 update`. As
+`ubuntu`:
 ```
+sudo apt update && sudo apt install --only-upgrade nodejs
+
+for u in lorchess lorciv lorconquest lorspeed lorcraft; do sudo -u $u -i pm2 update; done
+```
+Then the check under "pm2 (prod)".
 
 ### pm2 (prod)
-```
-sudo npm install -g pm2@latest  # as ubuntu
 
-sudo -u lorchess -i
-pm2 update                      # restarts the daemon and the app (a few seconds down)
-pm2 save
-pm2 list                        # lorchess "online"
+As `ubuntu`, for all five games. The daemons keep the old pm2 until
+`pm2 update`, which takes each game down for a few seconds:
 ```
+npm ls -g pm2; npm view pm2 version    # installed, newest
+
+sudo npm install -g pm2@latest --ignore-scripts
+for u in lorchess lorciv lorconquest lorspeed lorcraft; do sudo -u $u -i pm2 update; done
+
+# check: every game and its pm2-logrotate "online"
+for u in lorchess lorciv lorconquest lorspeed lorcraft; do echo "== $u"; sudo -u $u -i pm2 list | grep -E "$u|logrotate"; done
+```
+
+No `pm2 save` needed: `pm2 update` saves the list itself. npm only takes
+versions at least 7 days old here ("install node+npm" in `setup.md`).
+
+### pm2-logrotate (prod)
+
+Each user has their own copy, in `~/.pm2/modules/`. `pm2 install` updates it
+and keeps its settings; the games keep running. As `ubuntu`:
+```
+for u in lorchess lorciv lorconquest lorspeed lorcraft; do sudo rm -rf /tmp/pm2-logrotate; sudo -u $u -i env npm_config_ignore_scripts=true pm2 install pm2-logrotate; done; sudo rm -rf /tmp/pm2-logrotate
+```
+
+The `rm` matters: pm2 first copies the old module to `/tmp/pm2-logrotate` and
+leaves it there, so without it every user after the first fails with `EACCES`.
+Then the check under "pm2 (prod)".
 
 ## users
 

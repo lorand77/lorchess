@@ -97,7 +97,8 @@ sudo adduser --disabled-password --gecos "" lorchess
 
 ## swap
 
-The machine has 2 GB of memory and also runs LorCiv, LorConquest and LorSpeed.
+The machine has 2 GB of memory and also runs LorCiv, LorConquest, LorSpeed and
+LorCraft.
 Without swap, Linux kills a program when memory runs out; with it, idle ones
 move to the disk instead. Once per machine, as `ubuntu`:
 ```
@@ -125,7 +126,15 @@ git clone https://github.com/lorand77/lorchess.git
 ```
 curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
 sudo apt-get install -y nodejs
+
+# for every user: only package versions at least 7 days old
+sudo npm config set min-release-age=7 --location=global && sudo chmod 644 /usr/etc/npmrc
 ```
+
+- npm makes that file writable by everyone each time it changes it, so any user
+  could point `sudo npm` at another registry: always repeat the `chmod`.
+- Don't add `ignore-scripts` there: `npm ci` could then no longer set up
+  better-sqlite3 and argon2.
 
 ## configure environment
 
