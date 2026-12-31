@@ -1990,7 +1990,8 @@ page paints in the right colours before the fetch returns.
   registrations do not count. A global cap on argon2 calls in flight (one per
   vCPU) answers 503 instead of queueing, which holds even against many IPs.
   The client IP is `req.ip`, i.e. what Caddy put in `X-Forwarded-For`; that is
-  only trustworthy because port 3000 is not reachable except through Caddy.
+  only trustworthy because port 3000 is not reachable except through Caddy
+  (in production the server listens on 127.0.0.1 only, `HOST` in `config.js`).
   State is in memory and a restart clears it. No per-account limit: it would
   let anyone lock a player out by typing their name. Passwords are 6–128
   characters (`src/auth/passwordPolicy.js`, for every place that sets one); a
@@ -2249,9 +2250,8 @@ What is never logged, and where personal data may appear:
   `[redacted]` for any field whose name has one of the words `password`,
   `hash`, `secret`, `token`, `session`, `sid`, `cookie`, `authorization` or `email`
   (`password_hash`, `sessionID`); the rule is not to pass them.
-- **Lifetime:** pm2 writes the files and `pm2-logrotate` keeps 90 rotated
-  files (`setup.md`). Each covers at most a day (daily, or sooner at 50 MB),
-  so a line lives at most 90 days. Logs are not in the backups:
+- **Lifetime:** pm2 writes the files and logrotate turns them over every
+  night and keeps 89 old ones (`setup.md`), so a line lives at most 90 days. Logs are not in the backups:
   `scripts/backup.sh` copies only the database. `public/privacy.html` says
   all of this; change it with anything in this list.
 

@@ -77,24 +77,12 @@ npm ls -g pm2; npm view pm2 version    # installed, newest
 sudo npm install -g pm2@latest --ignore-scripts
 for u in lorchess lorciv lorconquest lorspeed lorcraft; do sudo -u $u -i pm2 update; done
 
-# check: every game and its pm2-logrotate "online"
-for u in lorchess lorciv lorconquest lorspeed lorcraft; do echo "== $u"; sudo -u $u -i pm2 list | grep -E "$u|logrotate"; done
+# check: every game "online"
+for u in lorchess lorciv lorconquest lorspeed lorcraft; do echo "== $u"; sudo -u $u -i pm2 list | grep "$u"; done
 ```
 
 No `pm2 save` needed: `pm2 update` saves the list itself. npm only takes
 versions at least 7 days old here ("install node+npm" in `setup.md`).
-
-### pm2-logrotate (prod)
-
-Each user has their own copy, in `~/.pm2/modules/`. `pm2 install` updates it
-and keeps its settings; the games keep running. As `ubuntu`:
-```
-for u in lorchess lorciv lorconquest lorspeed lorcraft; do sudo rm -rf /tmp/pm2-logrotate; sudo -u $u -i env npm_config_ignore_scripts=true pm2 install pm2-logrotate; done; sudo rm -rf /tmp/pm2-logrotate
-```
-
-The `rm` matters: pm2 first copies the old module to `/tmp/pm2-logrotate` and
-leaves it there, so without it every user after the first fails with `EACCES`.
-Then the check under "pm2 (prod)".
 
 ## users
 

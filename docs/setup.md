@@ -185,16 +185,9 @@ The everyday pm2 commands are in `operations.md`.
 
 ## log rotation
 
-Without it pm2's logs grow until the disk is full.
-```
-pm2 install pm2-logrotate
-pm2 set pm2-logrotate:rotateInterval '0 0 * * *'   # rotate daily at midnight
-pm2 set pm2-logrotate:max_size 50M                 # and early if a file reaches 50 MB
-pm2 set pm2-logrotate:retain 90                    # keep 90 rotated files per log: at most 90 days
-pm2 set pm2-logrotate:compress true                # gzip the rotated files
-
-pm2 conf pm2-logrotate     # check the settings
-```
+Logs are kept for 90 days, as the privacy page promises. Ubuntu's logrotate does
+it for all five games: [lorgames-server](https://github.com/lorand77/lorgames-server),
+`logrotate.conf` and `docs/setup.md`. Don't install pm2-logrotate.
 
 ## https with custom domain (Caddy)
 
