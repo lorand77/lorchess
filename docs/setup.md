@@ -79,62 +79,23 @@ then open http://localhost:3000
 
 --------------------------------------------------------
 
-# PROD environment - ubuntu server (AWS EC2)
+# PROD environment - ubuntu server
 
-## setup server
-
-- AWS EC2 instance t4g.small (2 vCPU, 2 GB RAM, 16 GB Disk)
-- Ubuntu 26.04 (LTS) ARM64
-- use elastic IP
-
-```
-ssh ubuntu@IP_ADDRESS
-sudo adduser --disabled-password --gecos "" lorchess
-```
+LorChess shares its server with LorCiv, LorConquest, LorSpeed and LorCraft. What
+they share comes first and is in
+[lorgames-server](https://github.com/lorand77/lorgames-server): its
+[setup.md](https://github.com/lorand77/lorgames-server/blob/main/docs/setup.md)
+has the machine, swap, Node, pm2, Caddy, the user `lorchess`, the nightly job and
+log rotation. Here is what LorChess itself needs (step 7 there).
 
 `sudo` commands run as `ubuntu`; everything else as `lorchess` (no sudo), after
 `sudo -u lorchess -i`.
-
-## swap
-
-The machine has 2 GB of memory and also runs LorCiv, LorConquest, LorSpeed and
-LorCraft.
-Without swap, Linux kills a program when memory runs out; with it, idle ones
-move to the disk instead. Once per machine, as `ubuntu`:
-```
-df -h /; swapon --show          # 5 GB or more available, and no swap yet
-sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
-
-# survive reboot:
-grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
-sudo systemctl daemon-reload
-
-# check: swap is on, 0 errors (a warning that /swapfile is a regular file is normal)
-swapon --show; free -m; sudo findmnt --verify
-```
-
-Checking the memory later and removing the swap: "Memory and swap" in
-LorSpeed's `docs/operations.md`.
 
 ## project code
 ```
 sudo -u lorchess -i
 git clone https://github.com/lorand77/lorchess.git
 ```
-
-## install node+npm
-```
-curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
-sudo apt-get install -y nodejs
-
-# for every user: only package versions at least 7 days old
-sudo npm config set min-release-age=7 --location=global && sudo chmod 644 /usr/etc/npmrc
-```
-
-- npm makes that file writable by everyone each time it changes it, so any user
-  could point `sudo npm` at another registry: always repeat the `chmod`.
-- Don't add `ignore-scripts` there: `npm ci` could then no longer set up
-  better-sqlite3 and argon2.
 
 ## configure environment
 
@@ -165,80 +126,41 @@ and set up later: "email" in `operations.md`.
 
 To try it by hand: `npm ci --omit=dev && npm start`. To keep it running, use pm2:
 ```
-sudo npm install -g pm2         # as ubuntu
-
-sudo -u lorchess -i
 cd ~/lorchess
 npm ci --omit=dev
 # node directly, not `npm start`: npm would stay in memory beside the game.
 # The same command as "start" in package.json: when that changes, `pm2 delete` it,
 # start it again with the new command, then `pm2 save`.
 pm2 start node --name lorchess -- --env-file-if-exists=.env src/server.js
-
-# survive reboot:
-pm2 save
-pm2 startup                     # prints a `sudo env PATH=... pm2 startup ...` line: run that as ubuntu
-systemctl is-enabled pm2-lorchess   # "enabled", or the app won't start after a reboot
 ```
 
+Then `pm2 save` and `pm2 startup`, so that it comes back after a reboot:
+[step 7](https://github.com/lorand77/lorgames-server/blob/main/docs/setup.md#7-each-game).
 The everyday pm2 commands are in `operations.md`.
 
 ## log rotation
 
-Logs are kept for 90 days, as the privacy page promises. Ubuntu's logrotate does
-it for all five games: [lorgames-server](https://github.com/lorand77/lorgames-server),
-`logrotate.conf` and `docs/setup.md`. Don't install pm2-logrotate.
+Logs are kept for 90 days, as the privacy page promises: change both together. The
+number is in `server/logrotate.conf` of lorgames-server. Don't install pm2-logrotate.
 
 ## https with custom domain (Caddy)
 
-- the domain `lorand77.dev` is registered at name.com
-- name.com: manage DNS -> add A record: host `lorchess` -> IP_ADDRESS
-- EC2 firewall: allow ports 80 and 443 (80 = cert challenge, 443 = https)
+The site `lorchess.lorand77.dev` is in `server/Caddyfile` of lorgames-server. Its
+HSTS line is for this host only: no `includeSubDomains`, no `preload`.
 
-install Caddy:
-```
-sudo apt install -y debian-keyring debian-archive-keyring apt-transport-https curl
-curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | sudo gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
-curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | sudo tee /etc/apt/sources.list.d/caddy-stable.list
-sudo apt update && sudo apt install -y caddy
-```
-
-/etc/caddy/Caddyfile:
-```
-lorchess.lorand77.dev {
-    header Strict-Transport-Security "max-age=31536000"
-    reverse_proxy localhost:3000
-}
-```
-
-```
-sudo systemctl reload caddy
-```
+In production the app listens on 127.0.0.1 only. Port 3000 must stay closed to the
+world: the app trusts what Caddy tells it about who is asking.
 
 ## monitoring (Better Stack)
 
 - Better Stack monitor on `https://lorchess.lorand77.dev/health`, every 3 min.
-- Better Stack heartbeat, daily, 2 h grace. The backup cron job below pings
-  it; keep its URL out of the repo.
+- Better Stack heartbeat, daily, 2 h grace, pinged by the nightly backup; keep its
+  URL out of the repo.
 
 What `/health` checks, and what an alert means, is in `operations.md`.
 
 ## backups to B2
 
-```
-sudo apt install sqlite3 rclone   # as ubuntu
-
-sudo -u lorchess -i
-mkdir -p ~/backups                # the cron line's log goes here
-rclone config                     # add the B2 remote as "b2"
-
-# check the remote:
-rclone copy test1.txt b2:lorchess-backups/
-rclone copy b2:lorchess-backups/test1.txt .
-```
-
-Daily cron job, as `lorchess` (`crontab -e`); `scripts/backup.sh` keeps 7 days
-in `~/backups/` and 30 in B2, then the heartbeat is pinged:
-```
-0 3 * * * /home/lorchess/lorchess/scripts/backup.sh >> /home/lorchess/backups/backup.log 2>&1 && curl -fsS -m 10 --retry 3 -o /dev/null <heartbeat URL>
-```
+The bucket is `lorchess-backups`. Setting up rclone and the nightly cron line:
+[step 8](https://github.com/lorand77/lorgames-server/blob/main/docs/setup.md#8-the-nightly-backups).
+`scripts/backup.sh` keeps 7 days in `~/backups/` and 30 in B2; it needs `sqlite3`.

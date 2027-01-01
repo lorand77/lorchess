@@ -5,10 +5,16 @@ Everything done again and again once the app is installed (installing is in
 `lorchess`, after `sudo -u lorchess -i`, in `~/lorchess`.
 
 ## deploying new code
+
+As `ubuntu`; it shows what is new, asks, and puts the old version back if the
+install fails ([more](https://github.com/lorand77/lorgames-server/blob/main/docs/operations.md#deploying-the-games)):
 ```
-git pull
-npm ci --omit=dev
-pm2 restart lorchess
+cd ~/lorgames-server && git pull && bash deploy-games.sh lorchess
+```
+
+By hand, as `lorchess`:
+```
+cd ~/lorchess && git pull && npm ci --omit=dev && pm2 restart lorchess
 ```
 
 Never `npm install` or `npm audit fix` on the server: change dependencies in
@@ -55,34 +61,11 @@ The full scan stops ("exiting due to risks") on any known vulnerability, not
 only malware, so run it after `npm audit` is clean. Then commit
 `package-lock.json` and deploy.
 
-### Node (prod)
+### Node and pm2 (prod)
 
-Node, npm and pm2 are shared by all five games on the server, but each game's
-user has its own pm2 daemon, which keeps the old Node until `pm2 update`. As
-`ubuntu`:
-```
-sudo apt update && sudo apt install --only-upgrade nodejs
-
-for u in lorchess lorciv lorconquest lorspeed lorcraft; do sudo -u $u -i pm2 update; done
-```
-Then the check under "pm2 (prod)".
-
-### pm2 (prod)
-
-As `ubuntu`, for all five games. The daemons keep the old pm2 until
-`pm2 update`, which takes each game down for a few seconds:
-```
-npm ls -g pm2; npm view pm2 version    # installed, newest
-
-sudo npm install -g pm2@latest --ignore-scripts
-for u in lorchess lorciv lorconquest lorspeed lorcraft; do sudo -u $u -i pm2 update; done
-
-# check: every game "online"
-for u in lorchess lorciv lorconquest lorspeed lorcraft; do echo "== $u"; sudo -u $u -i pm2 list | grep "$u"; done
-```
-
-No `pm2 save` needed: `pm2 update` saves the list itself. npm only takes
-versions at least 7 days old here ("install node+npm" in `setup.md`).
+All five games share them, so they are updated together:
+[lorgames-server, "Updating Node, pm2 and Caddy"](https://github.com/lorand77/lorgames-server/blob/main/docs/operations.md#updating-node-pm2-and-caddy).
+Ubuntu's updates and reboots are there too.
 
 ## users
 
@@ -168,8 +151,9 @@ rm -f data/lorchess.sqlite-wal data/lorchess.sqlite-shm
 pm2 start lorchess
 ```
 
-If the whole instance is gone: build a new one from the PROD half of
-`setup.md`, then restore as above.
+If the whole server is gone:
+[lorgames-server, "If the server is lost"](https://github.com/lorand77/lorgames-server/blob/main/docs/operations.md#if-the-server-is-lost),
+then restore as above.
 
 ## monitoring
 
