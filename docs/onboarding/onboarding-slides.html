@@ -245,7 +245,7 @@
   <div class="kicker">Before session 1</div>
   <h2>Your homework</h2>
   <ul>
-    <li>Set up the dev environment: the DEV half of <code>docs/setup.md</code> (WSL2, Docker, dev container, Node 24)</li>
+    <li>Set up the dev environment: the DEV half of <code>docs/setup.md</code> (an Ubuntu VM with Node 24)</li>
     <li>Run <code>npm install</code>, the native rebuild, <code>npm start</code> and <code>npm test</code>. <strong>All green is the first goal.</strong></li>
     <li>Read <code>README.md</code>, skim <code>docs/design.md</code>. Full understanding is not expected yet.</li>
     <li>Play the app: a game against LorFish, a PvP game in two browsers, a puzzle, a game review</li>
@@ -376,7 +376,7 @@ nightly cron ──► backup.sh ──► Backblaze B2</pre>
       <ul>
         <li>Tests run locally, every time</li>
         <li>Deploys are deliberate</li>
-        <li>Dev container and server run the same Ubuntu 26.04</li>
+        <li>Dev and server both run Ubuntu: the VM 24.04, the server 26.04</li>
       </ul>
     </div>
   </div>
@@ -551,7 +551,7 @@ nightly cron ──► backup.sh ──► Backblaze B2</pre>
     <tr><td>Disk</td><td>8 GB</td><td>Database, ~300 MB puzzle import, 7 days of backups, logs, OS updates. <strong>The resource to watch.</strong></td></tr>
   </table>
   <ul class="small" style="margin-top: 22px;">
-    <li><strong>Ubuntu LTS:</strong> long security support, <code>apt</code>, the most documentation, same OS as the dev container</li>
+    <li><strong>Ubuntu LTS:</strong> long security support, <code>apt</code>, the most documentation, and the development VM runs Ubuntu too</li>
     <li><strong>Node from NodeSource:</strong> Ubuntu's own package lags; NodeSource gives exactly Node 24 LTS</li>
   </ul>
 </section>

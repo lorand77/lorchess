@@ -35,31 +35,17 @@ ls -lh ~/.pm2/logs/             # live and rotated log files with their sizes
 
 ## updating
 
-### Node and socket (dev)
-```
-sudo apt update && sudo apt install --only-upgrade nodejs
-npm install -g @socketsecurity/cli   # if it fails replacing itself: command npm install -g ...
+### Node, Socket and npm packages (dev)
 
-# check
-npm ci    # look for "Socket npm found no new risks"
+In lorvm: [updating Node and Socket](https://github.com/lorand77/lorvm/blob/main/docs/operations.md#updates),
+[known vulnerabilities](https://github.com/lorand77/lorvm/blob/main/docs/packages.md#known-weaknesses-npm-audit).
+After every `npm ci` there, LorChess also needs the rebuild:
+```
 npm rebuild better-sqlite3 argon2 --foreground-scripts --ignore-scripts=false
 npm test
 ```
 
-### npm packages (dev)
-
-Check for vulnerabilities, fix them, then have Socket scan the whole tree:
-```
-npm audit                        # plain npm: the advisories in the current lockfile
-npm audit fix                    # plain npm; only versions older than 7 days (min-release-age)
-rm -rf node_modules && npm ci    # full Socket scan, expect "Socket npm found no risks"
-npm rebuild better-sqlite3 argon2 --foreground-scripts --ignore-scripts=false
-npm test
-```
-
-The full scan stops ("exiting due to risks") on any known vulnerability, not
-only malware, so run it after `npm audit` is clean. Then commit
-`package-lock.json` and deploy.
+Then commit `package-lock.json` and deploy.
 
 ### Node and pm2 (prod)
 

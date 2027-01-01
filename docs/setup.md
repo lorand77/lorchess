@@ -6,72 +6,17 @@ is in `operations.md`.
 
 # DEV environment
 
-## general setup
-- laptop/desktop
-- OS (Windows)
-- browser (Brave)
-- VSC
-- git
-- WSL2
-- Docker
+LorChess is developed in an Ubuntu VM. How that is set up (Node, npm, Socket, VS
+Code, Git, Claude Code) is in [lorvm](https://github.com/lorand77/lorvm).
 
-## setup project
-- folder with code in the OS
-- open folder with VSC ("VSC project")
-- Ctrl-Sh-P add dev container... (ubuntu)
-- create git repo + publish to github
-
-## install node+npm
-```
-curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
-sudo apt-get install -y nodejs
-
-npm config set ignore-scripts true
-npm config set save-exact true
-npm config set min-release-age=7
-
-npm config set prefix ~/.npm-global
-echo 'export PATH=~/.npm-global/bin:$PATH' >> ~/.bashrc
-# close terminal and open a new terminal
-
-npm install -g @socketsecurity/cli
-```
-
-Socket checks packages for malware before npm installs them. Only the commands
-that bring packages in go through it; everything else is plain npm, because
-Socket's npm breaks `npm audit` (always "found 0 vulnerabilities"),
-`npm audit fix` (fixes nothing), `npm rebuild` (runs no scripts) and `npm test`
-(`ERR_ACCESS_DENIED`). Add to `~/.bashrc`, then open a new terminal:
-```bash
-# Socket scans packages when npm brings new versions into the tree; everything
-# else is plain npm, because Socket's npm breaks audit, rebuild and scripts.
-npm() {
-  case "$1" in
-    install|i|in|ins|add|update|up|upgrade|ci|clean-install|ic) socket npm "$@" ;;
-    *) command npm "$@" ;;
-  esac
-}
-alias npx="socket npx"
-```
-
-- Don't use `socket wrapper on`: it aliases all of `npm` to `socket npm`, and
-  an alias beats the function. `type npm` must say "npm is a function".
-- `command npm ...` skips Socket for one command; `\npm` does not (it only
-  skips aliases).
-- A package that really needs its install script:
-  `npm install PACKAGE_NAME --ignore-scripts=false`.
-
-## install claude code
-```
-curl -fsSL https://claude.ai/install.sh | bash
-```
-
-or install the VSC extension
+npm only installs versions that are at least 7 days old; never work around it:
+[packages.md](https://github.com/lorand77/lorvm/blob/main/docs/packages.md).
 
 ## run the app
 ```
 npm ci
 npm rebuild better-sqlite3 argon2 --foreground-scripts --ignore-scripts=false   # after every npm ci
+npm test
 npm start
 ```
 

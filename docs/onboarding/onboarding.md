@@ -12,7 +12,7 @@ these in before the session: they are the most useful part to hear.
 ## Before session 1 (the new developer does this alone)
 
 - Set up the dev environment by following the DEV half of [setup.md](../setup.md):
-  WSL2, Docker, the dev container and Node 24.
+  an Ubuntu VM with Node 24, described in [lorvm](https://github.com/lorand77/lorvm).
 - Run `npm install`, the native rebuild, `npm start` and `npm test`. Getting all
   of these to pass is the first goal.
 - Read [README.md](../../README.md) and skim [design.md](../design.md). Full
@@ -99,8 +99,8 @@ revisiting:
 - What is missing compared with a large company: no CI, no staging environment
   and no automated deploy. That is a fair choice for a small app, but it means
   the **discipline is manual**: tests run locally and deploys are deliberate.
-- Dev and production run the same OS: the dev container is Ubuntu "resolute",
-  the same Ubuntu 26.04 that runs on the server.
+- Dev and production both run Ubuntu and Node 24, but not the same Ubuntu: the
+  development VM has 24.04, the server 26.04.
 
 ---
 
@@ -192,7 +192,7 @@ The hosting options in general, and how this app's needs rule each one in or out
   - The 8 GB disk holds the database, the ~300 MB puzzle import, 7 days of
     local backups, logs and OS updates. This is the resource to watch.
 - **Why Ubuntu LTS:** a long support window for security patches, `apt`, the
-  most documentation, and the same OS as the dev container.
+  most documentation, and the development VM runs Ubuntu too.
 - **Why Node from NodeSource:** Ubuntu's own Node package lags behind, and
   NodeSource provides the exact major version (24 LTS) the project targets.
 
