@@ -2083,7 +2083,7 @@ object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   The browser tests (`test/browser/`) fail on any such message.
 
 HSTS is set in Caddy, not here (`Strict-Transport-Security: max-age=31536000`,
-no `includeSubDomains`, no `preload`; see `setup.md`), only to match lorciv.
+no `includeSubDomains`, no `preload`), only to match lorciv.
 It adds no protection: `.dev` is on the browsers' HSTS preload list as a whole
 TLD, so they already refuse plain HTTP to every `*.lorand77.dev` host before a
 request is made.
@@ -2091,7 +2091,7 @@ request is made.
 ## Health check
 
 `GET /health` (`src/health.js`) is for the external uptime check (see
-"monitoring" in `setup.md`). pm2 already restarts a crashed process; this
+"Monitoring" in `operations.md`). pm2 already restarts a crashed process; this
 catches what pm2 cannot see: the box or Caddy down, the event loop stuck, the
 database unreadable, the disk filling up. It reads a row from `users`, so the
 query reaches the database file, and fails when less than 10 % of the disk

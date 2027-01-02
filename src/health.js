@@ -1,7 +1,7 @@
 "use strict";
 
 // GET /health, for the external uptime check (Better Stack, see "monitoring"
-// in docs/setup.md). pm2 restarts a crashed process; this catches what pm2
+// in docs/operations.md). pm2 restarts a crashed process; this catches what pm2
 // cannot see: the box or Caddy down, the event loop stuck, the database
 // unreadable, the disk filling up. 200 { ok: true } or 503 { ok: false },
 // nothing else: the URL is public. Why it failed goes to the log instead.
