@@ -30,6 +30,7 @@ move.
 
 ```sh
 npm ci
+# only if npm's install scripts are off: the compiled parts of these two packages
 npm rebuild better-sqlite3 argon2 --foreground-scripts --ignore-scripts=false
 npm run dev    # http://localhost:3000
 npm test
