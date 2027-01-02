@@ -22,6 +22,9 @@ npm start
 
 then open http://localhost:3000
 
+GitHub runs the tests too, after every push (`.github/workflows/test.yml`): a green
+tick or a red cross beside the commit, the details under the repo's Actions tab.
+
 --------------------------------------------------------
 
 # PROD environment - ubuntu server
