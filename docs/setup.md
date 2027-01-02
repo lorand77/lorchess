@@ -1,7 +1,7 @@
 # LorChess: Setup
 
 Installing LorChess, on a development machine and on the server. What is done
-again and again on the server (deploying, users, backups, alerts) is in
+again and again on the server (deploying, accounts, backups, alerts) is in
 [operations.md](operations.md).
 
 # Development
@@ -22,7 +22,9 @@ npm run dev        # http://localhost:3000, restarts on changes
 
 - "Could not locate the bindings file": the rebuild was skipped or ran through
   Socket. Run that line again.
-- The database, `data/lorchess.sqlite`, is made on the first start.
+- The database, `data/lorchess.sqlite`, is made on the first start, without
+  puzzles. `npm run puzzles:import` fetches them from Lichess: about 300 MB, kept in
+  `data/` for the next time.
 - Settings are environment variables, all in `src/config.js`; a file `.env` in the
   project folder is read if there is one.
 - GitHub runs the tests too, after every push: see the repo's Actions tab.
@@ -70,6 +72,9 @@ Everything else has a default in `src/config.js`.
 # When that one changes: pm2 delete lorchess, this line, pm2 save.
 pm2 start node --name lorchess -- --env-file-if-exists=.env src/server.js
 ```
+
+Only without a restored backup, which has them already: `npm run puzzles:import`
+fetches the puzzles. Afterwards `rm data/lichess_db_puzzle.csv.zst` (about 300 MB).
 
 Then `pm2 save`, `pm2 startup` and the nightly backup, as in lorgames-server, steps 7
 and 8.

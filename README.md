@@ -44,7 +44,7 @@ Only if you have turned off npm's install scripts, run this after `npm ci`:
 
 - [docs/design.md](docs/design.md): architecture and the reasons behind it
 - [docs/setup.md](docs/setup.md): installing and running, dev and production
-- [docs/operations.md](docs/operations.md): deploying, updates, users, backups and restore
+- [docs/operations.md](docs/operations.md): deploying, accounts, backups and restore
 - [docs/licenses.md](docs/licenses.md): third-party licenses
 - [docs/CLAUDE.md](docs/CLAUDE.md): conventions for working in the repo
 

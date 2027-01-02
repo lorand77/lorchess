@@ -1,7 +1,6 @@
 #!/bin/bash
 # Daily SQLite backup to B2.
-# Cron (as lorchess user):
-#   0 3 * * * /home/lorchess/lorchess/scripts/backup.sh >> /home/lorchess/backups/backup.log 2>&1
+# Run by cron: lorgames-server, docs/setup.md, step 8.
 set -e
 export PATH=/usr/local/bin:/usr/bin:/bin
 

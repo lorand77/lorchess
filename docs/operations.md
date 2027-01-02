@@ -19,7 +19,7 @@ By hand, as `lorchess`:
 cd ~/lorchess && git pull && npm ci --omit=dev && pm2 restart lorchess
 ```
 
-## Users
+## Accounts
 
 All safe while the app runs.
 
@@ -52,6 +52,15 @@ npm run user:delete -- <username>
 ```
 
 Refuses during a live game: deactivate first, delete after the forfeit.
+
+### Membership codes
+
+Each code works once.
+```
+npm run promo:new                 # makes 10 and prints them
+npm run promo:new -- --count 3    # makes 3
+npm run promo:new -- --list       # every code, and who used it
+```
 
 ## Email
 
@@ -94,6 +103,7 @@ sqlite3 data/lorchess.sqlite "VACUUM INTO '$HOME/backups/lorchess-backup-$(date 
 ```
 rclone copy b2:lorchess-backups/lorchess-backup-DATE.sqlite ~/backups/   # only if it isn't in ~/backups
 pm2 stop lorchess
+mkdir -p data               # a new server doesn't have it yet
 cp ~/backups/lorchess-backup-DATE.sqlite data/lorchess.sqlite
 rm -f data/lorchess.sqlite-wal data/lorchess.sqlite-shm
 pm2 start lorchess
